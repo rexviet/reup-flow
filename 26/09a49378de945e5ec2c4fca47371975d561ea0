@@ -1,0 +1,30 @@
+services/localization/tests/integration/test_review_policy.py
+  s_69e42fb319204a::t_ef1d910c0b6e3e 1-2,11-12,30,32,36-42,56,61-62,101-102,105,107-108,124,126,148-166,189-209
+  s_69e42fb319204a::t_13d012b1f1bfa9 43-46,49
+  s_69e42fb319204a::t_5ce6240290a450 47-48,50-55
+services/downloader/test/compose-constraints.spec.ts
+  s_69e42fb319204a::t_28079bbb31b07b 100
+  s_69e42fb319204a::t_223fea88c0bed3 423-425,427-428
+  s_69e42fb319204a::t_60623452bb417c 426
+infra/minio/init.sh
+  s_69e42fb319204a::t_7e15fda24473ff 58
+  s_69e42fb319204a::t_30a0b767b20124 49-53
+docker-compose.yml
+  s_69e42fb319204a::t_240077001ca771 372-375
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "2609a49378de945e5ec2c4fca47371975d561ea0",
+  "prompts": {},
+  "sessions": {
+    "s_69e42fb319204a": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "e29e38e2-c745-46a5-8070-bc28a5c462eb",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Viet Phung <vietphung@everfit.io>"
+    }
+  }
+}
