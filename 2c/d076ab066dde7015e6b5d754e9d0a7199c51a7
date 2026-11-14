@@ -1,0 +1,104 @@
+plans/261114-0442-collections/phase-07-dashboard-collections-ui.md
+  s_69e42fb319204a::t_98c7772af09cfc 3,58-70
+  s_69e42fb319204a::t_622d3a5a5ed40b 50-52
+  s_7829bf871a7c19::t_e732f1b46aa270 1,7-8,10-12,15-17,40-42,47-49,53-55
+  s_7829bf871a7c19::t_a3b72fb6adaa91 2,4-6,9,18,25-26,32-34,36-39,43,46
+  s_7829bf871a7c19::t_2b1131acef3924 13-14,19-24,27-31,35,44-45,56-57
+plans/journals/2026-11-14-cook-collections-phase-7-giao-dien-collection-tren-dashboard.md
+  s_69e42fb319204a::t_95858a225cbd0d 1-35
+services/web/src/components/JobForm.tsx
+  s_69e42fb319204a::t_cb8258aae9c598 2-3,11-12,17,30,32,46,85-96
+  s_69e42fb319204a::t_d028c1e9e85e7c 49-50
+  s_69e42fb319204a::t_6835d223a221cc 97
+services/web/src/dashboard/CollectionsPanel.test.tsx
+  s_69e42fb319204a::t_b45b5f40ada78f 1-79,81-85,94-129
+  s_69e42fb319204a::t_e6d93c78cd3db0 80,86-93
+services/web/src/api/client.ts
+  s_69e42fb319204a::t_f8c04d8743d562 211-212,214
+  s_69e42fb319204a::t_064d7be3d4f0f5 223
+  s_69e42fb319204a::t_7c76e638918f70 7-8,10-12,18,33-38,42,46,72-73,75-79,83,96-100,103-107,111-116,119-123,196-210,213,215-222,224-229,231-239
+  s_69e42fb319204a::t_4e8ce57c0841fd 230
+services/web/src/api/types.ts
+  s_69e42fb319204a::t_7a34e816a3b0c2 324,382,400
+  s_69e42fb319204a::t_7c76e638918f70 130-132,149-150,292,294,311-312,317-323,325-332,343-344,371-381,383-399,401-429
+services/web/src/dashboard/format.ts
+  s_69e42fb319204a::t_08c503eda3be1c 2,84,137-178
+services/web/src/dashboard/DashboardPage.test.tsx
+  s_69e42fb319204a::t_169c5050e3c8ad 6
+  s_69e42fb319204a::t_cd4da2587ece65 21,399-494
+  s_69e42fb319204a::t_69c6349e3b4d30 361,367,373
+  s_69e42fb319204a::t_e6d93c78cd3db0 495-524
+  s_69e42fb319204a::t_c9f78553111a90 525
+services/web/src/dashboard/useDashboard.ts
+  s_69e42fb319204a::t_cb8258aae9c598 8,41-46
+  s_69e42fb319204a::t_1181f07b12d0e7 47-48
+services/web/src/dashboard/CollectionsPanel.tsx
+  s_69e42fb319204a::t_6c9b68d0d173b9 226
+  s_69e42fb319204a::t_79aee386f7f701 1-17,20-23,25-77,83,85-202,204-217,219-225,227,235-238,240-242,247-249,251-332,334,336-346
+  s_69e42fb319204a::t_06f7a8592d2f3b 218
+  s_69e42fb319204a::t_d028c1e9e85e7c 18-19,24,78-82,84,203,228-234,239,243-246,250,333,335
+services/web/src/dashboard/BulkActionBar.tsx
+  s_69e42fb319204a::t_1d509dc0a957bd 1-2,4,28-50,64-65,68,106,118-141
+  s_69e42fb319204a::t_d028c1e9e85e7c 107-117
+services/web/src/dashboard/ChannelsPanel.tsx
+  s_69e42fb319204a::t_cb8258aae9c598 3,14,18,41,44,58
+services/web/src/api/client.test.ts
+  s_69e42fb319204a::t_271287c57c6a53 14-20,150-228
+  s_69e42fb319204a::t_88568c640e20ea 229
+services/web/src/components/JobForm.test.tsx
+  s_69e42fb319204a::t_e6d93c78cd3db0 97-98
+  s_69e42fb319204a::t_23d7671cd9b52b 5,81-96
+  s_69e42fb319204a::t_b7b03b5bac583f 99
+services/web/src/dashboard/VideoDetail.test.tsx
+  s_69e42fb319204a::t_169c5050e3c8ad 7,20,222-282,284-305,333
+  s_69e42fb319204a::t_458ea480cee4f1 5,283
+  s_69e42fb319204a::t_e6d93c78cd3db0 306-332
+plans/reports/code-reviewer-261114-1932-collections-phase-07.md
+  s_69e42fb319204a::t_9ffabd0d94dc26 1-180
+  s_69e42fb319204a::t_04fb7bb138463c 181-197
+plans/261114-0442-collections/plan.md
+  s_69e42fb319204a::t_98c7772af09cfc 47
+services/web/src/dashboard/CollectionGlossary.tsx
+  s_69e42fb319204a::t_23dd2304787740 1-15,19-68,70-214,220-284,290-319
+  s_69e42fb319204a::t_d028c1e9e85e7c 16-18,69,215-219,285-289
+services/web/src/dashboard/PipelineTable.tsx
+  s_69e42fb319204a::t_0f91a9726910a0 2,5-14,22-23,29,48,60,125,146-158,177,195,206,265-269
+  s_69e42fb319204a::t_68c506cdfee43d 270
+services/web/src/dashboard/DashboardPage.tsx
+  s_69e42fb319204a::t_d028c1e9e85e7c 181
+  s_69e42fb319204a::t_1d509dc0a957bd 2,10,13,21,38-39,47,53-55,106-120,143-147,158,164-171,173-180
+services/web/src/dashboard/test-fixtures.ts
+  s_69e42fb319204a::t_23d7671cd9b52b 3,30-52,97,99,113
+services/web/src/dashboard/CollectionGlossary.test.tsx
+  s_69e42fb319204a::t_e6d93c78cd3db0 114-136
+  s_69e42fb319204a::t_b45b5f40ada78f 1-113,137
+services/web/src/dashboard/VideoDetail.tsx
+  s_69e42fb319204a::t_1fcb834c5ddacf 2-3,6-16,21,45-61,68,89-96,108-109,115-116,130-138,141,144-157,189-198,312-346,349,351-379,540
+  s_69e42fb319204a::t_fbcb849d96254b 139-140,142
+  s_69e42fb319204a::t_d028c1e9e85e7c 347-348,350
+  s_69e42fb319204a::t_aaefb0508e8586 143
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "2cd076ab066dde7015e6b5d754e9d0a7199c51a7",
+  "prompts": {},
+  "sessions": {
+    "s_69e42fb319204a": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "e29e38e2-c745-46a5-8070-bc28a5c462eb",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Viet Phung <vietphung@everfit.io>"
+    },
+    "s_7829bf871a7c19": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "15b0a11b-3911-4439-b7fc-eac408046c60",
+        "model": "unknown"
+      },
+      "human_author": "Viet Phung <vietphung@everfit.io>"
+    }
+  }
+}

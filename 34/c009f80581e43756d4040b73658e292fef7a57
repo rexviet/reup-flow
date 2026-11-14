@@ -1,0 +1,155 @@
+services/downloader/migrations/261114-collections.down.sql
+  s_69e42fb319204a::t_518568ba0a9632 1-22
+services/downloader/test/dashboard/profiles.controller.e2e-spec.ts
+  s_69e42fb319204a::t_d8be169c47fb72 25,88-91
+services/downloader/test/jobs/jobs.controller.e2e-spec.ts
+  s_69e42fb319204a::t_d8be169c47fb72 34,241-247,301-308
+services/localization/tests/agents/test_glossary.py
+  s_69e42fb319204a::t_c00af1ec0de287 18,20-22,142-154,156-157
+  s_69e42fb319204a::t_48b31bdc4d3676 155
+  s_69e42fb319204a::t_bbcebbb85eafa1 158-159
+services/localization/migrations/261114-glossary-collection-scope.sql
+  s_69e42fb319204a::t_f605a575de52a6 21
+  s_69e42fb319204a::t_504e08c388d7ec 1-20,22-45
+services/localization/tests/starter/test_grants.py
+  s_69e42fb319204a::t_6841a5fb6912f1 19,68-116,119-153
+  s_69e42fb319204a::t_7716afcb5348f8 117-118,154-167
+services/downloader/test/jobs/jobs.mapper.spec.ts
+  s_69e42fb319204a::t_5b27728f20ebcc 25
+services/downloader/test/videos/videos.mapper.spec.ts
+  s_69e42fb319204a::t_5b27728f20ebcc 26-28
+services/downloader/test/db/schema-migration.spec.ts
+  s_69e42fb319204a::t_f91e6b64b580d3 176,207-208
+  s_69e42fb319204a::t_9c7fb160471431 17,19,36,52-53,56,58,111-112,175,206,236,238-240,250,252-254,256
+  s_69e42fb319204a::t_29d2089258174a 154-160,223-232
+  s_69e42fb319204a::t_2e40390cfec381 233-234
+services/downloader/migrations/261114-collections.sql
+  s_69e42fb319204a::t_c0139168f52703 1-34,36,39-41,49-61,63-92,96-104,111-112,115,120-123,127-132
+  s_69e42fb319204a::t_f91e6b64b580d3 35,37-38,42-46,48,93-95,105-110,113-114,116-119,124-126
+  s_69e42fb319204a::t_f605a575de52a6 62
+  s_69e42fb319204a::t_367e63ca3daddb 47
+services/downloader/test/db/download-finalize.repository.spec.ts
+  s_69e42fb319204a::t_d8be169c47fb72 25,52
+services/downloader/test/lanes/download-e2e.spec.ts
+  s_69e42fb319204a::t_73569f1d02fbfb 39,101,104-106
+services/downloader/test/db/collections-migration.spec.ts
+  s_69e42fb319204a::t_f5b1d06da78e55 1-58,61-161,175-191,194-231,233-236,238-249,251-257,259-260,262-264,276,301-330
+  s_69e42fb319204a::t_d4fcf96e7d7b37 162-174,192-193,232,237,250,258,261,265-273,275,277-300
+  s_69e42fb319204a::t_7716afcb5348f8 274
+  s_69e42fb319204a::t_45918262c77a45 59-60
+services/downloader/test/dashboard/dashboard.actions.spec.ts
+  s_69e42fb319204a::t_73569f1d02fbfb 9,62-66,129-132
+plans/reports/code-reviewer-261114-1551-collections-phase-02.md
+  s_69e42fb319204a::t_d4a3d81b4c07aa 1-109
+  s_69e42fb319204a::t_2f98baba89ac41 110-124
+services/downloader/test/jobs/jobs.controller.spec.ts
+  s_69e42fb319204a::t_5b27728f20ebcc 37
+services/downloader/test/db/jobs.repository.spec.ts
+  s_69e42fb319204a::t_d8be169c47fb72 35,322,327
+services/downloader/test/lanes/sigterm-shutdown.e2e-spec.ts
+  s_69e42fb319204a::t_73569f1d02fbfb 32,129-130
+services/downloader/test/db/download-claim.repository.spec.ts
+  s_69e42fb319204a::t_d8be169c47fb72 41,53,58
+services/downloader/test/dashboard/dashboard.repository.spec.ts
+  s_69e42fb319204a::t_73569f1d02fbfb 4,30,32-34,169-171
+services/downloader/test/db/outbox.spec.ts
+  s_69e42fb319204a::t_4d2e7350591d90 30-34,38,255
+  s_69e42fb319204a::t_d8be169c47fb72 20
+services/localization/tests/agents/conftest.py
+  s_69e42fb319204a::t_0d2f733779ba35 6,8-12,17-27
+scripts/apply-migrations.sh
+  s_69e42fb319204a::t_800a57cc6d93ce 23-24
+services/downloader/test/db/cancel-retry-revival.spec.ts
+  s_69e42fb319204a::t_3aea2823eeffeb 47,81-83,220-222
+services/downloader/test/lanes/download.lane.spec.ts
+  s_69e42fb319204a::t_d8be169c47fb72 34,111,114-115,492,497,504
+services/downloader/test/support/db.ts
+  s_69e42fb319204a::t_927f928caf4d16 24,141-142
+services/downloader/test/lanes/reaper.lane.spec.ts
+  s_69e42fb319204a::t_d8be169c47fb72 43,102
+services/downloader/src/db/schema.ts
+  s_69e42fb319204a::t_99295b659bdaaf 11-12,15,49-79,106-107,141-144,178-184,199,289-320,322,328-330
+  s_69e42fb319204a::t_f91e6b64b580d3 16,321,323-327
+  s_69e42fb319204a::t_a922e067980fe3 331
+services/downloader/test/lanes/download-concurrency.spec.ts
+  s_69e42fb319204a::t_73569f1d02fbfb 63,195,198-200
+services/localization/tests/test_migration.py
+  s_69e42fb319204a::t_7716afcb5348f8 328
+  s_69e42fb319204a::t_34dcbc651b1ae4 279
+  s_69e42fb319204a::t_12c175bbf8bd53 18-19,300-301,330
+  s_69e42fb319204a::t_c5e277fc3189ec 20,175-278,280-299,302-327,329
+scripts/tests/apply-migrations.test.sh
+  s_69e42fb319204a::t_7d59c3c2947088 13,15,18,29-30,34,36,38-40
+  s_69e42fb319204a::t_0ee658ba3b6a8f 19,35,41
+services/localization/src/localization/activities/glossary.py
+  s_69e42fb319204a::t_48b31bdc4d3676 1-6,35-38,40,42-43,45,48-50,52,54,56,58,117-119,121-123,155-157
+services/downloader/src/db/videos.repository.ts
+  s_69e42fb319204a::t_3e268dcc4c7957 4,141-147,156-157,173-174,183-195
+  s_69e42fb319204a::t_25231e310b2baf 196-197
+services/downloader/test/support/collections.ts
+  s_69e42fb319204a::t_974ee737865363 1-30
+services/downloader/test/db/jobs.repository.finalize.spec.ts
+  s_69e42fb319204a::t_d8be169c47fb72 30,61,66
+services/downloader/test/jobs/jobs.service.spec.ts
+  s_69e42fb319204a::t_d8be169c47fb72 24,117,119-120,170-176
+services/downloader/test/db/claim-plan.spec.ts
+  s_69e42fb319204a::t_73569f1d02fbfb 104-108,110,116-117,119
+services/downloader/test/lanes/recovery-loop.spec.ts
+  s_69e42fb319204a::t_73569f1d02fbfb 55,330-332
+plans/261114-0442-collections/phase-02-collections-schema-and-backfill.md
+  s_7829bf871a7c19::t_e732f1b46aa270 1,7-8,10-12,92-94,108-110,115-116
+  s_7829bf871a7c19::t_c13aa053a5dadd 2,4,6,9,16-19,27-33,35-37,40-41,44-46,49,71-76,117,120,139-141
+  s_69e42fb319204a::t_f5c80daaa796e6 3,111-114,121-138
+  s_7829bf871a7c19::t_7b5366509b1662 5,13-15,20-26,34,38-39,42-43,47-48,50-70,77-91,95-107,118-119,142-143
+plans/261114-0442-collections/plan.md
+  s_69e42fb319204a::t_f5c80daaa796e6 42
+services/downloader/test/db/videos.repository.spec.ts
+  s_69e42fb319204a::t_938431ccaab12e 34,53-54,62,99-105,418-423,437-443,614-643
+services/downloader/test/support/localization-db.ts
+  s_69e42fb319204a::t_927f928caf4d16 16
+services/localization/migrations/261114-glossary-collection-scope.down.sql
+  s_69e42fb319204a::t_f605a575de52a6 16
+  s_69e42fb319204a::t_d37f35b16e29bb 1-15,17-47
+services/downloader/test/dashboard/dashboard.media.e2e-spec.ts
+  s_69e42fb319204a::t_73569f1d02fbfb 25,113-118
+services/localization/tests/support/scratch_db.py
+  s_69e42fb319204a::t_c5e277fc3189ec 19
+services/downloader/test/videos/videos.controller.e2e-spec.ts
+  s_69e42fb319204a::t_d8be169c47fb72 26,80-81,83-85,105,107-108
+services/downloader/test/lanes/download-commit-race.spec.ts
+  s_69e42fb319204a::t_d8be169c47fb72 54,129
+services/downloader/test/storage/migrate-local-to-s3.integration.spec.ts
+  s_69e42fb319204a::t_73569f1d02fbfb 24,98-100
+scripts/migration-evidence.sql
+  s_69e42fb319204a::t_f91e6b64b580d3 110-113
+  s_69e42fb319204a::t_800a57cc6d93ce 94-109,114-116,119-127
+services/downloader/test/jobs/jobs.service.revival.spec.ts
+  s_69e42fb319204a::t_73569f1d02fbfb 33,89-90
+  s_69e42fb319204a::t_3aea2823eeffeb 118-120,138-140,169-171
+plans/journals/2026-11-14-cook-collections-phase-2-schema-collection-v-backfill.md
+  s_69e42fb319204a::t_0190bead0e8517 1-52
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "34c009f80581e43756d4040b73658e292fef7a57",
+  "prompts": {},
+  "sessions": {
+    "s_69e42fb319204a": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "e29e38e2-c745-46a5-8070-bc28a5c462eb",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Viet Phung <vietphung@everfit.io>"
+    },
+    "s_7829bf871a7c19": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "15b0a11b-3911-4439-b7fc-eac408046c60",
+        "model": "unknown"
+      },
+      "human_author": "Viet Phung <vietphung@everfit.io>"
+    }
+  }
+}

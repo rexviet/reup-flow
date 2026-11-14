@@ -1,0 +1,69 @@
+services/localization/src/localization/review_worker/config.py
+  s_69e42fb319204a::t_dcc0652bb7518a 89-92
+  s_69e42fb319204a::t_70414c6698c016 62-63,88,108
+plans/reports/code-reviewer-261114-1843-collections-phase-06.md
+  s_69e42fb319204a::t_5ae48cd097d86b 1-153
+  s_69e42fb319204a::t_31280653e941fb 154-167
+scripts/lib/review-worker-env.mjs
+  s_69e42fb319204a::t_6e01c524723313 20-23
+plans/261114-0442-collections/plan.md
+  s_69e42fb319204a::t_6aca8e90510776 46
+plans/journals/2026-11-14-cook-collections-phase-6-worker-luu-thu-muc-tren-mac.md
+  s_69e42fb319204a::t_7c915519b85169 1-40
+ecosystem.config.cjs
+  s_69e42fb319204a::t_6e01c524723313 82-89
+services/localization/src/localization/storage/object_store.py
+  s_69e42fb319204a::t_d5944e0ae140ee 6
+  s_69e42fb319204a::t_3f72650d4bb2b9 186-196
+services/localization/src/localization/review_worker/folder_exports.py
+  s_69e42fb319204a::t_dcc0652bb7518a 176,230,274-275,278,281-282
+  s_69e42fb319204a::t_596c85187ff771 1-40,43-126,128-175,177-229,231-239,247-273,283-285
+  s_69e42fb319204a::t_2a77d3be914573 240-246
+  s_69e42fb319204a::t_8996656920dd6f 276-277,279-280
+  s_69e42fb319204a::t_239a36f9c33c5a 41-42,127
+plans/261114-0442-collections/phase-06-mac-folder-export-worker.md
+  s_7829bf871a7c19::t_6f758dbee5f603 2,4,6,9,17-18,28,30,47,49,51,55-56,78,81-82
+  s_7829bf871a7c19::t_e732f1b46aa270 1,7-8,10-12,16,29,48,50,57-58,70-72,76-77,83
+  s_69e42fb319204a::t_6aca8e90510776 3,19-22,73-75,86-107
+  s_7829bf871a7c19::t_00edf0a7099e1f 5,13-15,23-27,31-46,52-54,59-69,79-80,84-85
+services/localization/tests/review_worker/test_folder_exports.py
+  s_69e42fb319204a::t_9c089ded658e70 390-407,409-439,441-444,446-447,592-598
+  s_69e42fb319204a::t_98f75cab1276f8 13,64-68
+  s_69e42fb319204a::t_ccd212084e6ff1 457-458
+  s_69e42fb319204a::t_dcc0652bb7518a 389,408,440,445
+  s_69e42fb319204a::t_68cf2618eb6873 1-12,14-63,69-189,191-388,448-456,459-531,539-542,552-591,599-606,608-609
+  s_69e42fb319204a::t_5f66c08981bde8 190
+  s_69e42fb319204a::t_dd7a087a99115d 607,610-613
+  s_69e42fb319204a::t_65215243751fe1 532-538,543-551
+services/localization/src/localization/review_worker/main.py
+  s_69e42fb319204a::t_587fd4a94b061f 3-6,27,60-61,90-104,159-160,165-186,214,217,275-278,282-283
+  s_69e42fb319204a::t_dcc0652bb7518a 215-216,279-281
+services/localization/tests/test_object_store.py
+  s_69e42fb319204a::t_89960a6a15179f 76-88
+scripts/tests/review-studio-request.test.mjs
+  s_69e42fb319204a::t_58a554af4ced2e 102-131
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "98a346cbf7537b13de7a7de7d0ec0df315a03a51",
+  "prompts": {},
+  "sessions": {
+    "s_69e42fb319204a": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "e29e38e2-c745-46a5-8070-bc28a5c462eb",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Viet Phung <vietphung@everfit.io>"
+    },
+    "s_7829bf871a7c19": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "15b0a11b-3911-4439-b7fc-eac408046c60",
+        "model": "unknown"
+      },
+      "human_author": "Viet Phung <vietphung@everfit.io>"
+    }
+  }
+}

@@ -1,0 +1,109 @@
+services/downloader/src/dashboard/dashboard.repository.ts
+  s_69e42fb319204a::t_b0306752cf235d 87-89,149-161,196,228,252-253,271,353-367
+  s_69e42fb319204a::t_82f79fbd938a74 368-374
+services/downloader/src/collections/glossary-term.ts
+  s_69e42fb319204a::t_9aa1f1503adc3f 46-47,50-51
+  s_69e42fb319204a::t_ba3b13a18ceddb 147-148
+  s_69e42fb319204a::t_772da2f27d1814 2,18-21,31-34,60-63,70-75,77-81,85-87,157-159,171-177
+  s_69e42fb319204a::t_524e0a959c5554 17,36-37
+  s_69e42fb319204a::t_3b739573b49628 1,3-16,22-30,35,38-41,44-45,48-49,52-59,64-69,76,82-84,88-146,149-156,160-170,178-186
+  s_69e42fb319204a::t_4d390f29cc7db1 42-43
+contracts/glossary-term-cases.json
+  s_69e42fb319204a::t_44e8189a5d242c 192-212
+  s_69e42fb319204a::t_1725b49853dd39 269-317
+  s_69e42fb319204a::t_afaffdfb67ab21 1-191,213-268,318-387
+services/downloader/test/dashboard/dashboard.actions.controller.e2e-spec.ts
+  s_69e42fb319204a::t_65b00b25d1da1b 13-14,19,31-34,69-113
+services/downloader/src/dashboard/dashboard.actions.ts
+  s_69e42fb319204a::t_13d1b223859ed3 1,8-9,36-41,43-44,107-154,164-168,199-200,523-541,543-552,554-562
+  s_69e42fb319204a::t_1e20519918bf4a 42,542,553,563
+services/downloader/test/collections/collections.schemas.spec.ts
+  s_69e42fb319204a::t_661759bfa2df67 1-60,62-71,73-105
+  s_69e42fb319204a::t_1066f25e66433f 61,72
+services/downloader/src/dashboard/dashboard.schemas.ts
+  s_69e42fb319204a::t_d59ae43d6417cc 116-120
+  s_69e42fb319204a::t_c89df7f16495b7 37-41,55,86,98-102,123-128
+plans/261114-0442-collections/phase-04-collections-api-and-export-request.md
+  s_69e42fb319204a::t_cacc7b0e0b81f5 3,77-79
+  s_7829bf871a7c19::t_5b9f03d3db6009 13-14,21-42,46-52,56-58,60,64-72,83,87-89
+  s_69e42fb319204a::t_ceb57f8fc09cc8 90-109
+  s_7829bf871a7c19::t_e732f1b46aa270 1,7-8,10-12,15-17,61-63,74-76,80-82
+  s_7829bf871a7c19::t_5a908b65281c2d 2,4-6,9,18-20,43-45,53-55,59,73,84-86
+services/downloader/test/dashboard/dashboard.repository.spec.ts
+  s_69e42fb319204a::t_0574c62079ba40 105,107-152
+  s_69e42fb319204a::t_8de9102847a48e 106
+services/downloader/src/app.module.ts
+  s_69e42fb319204a::t_a22682ae50c53d 18,60
+services/downloader/src/collections/collections.module.ts
+  s_69e42fb319204a::t_d85a68f424b86b 1-10
+services/downloader/src/collections/collections.service.ts
+  s_69e42fb319204a::t_06c3fd0e9da9ba 1-206
+services/downloader/src/dashboard/dashboard.actions.controller.ts
+  s_69e42fb319204a::t_3cbc42fea8eb91 1,4-9,21-25
+  s_69e42fb319204a::t_7bb237c9f6a265 26
+services/downloader/test/dashboard/dashboard.controller.spec.ts
+  s_69e42fb319204a::t_b710c5b460f4ce 71-72,79,89
+services/downloader/test/collections/collections.controller.e2e-spec.ts
+  s_69e42fb319204a::t_1ffaf7fe5aaf01 1-327
+services/downloader/src/collections/collections.controller.ts
+  s_69e42fb319204a::t_02019c50e4eea8 1-67
+plans/journals/2026-11-14-cook-collections-phase-4-api-collection-va-luu-thu-muc.md
+  s_69e42fb319204a::t_4f1d376b6eb955 1-23,30-38,40-48,51-57
+  s_69e42fb319204a::t_ceb57f8fc09cc8 24-29,49-50
+  s_69e42fb319204a::t_343cecf3e142f0 39
+services/downloader/src/collections/python-unassigned.ts
+  s_69e42fb319204a::t_cf5570b928227b 1-129
+plans/261114-0442-collections/plan.md
+  s_69e42fb319204a::t_cacc7b0e0b81f5 44
+services/downloader/src/collections/collections.schemas.ts
+  s_69e42fb319204a::t_d59ae43d6417cc 12-13,41,52-53
+  s_69e42fb319204a::t_d827b41f42ff3e 1-11,14-40,42-51,54,56,62-67,69-73,75-88
+  s_69e42fb319204a::t_cd2857a28c3d7f 55,57-61,68,74
+services/downloader/src/dashboard/dashboard.media.ts
+  s_69e42fb319204a::t_e3a0b24f0bed91 12,133-148,150,165
+plans/reports/code-reviewer-261114-1745-collections-phase-04.md
+  s_69e42fb319204a::t_2a7f741ed01dd3 145-158
+  s_69e42fb319204a::t_eaa60cdec11f16 1-144
+services/downloader/test/collections/glossary-term.spec.ts
+  s_69e42fb319204a::t_1066f25e66433f 45-48,64-74
+  s_69e42fb319204a::t_2e984a0bafc773 1-44,50-63,75-81
+  s_69e42fb319204a::t_3f4b002c5d7a05 49
+services/downloader/src/dashboard/dashboard.service.ts
+  s_69e42fb319204a::t_57af40831b0a35 10,30-38,144-145,223,318,323,362,364,408,416,438-449
+  s_69e42fb319204a::t_d318c6e3606cb9 450-453
+services/downloader/test/dashboard/dashboard.service.spec.ts
+  s_69e42fb319204a::t_bb94172c12fcd2 27-28,52,59,211-224,297-331
+  s_69e42fb319204a::t_2669d817bdf7e9 332
+services/downloader/test/dashboard/dashboard.actions.spec.ts
+  s_69e42fb319204a::t_36b6741b617e70 4,6,55,662-854,856,859-860,889,891-896,898-900,903-974
+  s_69e42fb319204a::t_14cde58d5185fd 855,857-858,861-888,890
+  s_69e42fb319204a::t_1066f25e66433f 897,901-902
+  s_69e42fb319204a::t_4605ba91fd74c4 975
+services/localization/tests/agents/test_glossary.py
+  s_69e42fb319204a::t_2477dc5e410c27 5,8,166-180
+  s_69e42fb319204a::t_b1881f930bec87 6-7,181-217
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "7bb7b69c99003f20116b35ed9d9e4f5ef0bff97e",
+  "prompts": {},
+  "sessions": {
+    "s_69e42fb319204a": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "e29e38e2-c745-46a5-8070-bc28a5c462eb",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Viet Phung <vietphung@everfit.io>"
+    },
+    "s_7829bf871a7c19": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "15b0a11b-3911-4439-b7fc-eac408046c60",
+        "model": "unknown"
+      },
+      "human_author": "Viet Phung <vietphung@everfit.io>"
+    }
+  }
+}

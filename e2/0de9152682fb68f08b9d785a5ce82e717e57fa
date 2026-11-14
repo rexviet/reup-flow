@@ -1,0 +1,30 @@
+services/downloader/test/collections/glossary-term.spec.ts
+  s_69e42fb319204a::t_ce52ba02d4d02f 3,46-57
+services/downloader/test/collections/collections.controller.e2e-spec.ts
+  s_69e42fb319204a::t_585f397a3aae62 323-339
+services/downloader/src/collections/glossary-term.ts
+  s_69e42fb319204a::t_01a194a23614bd 188
+  s_69e42fb319204a::t_878e60f227ea3d 155-167
+services/downloader/src/collections/collections.controller.ts
+  s_69e42fb319204a::t_07e59680a8b413 14
+  s_69e42fb319204a::t_068dfb1621cce6 64-65
+plans/261114-0442-collections/phase-04-collections-api-and-export-request.md
+  s_69e42fb319204a::t_6ea6c37dfcc3a9 106-107
+  s_69e42fb319204a::t_b2c4625979d6d3 51-53
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "e20de9152682fb68f08b9d785a5ce82e717e57fa",
+  "prompts": {},
+  "sessions": {
+    "s_69e42fb319204a": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "e29e38e2-c745-46a5-8070-bc28a5c462eb",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Viet Phung <vietphung@everfit.io>"
+    }
+  }
+}
