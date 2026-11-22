@@ -1,0 +1,29 @@
+services/localization/src/localization/activities/source_audio.py
+  s_3394c750ae05e8::t_dfe5b922602683 1-87,89-96,100-144
+  s_3394c750ae05e8::t_919326714c5691 88,97-99
+services/localization/src/localization/workers/run.py
+  s_3394c750ae05e8::t_6a16a94cc5645c 50
+  s_3394c750ae05e8::t_bd34d27b9a09dd 182-183,338-340
+services/localization/tests/activities/test_source_audio.py
+  s_3394c750ae05e8::t_d69e321daa69d1 1-78,86-92,94-123
+  s_3394c750ae05e8::t_6a16a94cc5645c 79-85
+  s_3394c750ae05e8::t_e8e7fc6220776b 93
+services/localization/tests/workers/test_agent_wiring.py
+  s_3394c750ae05e8::t_4769a8f1b5147f 553-562
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "5b7e4a5a2fdfdb572af2a564104731f0568e9779",
+  "prompts": {},
+  "sessions": {
+    "s_3394c750ae05e8": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "c39a0cea-152f-4f3a-a3d0-2b8d4100ced2",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Viet Phung <vietphung@everfit.io>"
+    }
+  }
+}
