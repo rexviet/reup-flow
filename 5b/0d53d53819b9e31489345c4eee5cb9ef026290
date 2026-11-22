@@ -1,0 +1,19 @@
+plans/261122-1018-subtitle-only-mode/plan.md
+  s_3394c750ae05e8::t_0d814ae997d71d 2,100-114
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "5b0d53d53819b9e31489345c4eee5cb9ef026290",
+  "prompts": {},
+  "sessions": {
+    "s_3394c750ae05e8": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "c39a0cea-152f-4f3a-a3d0-2b8d4100ced2",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Viet Phung <vietphung@everfit.io>"
+    }
+  }
+}
