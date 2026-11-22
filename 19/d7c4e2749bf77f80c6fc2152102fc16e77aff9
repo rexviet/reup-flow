@@ -1,0 +1,29 @@
+services/localization/src/localization/contracts/review_project.py
+  s_3394c750ae05e8::t_7893993fc06481 5,26-35,146-148
+  s_3394c750ae05e8::t_7759e387f2cb7b 149
+services/localization/src/localization/contracts/spec_hash.py
+  s_3394c750ae05e8::t_7893993fc06481 28
+services/localization/src/localization/contracts/models.py
+  s_3394c750ae05e8::t_7893993fc06481 9,15-20,68-70
+  s_3394c750ae05e8::t_91f411888168c2 71
+services/localization/tests/contracts/test_localize_mode.py
+  s_3394c750ae05e8::t_77ff1f7486c943 46-108
+services/localization/src/localization/contracts/export.py
+  s_3394c750ae05e8::t_7893993fc06481 28-29,32-33
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "19d7c4e2749bf77f80c6fc2152102fc16e77aff9",
+  "prompts": {},
+  "sessions": {
+    "s_3394c750ae05e8": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "c39a0cea-152f-4f3a-a3d0-2b8d4100ced2",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Viet Phung <vietphung@everfit.io>"
+    }
+  }
+}
