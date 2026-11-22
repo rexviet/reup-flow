@@ -1,0 +1,38 @@
+services/localization/tests/activities/test_publish.py
+  s_3394c750ae05e8::t_5a5e444a9a4022 434-505
+services/localization/tests/workflows/test_subtitles_only.py
+  s_3394c750ae05e8::t_92f237979eb488 79
+  s_3394c750ae05e8::t_ae21839bc3eaac 1-78,80-210
+services/localization/src/localization/activities/publish.py
+  s_3394c750ae05e8::t_b23b3d7605f1b3 143-145,147-148,156-160,164,169-178
+services/localization/tests/activities/test_review_project.py
+  s_3394c750ae05e8::t_982c25ccbfc3ad 34-35,41-42,71-72,186-187,189,204,207-212,218-221,223,226,239-241
+  s_3394c750ae05e8::t_dcb4827b415eae 224-225,227-238,242
+services/localization/tests/support/prep_worker.py
+  s_3394c750ae05e8::t_e372ff5b574161 60,111
+services/localization/src/localization/activities/review_project.py
+  s_3394c750ae05e8::t_982c25ccbfc3ad 365-382,444
+services/localization/src/localization/workflows/video_localization.py
+  s_3394c750ae05e8::t_3e07e7cd57366e 126-132,429-430,458-504,506-533,962-965
+  s_3394c750ae05e8::t_84116f54d56c35 250-255,505,974,1001-1022
+  s_3394c750ae05e8::t_ad403a02b6d091 1023
+services/localization/tests/support/review_project.py
+  s_3394c750ae05e8::t_dcb4827b415eae 35,38-40,42-46,73,86,89,99-102,129
+  s_3394c750ae05e8::t_982c25ccbfc3ad 136-141
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "7301dfe3f3c7bd33968f8fe544f39fe03d574d54",
+  "prompts": {},
+  "sessions": {
+    "s_3394c750ae05e8": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "c39a0cea-152f-4f3a-a3d0-2b8d4100ced2",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Viet Phung <vietphung@everfit.io>"
+    }
+  }
+}
