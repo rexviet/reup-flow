@@ -1,0 +1,35 @@
+services/downloader/src/videos/videos.service.ts
+  s_3394c750ae05e8::t_8d7e6203ac93ed 11-12,60,97
+services/downloader/test/videos/video-enqueue.controller.e2e-spec.ts
+  s_3394c750ae05e8::t_70d750d9720196 302-330
+services/downloader/src/videos/videos.schemas.ts
+  s_3394c750ae05e8::t_8d7e6203ac93ed 1,50-52
+services/downloader/test/support/db.ts
+  s_3394c750ae05e8::t_70d750d9720196 29
+services/downloader/src/dashboard/intake.repository.ts
+  s_3394c750ae05e8::t_44b86cbeba8b7b 4
+  s_3394c750ae05e8::t_8d7e6203ac93ed 92-100
+  s_3394c750ae05e8::t_c815eeec94c8c2 101
+services/downloader/src/videos/video-enqueue.controller.ts
+  s_3394c750ae05e8::t_8d7e6203ac93ed 26
+services/downloader/test/videos/videos.mapper.spec.ts
+  s_3394c750ae05e8::t_2beb5dadc5044c 26
+services/downloader/src/db/schema.ts
+  s_3394c750ae05e8::t_8d7e6203ac93ed 20-23,188-190
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "660f5a16c361423b99ac665eefd22fac63f9cd8f",
+  "prompts": {},
+  "sessions": {
+    "s_3394c750ae05e8": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "c39a0cea-152f-4f3a-a3d0-2b8d4100ced2",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Viet Phung <vietphung@everfit.io>"
+    }
+  }
+}
