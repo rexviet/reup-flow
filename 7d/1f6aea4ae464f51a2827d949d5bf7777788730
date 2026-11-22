@@ -1,0 +1,21 @@
+services/localization/tests/agents/test_assemble_script.py
+  s_3394c750ae05e8::t_b5f73501ad9d86 274-304
+services/localization/src/localization/activities/assemble_script.py
+  s_3394c750ae05e8::t_e0dac365fabab0 78-86
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "7d1f6aea4ae464f51a2827d949d5bf7777788730",
+  "prompts": {},
+  "sessions": {
+    "s_3394c750ae05e8": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "c39a0cea-152f-4f3a-a3d0-2b8d4100ced2",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Viet Phung <vietphung@everfit.io>"
+    }
+  }
+}
