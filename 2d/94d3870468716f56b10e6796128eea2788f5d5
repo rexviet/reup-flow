@@ -1,0 +1,19 @@
+scripts/migration-evidence.sql
+  s_3394c750ae05e8::t_f7740a54fc8f31 137-139
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "2d94d3870468716f56b10e6796128eea2788f5d5",
+  "prompts": {},
+  "sessions": {
+    "s_3394c750ae05e8": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "c39a0cea-152f-4f3a-a3d0-2b8d4100ced2",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Viet Phung <vietphung@everfit.io>"
+    }
+  }
+}
