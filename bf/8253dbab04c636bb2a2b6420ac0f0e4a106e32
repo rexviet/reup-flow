@@ -1,0 +1,43 @@
+services/downloader/migrations/261122-video-localize-mode.sql
+  s_3394c750ae05e8::t_a301439388bcc9 1-12
+services/localization/migrations/261122-video-localize-mode-grant.sql
+  s_3394c750ae05e8::t_b4584fff12e54e 1-9
+services/localization/tests/starter/test_resume_failed.py
+  s_3394c750ae05e8::t_d6c8af13ae4199 37,213
+services/localization/src/localization/starter/outbox_starter.py
+  s_3394c750ae05e8::t_34971b7666b78b 81-82,344-355,358
+  s_3394c750ae05e8::t_92b108afb46fc5 359
+services/downloader/migrations/261122-video-localize-mode.down.sql
+  s_3394c750ae05e8::t_a301439388bcc9 1-10
+services/localization/tests/support/scratch_db.py
+  s_3394c750ae05e8::t_b4584fff12e54e 40-41
+  s_3394c750ae05e8::t_d6c8af13ae4199 37-39
+  s_3394c750ae05e8::t_a301439388bcc9 16-19,42
+services/localization/tests/starter/test_outbox_starter.py
+  s_3394c750ae05e8::t_f78d5075d13050 877
+  s_3394c750ae05e8::t_ca3cc6c30bd26e 883-904
+  s_3394c750ae05e8::t_44b12a2f29bd90 847-876,878-882
+services/localization/tests/starter/test_grants.py
+  s_3394c750ae05e8::t_2df41a5ce03304 21,62-64,66
+  s_3394c750ae05e8::t_d6c8af13ae4199 38,104
+scripts/apply-migrations.sh
+  s_3394c750ae05e8::t_b4584fff12e54e 31-32
+services/localization/migrations/261122-video-localize-mode-grant.down.sql
+  s_3394c750ae05e8::t_b4584fff12e54e 1-7
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "bf8253dbab04c636bb2a2b6420ac0f0e4a106e32",
+  "prompts": {},
+  "sessions": {
+    "s_3394c750ae05e8": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "c39a0cea-152f-4f3a-a3d0-2b8d4100ced2",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Viet Phung <vietphung@everfit.io>"
+    }
+  }
+}
