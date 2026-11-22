@@ -1,0 +1,40 @@
+services/web/src/dashboard/test-fixtures.ts
+  s_3394c750ae05e8::t_e48b065bf9a41a 32,103
+services/web/src/dashboard/DashboardPage.test.tsx
+  s_3394c750ae05e8::t_e48b065bf9a41a 512-522
+services/downloader/test/dashboard/dashboard.service.spec.ts
+  s_3394c750ae05e8::t_f6be5edcfb9c7f 29,213-219
+  s_3394c750ae05e8::t_3f1bf9086cac07 220-221
+services/web/src/dashboard/VideoDetail.test.tsx
+  s_3394c750ae05e8::t_e48b065bf9a41a 280-297
+services/downloader/src/dashboard/dashboard.repository.ts
+  s_3394c750ae05e8::t_8fc211280e496f 2,91-92,206,264
+services/web/src/dashboard/VideoDetail.tsx
+  s_3394c750ae05e8::t_13934dbd51db82 206-214
+services/web/src/dashboard/VideoGrid.tsx
+  s_3394c750ae05e8::t_13934dbd51db82 47-55
+services/downloader/src/dashboard/dashboard.service.ts
+  s_3394c750ae05e8::t_8fc211280e496f 147,378
+services/web/src/api/types.ts
+  s_3394c750ae05e8::t_e48b065bf9a41a 137-138,328
+  s_3394c750ae05e8::t_13934dbd51db82 14-16
+  s_3394c750ae05e8::t_d48e077b2d9cf6 17
+services/downloader/test/dashboard/dashboard.repository.spec.ts
+  s_3394c750ae05e8::t_f6be5edcfb9c7f 107-114
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "0041d5cacd0a83d068fde3fd674a0c4ad699eb58",
+  "prompts": {},
+  "sessions": {
+    "s_3394c750ae05e8": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "c39a0cea-152f-4f3a-a3d0-2b8d4100ced2",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Viet Phung <vietphung@everfit.io>"
+    }
+  }
+}
