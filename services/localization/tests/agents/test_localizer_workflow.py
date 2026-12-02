@@ -539,3 +539,21 @@ async def test_the_localizer_works_from_the_completed_transcript(temporal_client
     assert names.index("detect_singing") < names.index("assemble_script")
     assert ("complete_transcript", "io") in await scheduled(handle)
     assert prep.calls["complete_transcript"] == 1 and prep.calls["detect_singing"] == 1
+    # No song was found, so no lyric is read.
+    assert prep.calls["read_lyrics"] == 0
+
+
+async def test_a_song_is_captioned_with_the_lyrics_read_off_the_screen(
+    temporal_client: Client,
+) -> None:
+    lyrics = Transcript(
+        transcript_key=work_key("7001", 0, "transcript.lyrics.json"), segment_count=2
+    )
+    prep = PrepFakes(lyrics=lyrics)
+    handle, result = await run_workflow(temporal_client, prep, LocalizerFakes())
+    assert isinstance(result, LocalizationResult), result
+    assert result.prep is not None and result.prep.transcript == lyrics
+    names = [name for name, _ in await scheduled(handle)]
+    assert names.index("detect_singing") < names.index("read_lyrics")
+    assert names.index("read_lyrics") < names.index("assemble_script")
+    assert ("read_lyrics", "io") in await scheduled(handle)

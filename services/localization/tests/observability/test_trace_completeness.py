@@ -71,6 +71,7 @@ class ProviderPrep(PrepFakes):
             acts["detect_watermarks"],
             acts["complete_transcript"],
             acts["detect_singing"],
+            acts["read_lyrics"],
         ]
 
 

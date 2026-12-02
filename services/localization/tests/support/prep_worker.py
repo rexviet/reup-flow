@@ -99,6 +99,7 @@ async def prep_workers(
     async def source_evidence(deps: LocalizerDeps) -> SourceEvidenceDocument:
         assert deps.contextual and deps.source_video_key is not None
         return SourceEvidenceDocument(evidence=())
+
     with bound_localizer(localizing), dubbing.bound():
         async with running(
             [
@@ -129,6 +130,7 @@ async def prep_workers(
                             acts["detect_subtitles"],  # type: ignore[list-item]
                             acts["complete_transcript"],  # type: ignore[list-item]
                             acts["detect_singing"],  # type: ignore[list-item]
+                            acts["read_lyrics"],  # type: ignore[list-item]
                             stage["assemble_script"],  # type: ignore[list-item]
                             context.localizer_context,
                             source_evidence,

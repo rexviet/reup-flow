@@ -41,6 +41,7 @@ from localization.activities.localizer_ports import StorePorts
 from localization.activities.persist import PersistActivity
 from localization.activities.plan_slots import PlanSlotsActivity
 from localization.activities.publish import PublishActivity, RunStore
+from localization.activities.read_lyrics import ReadLyricsActivity
 from localization.activities.render import RenderActivity
 from localization.activities.review_project import ReviewProjectActivity
 from localization.activities.review_render import ReviewRenderActivity
@@ -274,6 +275,7 @@ def queue_specs(
         agent_context = AgentContextActivities(settings.localizer_mode, settings.dubber_mode)
         source_evidence = SourceEvidenceActivity(store, providers.ocr)
         complete = CompleteTranscriptActivity(store, providers.ocr)
+        lyrics = ReadLyricsActivity(store, providers.ocr)
         singing = DetectSingingActivity(
             store,
             providers.singing,
@@ -318,6 +320,7 @@ def queue_specs(
                     detect.detect_subtitles,
                     complete.complete_transcript,
                     singing.detect_singing,
+                    lyrics.read_lyrics,
                     PersistActivity(store).persist_json,
                     assemble.assemble_script,
                     agent_context.localizer_context,

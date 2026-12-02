@@ -124,6 +124,9 @@ SUBTITLE_SPEECH_PATCH = "dub-unspoken-subtitles"
 # Marks a run that asks which transcript segments are sung, to keep their original sound.
 # A run recorded before dubbed every segment.
 SINGING_PATCH = "keep-original-singing"
+# Marks a run that reads each song's lyrics off the screen and captions the song with them.
+# A run recorded before captioned the song as it was heard.
+LYRICS_PATCH = "caption-on-screen-lyrics"
 # Marks a run that, once the subtitle band is known, looks for its collection's watermark
 # images on the source and blurs them. A run recorded before blurred nothing.
 WATERMARK_PATCH = "blur-collection-watermarks"
@@ -216,6 +219,13 @@ COMPLETE_TRANSCRIPT = dict(
 # One audio request per segment long enough to be sung, each answer cached. A run whose
 # segments could not be checked is dubbed as speech.
 DETECT_SINGING = dict(
+    task_queue=IO_QUEUE,
+    start_to_close_timeout=timedelta(minutes=30),
+    heartbeat_timeout=timedelta(minutes=2),
+    retry_policy=_retry(3, 5, 120),
+)
+# A request for every 4 s of a song, each answer cached.
+READ_LYRICS = dict(
     task_queue=IO_QUEUE,
     start_to_close_timeout=timedelta(minutes=30),
     heartbeat_timeout=timedelta(minutes=2),
@@ -516,7 +526,9 @@ class VideoLocalizationWorkflow:
             result_type=DubbedAudio,
             **DUB_IO,
         )
-        published = await self._deliver_project(spec, prep, script, dub, reviewed=False, note=missing)
+        published = await self._deliver_project(
+            spec, prep, script, dub, reviewed=False, note=missing
+        )
         return LocalizationResult(prep=prep, script=script, dub=dub, publish=published)
 
     async def _prepare_subtitles(self, spec: LocalizationInput) -> PrepResult:
@@ -634,8 +646,9 @@ class VideoLocalizationWorkflow:
 
     async def _complete(self, spec: LocalizationInput, prep: PrepResult) -> PrepResult:
         """The transcript the Localizer works from: with the subtitle lines nobody was heard
-        saying, and with the sung segments marked. A run recorded before either step
-        replays without it."""
+        saying, with the sung segments marked, and with each song's on-screen lyrics in
+        place of its sung segments. A run recorded before any of these steps replays
+        without it."""
         if workflow.patched(SUBTITLE_SPEECH_PATCH):
             transcript = await workflow.execute_activity(
                 "complete_transcript",
@@ -660,6 +673,19 @@ class VideoLocalizationWorkflow:
             if not check.checked:
                 workflow.logger.info("singing not checked: no model is configured")
             prep = prep.model_copy(update={"transcript": check.transcript})
+            if check.singing_ids and workflow.patched(LYRICS_PATCH):
+                # Lyrics that cannot be read leave the song captioned as it was heard.
+                try:
+                    transcript = await workflow.execute_activity(
+                        "read_lyrics",
+                        args=[spec, prep.transcript],
+                        result_type=Transcript,
+                        **READ_LYRICS,
+                    )
+                except ActivityError as error:
+                    workflow.logger.warning("lyrics not read: %s", _describe(error))
+                    return prep
+                prep = prep.model_copy(update={"transcript": transcript})
         return prep
 
     async def _rerun_input_stage(

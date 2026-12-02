@@ -88,6 +88,30 @@ async def test_source_ocr_returns_literal_timestamped_words_without_asr(stub, mo
     assert "ASR" not in body["messages"][0]["content"][0]["text"]
 
 
+async def test_lyric_ocr_keeps_the_lyrics_and_leaves_the_dialogue_out(stub, monkeypatch):
+    stub.scenario = Scenario(
+        json_body=_chat(
+            '{"readings":[{"time_ms":25000,"lyric":"也簪花 倚一窗月光","dialogue":""},'
+            '{"time_ms":27000,"lyric":"","dialogue":"如此精彩的歌舞"}]}'
+        )
+    )
+    ocr = VisionOcr.from_settings(_ocr_settings(stub, monkeypatch, "xyxy_px"))
+    result = await ocr.read_lyrics([(25000, b"frame1"), (27000, b"frame2")])
+    assert [(r.time_ms, r.text) for r in result.readings] == [
+        (25000, "也簪花 倚一窗月光"),
+        (27000, ""),
+    ]
+
+
+async def test_lyric_ocr_rejects_invented_timestamps(stub, monkeypatch):
+    stub.scenario = Scenario(
+        json_body=_chat('{"readings":[{"time_ms":999,"lyric":"词","dialogue":""}]}')
+    )
+    ocr = VisionOcr.from_settings(_ocr_settings(stub, monkeypatch, "xyxy_px"))
+    with pytest.raises(TransientProviderError):
+        await ocr.read_lyrics([(25, b"frame")])
+
+
 @pytest.mark.parametrize(
     "readings",
     [

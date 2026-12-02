@@ -39,6 +39,9 @@ class PrepFakes:
     segment_count: int = 2
     # What the singing check answers with, as the transcript marked; None: not checked.
     sung: Transcript | None = None
+    # What the lyric reading answers with (the singing check then finds a song); None: no
+    # song is found, so no lyric is read.
+    lyrics: Transcript | None = None
     # Ingest only finishes once the other sides of this rendezvous are in flight too.
     meeting: Rendezvous | None = None
     # Ingest runs for this long (heartbeating, so a cancel reaches it) before it answers.
@@ -115,15 +118,18 @@ class PrepFakes:
             assert spec.collection is not None and spec.collection.watermarks
             return subtitles.model_copy(update={"watermarks": (MARK,)})
 
-        completion = completion_activities(fakes.calls, fakes.sung)
+        completion = completion_activities(fakes.calls, fakes.sung, fakes.lyrics)
         return [ingest, transcribe, detect_subtitles, detect_watermarks, *completion]
 
 
 def completion_activities(
-    calls: Counter | None = None, sung: Transcript | None = None
+    calls: Counter | None = None,
+    sung: Transcript | None = None,
+    lyrics: Transcript | None = None,
 ) -> list[Callable]:
     """The steps after the preparation that complete the transcript: no subtitle is shown
-    without speech, and the singing check answers `sung` (not checked when None)."""
+    without speech, the singing check answers `sung` (not checked when None), and finds a
+    song whose lyrics read as `lyrics` when that is given."""
     calls = Counter() if calls is None else calls
 
     @activity.defn(name="complete_transcript")
@@ -138,6 +144,17 @@ def completion_activities(
         spec: LocalizationInput, transcript: Transcript, vocals_key: str
     ) -> SingingCheck:
         calls["detect_singing"] += 1
-        return SingingCheck(transcript=sung or transcript, checked=sung is not None)
+        return SingingCheck(
+            transcript=sung or transcript,
+            checked=sung is not None or lyrics is not None,
+            singing_ids=() if lyrics is None else (0,),
+        )
 
-    return [complete_transcript, detect_singing]
+    @activity.defn(name="read_lyrics")
+    async def read_lyrics(spec: LocalizationInput, transcript: Transcript) -> Transcript:
+        calls["read_lyrics"] += 1
+        if lyrics is None:
+            raise AssertionError("no song was found, so no lyric is read")
+        return lyrics
+
+    return [complete_transcript, detect_singing, read_lyrics]
