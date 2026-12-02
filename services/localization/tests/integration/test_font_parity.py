@@ -139,7 +139,8 @@ def render(tmp_path_factory: pytest.TempPathFactory):
 def _caption_pixels(video: Path, seconds: float, box: BBox) -> Image.Image:
     raw = subprocess.run(
         ["ffmpeg", "-nostdin", "-v", "error", "-ss", f"{seconds}", "-i", str(video),
-         "-frames:v", "1", "-vf", f"crop={box.w}:{box.h}:{box.x}:{box.y}",
+         # Grey before the crop: a yuv420 frame can only be cut to an even height.
+         "-frames:v", "1", "-vf", f"format=gray,crop={box.w}:{box.h}:{box.x}:{box.y}",
          "-f", "rawvideo", "-pix_fmt", "gray", "-"],
         capture_output=True,
         check=True,
@@ -183,7 +184,10 @@ def _merge_lines(bands: list[tuple[int, int, int]], lines: int) -> list[tuple[in
 
 def test_the_text_is_drawn_as_wide_as_the_layout_measured_it(render) -> None:
     spec, video, meter, _ = render
-    assert len(spec.captions) == len(TEXTS)
+    # A line too long for two rows is shown as consecutive pages: every word, in order.
+    shown = " ".join(c.text.replace("\n", " ") for c in spec.captions).split()
+    assert shown == " ".join(TEXTS).split()
+    assert len(spec.captions) >= len(TEXTS)
     for caption in spec.captions:
         middle = (caption.start_ms + caption.end_ms) / 2000
         image = _caption_pixels(video, middle, spec.caption_box)

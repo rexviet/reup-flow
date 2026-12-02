@@ -4,6 +4,7 @@ import asyncio
 import hashlib
 import html
 import json
+import re
 import tempfile
 import uuid
 from collections.abc import Sequence
@@ -53,11 +54,11 @@ from localization.storage.object_store import (
 # Exact preview/export/audit script bytes for the hyperframes@0.8.77 pin,
 # verified in spikes/hyperframes-review/runtime-hashes.json. Pin changes require revalidation.
 STUDIO_SCRIPT_HASHES = (
-    'sha256-1NaPMYUKTBJf+EQgmLuxFb4NpExL2fwEdu4pe1DrbGA=',
-    'sha256-jWP5kfKnx6ah1IBs1eA0aMsgqiW+80c8qS3ElzlxnZs=',
-    'sha256-CZ/tma7JM9fri7GfVcXTRStvyaNY9SQN0ALiUzFUCSg=',
-    'sha256-PZN9mqWvTzonpe3Dnxgp5KAwQt1+SgaUor5MEXQvTIg=',
-    'sha256-AOXLZmVllgeJaLs7s+DAgn/WRA0VmjpvZwew+1yDrNk=',
+    "sha256-1NaPMYUKTBJf+EQgmLuxFb4NpExL2fwEdu4pe1DrbGA=",
+    "sha256-jWP5kfKnx6ah1IBs1eA0aMsgqiW+80c8qS3ElzlxnZs=",
+    "sha256-CZ/tma7JM9fri7GfVcXTRStvyaNY9SQN0ALiUzFUCSg=",
+    "sha256-PZN9mqWvTzonpe3Dnxgp5KAwQt1+SgaUor5MEXQvTIg=",
+    "sha256-AOXLZmVllgeJaLs7s+DAgn/WRA0VmjpvZwew+1yDrNk=",
     "sha256-zcLdksF+4QBI6fkxZlhQ1MYhJBdseOJQ0RvIBMFDeh4=",
     "sha256-Ev6N67HGBwff9zraXAs7JeL3vnlbes4/itGiifbJZcg=",
     "sha256-xKHOrX/qi+sdXQhEmwncwWmJE9QoFBcSNaP6wHm/pWQ=",
@@ -94,6 +95,90 @@ def _mask_style(cover_color: str | None, cover_opacity_pct: int | None) -> str:
     return f"background:rgba({red},{green},{blue},{cover_opacity_pct / 100:g})"
 
 
+def page_id(cue_id: int, page: int) -> str:
+    """The element of a caption's page: the first keeps the cue's own stable ID, so
+    Studio edits still attach to it; later pages are `cue-<id>-p<n>`."""
+    return f"cue-{cue_id}" if page == 0 else f"cue-{cue_id}-p{page + 1}"
+
+
+_SENTENCE_END = re.compile(r"(?<=[.!?…])\s+")
+_CLAUSE_END = re.compile(r"(?<=[,;:])\s+")
+
+
+def _pieces(text: str, fits) -> list[str]:
+    """The text cut where a speaker pauses: sentences first, a sentence too long for one
+    page at its commas, and only a clause still too long at its wrapped lines."""
+    pieces = []
+    for sentence in _SENTENCE_END.split(text.strip()):
+        if fits(sentence) is not None:
+            pieces.append(sentence)
+            continue
+        for clause in _CLAUSE_END.split(sentence):
+            lines = fits(clause)
+            pieces.extend([clause] if lines is not None else _overlong(clause, fits))
+    return [piece for piece in pieces if piece]
+
+
+def _overlong(clause: str, fits) -> list[str]:
+    """A clause with no pause inside it, cut at word boundaries into page-sized runs."""
+    runs, current = [], ""
+    for word in clause.split():
+        candidate = f"{current} {word}".strip()
+        if current and fits(candidate) is None:
+            runs.append(current)
+            current = word
+        else:
+            current = candidate
+    return runs + ([current] if current else [])
+
+
+def caption_pages(cue, fit_lines, max_lines: int) -> list[tuple[int, int, list[str]]]:
+    """A caption as pages of at most `max_lines`, cut at the speaker's pauses and packed
+    greedily. `fit_lines(text)` wraps text to the caption box. Each page shows for its
+    share of the Vietnamese voice (by length of text); the first starts with the cue and
+    the last ends with it."""
+    lines = fit_lines(cue.text_vi)
+    if len(lines) <= max_lines:
+        return [(cue.start_ms, cue.end_ms, lines)]
+
+    def fits(text):
+        wrapped = fit_lines(text)
+        return wrapped if len(wrapped) <= max_lines else None
+
+    # A line holds whole pieces where it can, so a line break falls where a speaker
+    # pauses; a piece that needs more than one line is a page of its own.
+    pages, current = [], []
+    for piece in _pieces(cue.text_vi, fits):
+        wrapped = fits(piece)
+        if len(wrapped) > 1:
+            pages += [current] if current else []
+            pages.append(list(wrapped))
+            current = []
+        elif current and len(fit_lines(f"{current[-1]} {piece}")) == 1:
+            current[-1] = f"{current[-1]} {piece}"
+        elif len(current) < max_lines:
+            current.append(piece)
+        else:
+            pages.append(current)
+            current = [piece]
+    pages += [current] if current else []
+
+    voice_start = cue.start_ms if cue.audio_start_ms is None else cue.audio_start_ms
+    voice_ms = cue.end_ms - voice_start
+    if cue.audio_duration_ms:
+        voice_ms = min(voice_ms, cue.audio_duration_ms)
+    sizes = [sum(len(line) for line in page) for page in pages]
+    total = sum(sizes)
+    result, start, done = [], cue.start_ms, 0
+    for index, (page, size) in enumerate(zip(pages, sizes, strict=True)):
+        done += size
+        last = index == len(pages) - 1
+        end = cue.end_ms if last else max(start + 1, voice_start + round(voice_ms * done / total))
+        result.append((start, end, page))
+        start = end
+    return result
+
+
 def project_html(
     cues,
     video,
@@ -108,6 +193,7 @@ def project_html(
     cover_opacity_pct: int | None = None,
     geometry: CoverGeometry | None = None,
     watermarks: Sequence[Watermark] = (),
+    localize_mode: str = "full",
 ) -> bytes:
     """Escaped text and fixed markup; no caption/reason becomes executable script. The
     colours are the collection's, validated as `HexColor` by the manifest; a project
@@ -131,7 +217,7 @@ def project_html(
         base_width = ingest.width * geometry.width_pct / 100
         max_width = ingest.width * max(90, geometry.width_pct) / 100
     meter = FontMeter(str(font_path))
-    px = caption_px(ingest.height)
+    px = caption_px(ingest.height, localize_mode)
     gap, stroke = line_gap_px(px), stroke_px(px)
     bottom = min(ingest.height, top + height)
 
@@ -143,21 +229,31 @@ def project_html(
         )
 
     default_box = box_style(base_width, height)
-    fitted, boxes = {}, {}
+    # A caption never leaves the cover band: it shows at most as many lines as the band
+    # holds (two at the default size), and a longer one is shown as pages in turn.
+    max_lines = min(2, max(1, (height - 8) // gap))
+    pages, boxes = {}, {}
     visible = sorted((c for c in cues if c.text_vi.strip()), key=lambda c: c.start_ms)
     for c in visible:
         longest = max(meter.width(word, px) for word in c.text_vi.split())
         width = max(base_width, min(max_width, longest + 16))
         while True:
             fit = fit_at_size(c.text_vi, meter, width - 16, px)
-            if len(fit.lines) <= 2 or width >= max_width:
+            if len(fit.lines) <= max_lines or width >= max_width:
                 break
             width = min(max_width, width + 16)
-        box_height = max(height, len(fit.lines) * gap + 8)
+        box_height = max(height, min(len(fit.lines), max_lines) * gap + 8)
         if box_height > ingest.height:
             raise ValueError(f"caption box exceeds the frame at {px}px")
-        fitted[c.id], boxes[c.id] = fit, box_style(width, box_height)
-    cue_boxes = "".join(f"#cue-{identity}{{{box}}}" for identity, box in boxes.items())
+        pages[c.id] = caption_pages(
+            c, lambda text, w=width: fit_at_size(text, meter, w - 16, px).lines, max_lines
+        )
+        boxes[c.id] = box_style(width, box_height)
+    cue_boxes = "".join(
+        f"#{page_id(identity, n)}{{{box}}}"
+        for identity, box in boxes.items()
+        for n in range(len(pages[identity]))
+    )
     text_color = caption_color or DEFAULT_CAPTION_COLOR
     left_width = f"left:{(100 - cover.width_pct) / 2:g}%;width:{cover.width_pct:g}%;"
     style = f"""
@@ -205,12 +301,13 @@ paint-order:stroke fill}}
         for i, w in enumerate(watermarks)
     ]
     captions = [
-        f'<div data-hf-id="hf-cue-{c.id}" id="cue-{c.id}" class="clip caption" '
-        f'data-start="{c.start_ms / 1000}" '
-        f'data-duration="{(c.end_ms - c.start_ms) / 1000}" data-track-index="2">'
-        f"{html.escape(chr(10).join(fitted[c.id].lines))}</div>"
+        f'<div data-hf-id="hf-{page_id(c.id, n)}" id="{page_id(c.id, n)}" class="clip caption" '
+        f'data-start="{start / 1000}" '
+        f'data-duration="{(end - start) / 1000}" data-track-index="2">'
+        f"{html.escape(chr(10).join(lines))}</div>"
         for c in cues
         if c.text_vi.strip()
+        for n, (start, end, lines) in enumerate(pages[c.id])
     ]
     # HyperFrames owns media timing in preview and deterministic frame capture.
     studio_scripts = " ".join(f"'{digest}'" for digest in STUDIO_SCRIPT_HASHES)
@@ -469,6 +566,7 @@ class ReviewProjectActivity:
                             height_pct=settings.get("cover_height_pct"),
                         ),
                         watermarks=source_subs.watermarks,
+                        localize_mode=spec.localize_mode,
                     ),
                     ".html",
                 ),

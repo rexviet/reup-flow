@@ -20,12 +20,14 @@ def review_box(width, height, region, offset, width_pct, height_pct):
 
 
 # W×H | region (y,h) | offset | width | height | → top, height, width %
+# Unset offset and height take the default: 4% (51 px) lower, 14% (179 px) tall.
 CASES = [
-    ((720, 1280), (1000, 120), None, None, None, (1000, 120, 60)),
-    ((720, 1280), (1000, 120), 3, 100, None, (1038, 120, 100)),
-    ((720, 1280), (1000, 120), None, None, 12, (983, 154, 60)),
-    ((720, 1280), (1000, 120), 50, None, None, (1160, 120, 60)),  # clamped
-    ((720, 1280), None, None, 80, None, (1024, 179, 80)),  # fallback 0.8H, 0.14H
+    ((720, 1280), (1000, 120), None, None, None, (1022, 179, 60)),
+    ((720, 1280), (1000, 120), 3, 100, None, (1009, 179, 100)),
+    ((720, 1280), (1000, 120), None, None, 12, (1034, 154, 60)),
+    ((720, 1280), (1000, 120), 50, None, None, (1101, 179, 60)),  # clamped
+    ((720, 1280), None, None, 80, None, (1075, 179, 80)),  # fallback 0.8H, 0.14H
+    ((720, 1280), (1000, 120), 0, None, 9, (1003, 115, 60)),  # set values win
 ]
 
 
@@ -36,7 +38,7 @@ def test_the_shared_table(frame, region, offset, width, height, expected) -> Non
 
 def test_a_box_moved_up_past_the_frame_stops_at_its_top_edge() -> None:
     box = place_cover(1280, 40, 120, 60, CoverGeometry(offset_pct=-50))
-    assert (box.top, box.height) == (0, 120)
+    assert (box.top, box.height) == (0, 179)
 
 
 def test_the_largest_box_still_fits_the_frame() -> None:
@@ -46,9 +48,10 @@ def test_the_largest_box_still_fits_the_frame() -> None:
 
 def test_half_a_pixel_rounds_up_as_in_the_browser() -> None:
     # 2% of 1225 is 24.5 px: 25, as Math.round gives, where Python's round gives 24.
-    assert place_cover(1225, 1000, 100, 60, CoverGeometry(offset_pct=2)).top == 1025
-    # A 25 px box (2% of 1250) centred on 1049: its top at 1036.5, so 1037.
-    assert place_cover(1250, 999, 100, 60, CoverGeometry(height_pct=2)).top == 1037
+    # The 100 px box (8% of 1225 is 98 px) centred on 1075: its top at 1026.
+    assert place_cover(1225, 1000, 100, 60, CoverGeometry(offset_pct=2, height_pct=8)).top == 1026
+    # A 25 px box (2% of 1250) centred on 1049 + 50 (the default 4%): top 1086.5, so 1087.
+    assert place_cover(1250, 999, 100, 60, CoverGeometry(height_pct=2)).top == 1087
 
 
 def test_the_settings_are_read_from_a_snapshot_or_a_manifest() -> None:
@@ -63,17 +66,20 @@ def test_the_settings_are_read_from_a_snapshot_or_a_manifest() -> None:
     assert CoverGeometry.of(None).automatic
 
 
-def test_a_pixel_box_without_settings_is_returned_as_it_is() -> None:
+def test_a_pixel_box_without_settings_takes_the_default_band() -> None:
+    # 14% of 1920 is 268.8 px: 269 tall, centred on 1550 + 77 (4% of 1920 is 76.8 px).
     base = BBox(x=13, y=1500, w=1001, h=100)
-    assert place_cover_region(1080, 1920, base, CoverGeometry()) is base
+    assert place_cover_region(1080, 1920, base, CoverGeometry()) == BBox(
+        x=13, y=1493, w=1001, h=269
+    )
 
 
 def test_a_pixel_box_takes_the_set_width_centred_and_keeps_its_own_otherwise() -> None:
     base = BBox(x=40, y=1500, w=1000, h=100)
     assert place_cover_region(1080, 1920, base, CoverGeometry(width_pct=50)) == BBox(
-        x=270, y=1500, w=540, h=100
+        x=270, y=1493, w=540, h=269
     )
     # 3% of 1920 is 57.6 px: 58 px lower, same left edge and width.
     assert place_cover_region(1080, 1920, base, CoverGeometry(offset_pct=3)) == BBox(
-        x=40, y=1558, w=1000, h=100
+        x=40, y=1474, w=1000, h=269
     )

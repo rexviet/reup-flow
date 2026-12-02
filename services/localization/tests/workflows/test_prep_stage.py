@@ -761,8 +761,10 @@ def test_the_real_clip_gives_one_cue_and_a_region_on_the_text_without_the_outlie
 def test_the_real_clips_final_cover_hugs_the_text() -> None:
     from localization.activities.layout_captions import (
         caption_box_for,
+        caption_px,
         check_cover_plausible,
         grow_cover,
+        min_box_height,
     )
 
     region, _ = locate(_real_clip(), 1080, 1920, 11_100)
@@ -772,7 +774,9 @@ def test_the_real_clips_final_cover_hugs_the_text() -> None:
     text = BBox(x=200, y=1296, w=660, h=84)
     assert cover.x <= text.x and cover.y <= text.y
     assert cover.x + cover.w >= text.x + text.w and cover.y + cover.h >= text.y + text.h
-    assert cover.h <= 130  # the render that prompted this had a 219 px cover
+    # No taller than two lines at the caption size: the render that prompted this test had
+    # a cover far taller than its text.
+    assert cover.h <= min_box_height(caption_px(1920))
     assert cover.w <= 0.8 * 1080
 
 

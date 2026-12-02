@@ -15,6 +15,7 @@ from temporalio.exceptions import ApplicationError
 from temporalio.testing import ActivityEnvironment
 
 from localization.activities import layout_captions as layout_module
+from localization.activities.cover_geometry import CoverGeometry, place_cover_region
 from localization.activities.layout_captions import (
     BOX_PADDING,
     FONT_SIZES,
@@ -96,9 +97,7 @@ def test_a_short_line_is_one_line_at_the_largest_size() -> None:
 
 @pytest.mark.parametrize("width", [496, 304, 920])
 def test_fixed_font_wraps_long_vietnamese_without_shrinking(width):
-    text = (
-        "Vai người chẳng có bao nhiêu thịt, ba lớp mỡ bụng thì có thừa. Cậu cứ yên tâm."
-    )
+    text = "Vai người chẳng có bao nhiêu thịt, ba lớp mỡ bụng thì có thừa. Cậu cứ yên tâm."
     fitted = fit_at_size(text, meter, width)
     assert " ".join(fitted.lines) == text
     assert fitted.size == 20
@@ -286,8 +285,11 @@ async def test_the_drawn_cover_is_the_box_the_captions_are_laid_out_in(
     assert spec.cover is not None
     assert spec.cover.only_with_captions is True
     assert (spec.cover.color, spec.cover.opacity_pct) == ("#101010", 92)
-    # The detected region plus the cover margin, made tall enough for two lines.
-    expected = caption_box_for(grow_cover(subs.region, 1080, 1920), 1920)
+    # The detected region plus the cover margin in the default band, tall enough for two lines.
+    expected = caption_box_for(
+        place_cover_region(1080, 1920, grow_cover(subs.region, 1080, 1920), CoverGeometry()),
+        1920,
+    )
     assert spec.caption_box == expected
     assert spec.cover.region == spec.caption_box
     assert spec.caption_box.h >= MIN_BOX_HEIGHT
@@ -342,7 +344,9 @@ async def test_the_cover_and_the_captions_go_where_the_collection_puts_the_box(
     grown = grow_cover(subs.region, 1080, 1920)
     # 10% of 1920 tall (192 px), centred 192 px above the grown box's centre, full width.
     assert (grown.y, grown.h) == (1495, 110)
-    assert laid_out.caption_box == BBox(x=0, y=1495 + 55 - 192 - 96, w=1080, h=192)
+    requested = BBox(x=0, y=1495 + 55 - 192 - 96, w=1080, h=192)
+    assert laid_out.caption_box == caption_box_for(requested, 1920)
+    assert laid_out.caption_box.h >= layout_module.min_box_height(layout_module.caption_px(1920))
     assert laid_out.cover is not None and laid_out.cover.region == laid_out.caption_box
 
 
@@ -369,7 +373,8 @@ async def test_without_a_burned_in_subtitle_there_is_no_cover(store: ObjectStore
     ref, subs, dub = await stage(store, ["Xin chào"], region=None)
     _, spec = await run(store, ref, subs, dub)
     assert spec.cover is None
-    assert spec.caption_box == safe_zone(1080, 1920)
+    zone = safe_zone(1080, 1920)
+    assert spec.caption_box == place_cover_region(1080, 1920, zone, CoverGeometry())
 
 
 async def test_a_video_with_nothing_to_caption_gets_no_cover(store: ObjectStore) -> None:
@@ -726,9 +731,9 @@ def test_explicit_unresolved_keeps_identity_but_has_no_caption_or_srt():
 
 @pytest.mark.parametrize(
     ("frame_h", "px", "gap", "stroke"),
-    [(576, 20, 28, 4), (1080, 38, 53, 8), (720, 25, 35, 5), (1920, 67, 94, 13)],
+    [(576, 22, 31, 4), (1080, 42, 59, 8), (720, 28, 39, 6), (1920, 75, 105, 15)],
 )
-def test_caption_style_scales_with_the_frame_height_from_20_28_4_at_576(frame_h, px, gap, stroke):
+def test_dubbed_caption_style_scales_from_42px_at_1080(frame_h, px, gap, stroke):
     assert layout_module.caption_px(frame_h) == px
     assert layout_module.line_gap_px(px) == gap
     assert layout_module.stroke_px(px) == stroke
@@ -741,4 +746,13 @@ def test_a_taller_frame_gets_larger_captions_and_a_taller_minimum_box():
     assert fitted is not None and fitted.size == large
     thin = BBox(x=0, y=900, w=800, h=10)
     assert layout_module.caption_box_for(thin, 1080).h == layout_module.min_box_height(large)
-    assert layout_module.caption_box_for(thin, 576).h == MIN_BOX_HEIGHT
+    assert layout_module.caption_box_for(thin, 576).h == layout_module.min_box_height(small)
+
+
+@pytest.mark.parametrize("frame_h", [576, 720, 1080, 1920])
+def test_subtitles_only_uses_the_selected_font_size_and_fits_two_lines(frame_h):
+    assert layout_module.caption_px(frame_h, "subtitles_only") == 45
+    thin = BBox(x=0, y=frame_h - 100, w=800, h=10)
+    box = layout_module.caption_box_for(thin, frame_h, "subtitles_only")
+    assert box.h == layout_module.min_box_height(45)
+    assert 0 <= box.y and box.y + box.h <= frame_h

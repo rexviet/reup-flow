@@ -87,7 +87,7 @@ def test_a_studio_save_keeps_the_collection_cover_box(review_store, tmp_path) ->
     save_text(service, "Câu đã sửa")
     manifest, html = current(service)
     assert {k: getattr(manifest, k) for k in GEOMETRY} == GEOMETRY
-    assert BOX in html and ".caption{top:301px;height:40px;" in html
+    assert BOX in html and ".caption{top:296px;height:50px;" in html
 
 
 def test_a_new_revision_can_be_drawn_with_another_cover_box(review_store, tmp_path) -> None:

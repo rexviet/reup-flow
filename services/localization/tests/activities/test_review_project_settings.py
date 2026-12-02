@@ -8,12 +8,12 @@ from localization.contracts import CollectionSnapshot
 from tests.support.review_project import project_inputs
 
 COLLECTION = "0b6f3c1e-2d4a-4f8e-9a51-7c2e8d9f0a13"
-# The HTML the builder wrote for these inputs before collections existed (computed
-# with the code of that time). A project without settings must come out byte for byte
-# the same.
+# The HTML the builder writes for these inputs without collection settings: the default
+# band (the detected one 4% lower, 14% of the frame tall). A project without settings
+# must come out byte for byte the same as one whose collection sets nothing.
 HTML_BEFORE_COLLECTIONS = {
-    "Xin chào": "7114dc5acc8e4907484e1cc93c8d91dd3b19d3b50e9ac0418d67bb09ed88ea9a",
-    "": "4e8f64a9099bcebaa6178084a3df9def03e195bd0b30e2f4de65040dc5974e5d",
+    "Xin chào": "0dcf2a35d03b061da125f22303ed75a3b79016b4b2ad764f29d1bfc0966e2c35",
+    "": "cbbfbf5b69a5cd310372e894b2af2ba4ee781600e25ae9024b93163ae805909d",
 }
 WHITE_BLUR = "background:rgba(255,255,255,.25);backdrop-filter:blur(12px)"
 
@@ -94,8 +94,9 @@ def test_a_partial_cover_setting_is_completed_from_the_worker_cover(
 def test_the_project_draws_the_cover_box_where_the_collection_puts_it(
     review_store, tmp_path
 ) -> None:
-    """The detected band is 290..330 on a 360 px frame: 3% lower is 11 px lower, and the
-    box spans the whole width. Caption and mask share the box."""
+    """The detected band is 290..330 on a 360 px frame: 3% lower is 11 px lower, the
+    default height is 14% (50 px), and the box spans the whole width. Caption and mask
+    share the box."""
     manifest, html = build(
         review_store, tmp_path, snapshot(cover_offset_pct=3, cover_width_pct=100)
     )
@@ -105,14 +106,14 @@ def test_the_project_draws_the_cover_box_where_the_collection_puts_it(
         None,
     )
     assert ".caption,.source-mask{position:absolute;left:0%;width:100%;" in html
-    assert ".caption{top:301px;height:40px;" in html
-    assert 'style="left:0%;width:100%;top:301px;height:40px"' in html
+    assert ".caption{top:296px;height:50px;" in html
+    assert 'style="left:0%;width:100%;top:296px;height:50px"' in html
 
 
 def test_a_set_height_is_a_share_of_the_frame_around_the_same_centre(
     review_store, tmp_path
 ) -> None:
     manifest, html = build(review_store, tmp_path, snapshot(cover_height_pct=20))
-    # 20% of 360 is 72 px, centred on 310 as the detected band was.
-    assert ".caption{top:274px;height:72px;" in html
+    # 20% of 360 is 72 px, centred on 310 + 14 (the default 4% lower).
+    assert ".caption{top:288px;height:72px;" in html
     assert ".caption,.source-mask{position:absolute;left:20%;width:60%;" in html

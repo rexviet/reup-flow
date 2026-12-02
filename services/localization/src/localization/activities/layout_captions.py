@@ -90,9 +90,11 @@ def _round(value: float) -> int:
     return max(1, math.floor(value + 0.5))
 
 
-def caption_px(frame_h: int) -> int:
-    """The font size for a frame `frame_h` tall: 20 px at 576 px, in proportion."""
-    return _round(CAPTION_PX * frame_h / BASE_FRAME_HEIGHT)
+def caption_px(frame_h: int, localize_mode: str = "full") -> int:
+    """Subtitles-only use 45 px; dubbed captions scale from 42 px at 1080 px high."""
+    if localize_mode == "subtitles_only":
+        return 45
+    return _round(42 * frame_h / 1080)
 
 
 def stroke_px(px: int) -> int:
@@ -107,6 +109,8 @@ def line_gap_px(px: int) -> int:
 
 def min_box_height(px: int) -> int:
     return math.ceil(MAX_LINES * px * LINE_HEIGHT)
+
+
 # A burned-in subtitle is a band near an edge. A detected region taller than this
 # fraction of the frame, or covering more than the area fraction, is a stray detection,
 # not a subtitle; painting it over the picture at 92% opacity would hide the video.
@@ -297,9 +301,9 @@ def check_cover_plausible(region: BBox, frame_w: int, frame_h: int) -> None:
         )
 
 
-def caption_box_for(cover: BBox, frame_h: int) -> BBox:
+def caption_box_for(cover: BBox, frame_h: int, localize_mode: str = "full") -> BBox:
     """The cover, made tall enough for two lines at the frame's caption size."""
-    least = min_box_height(caption_px(frame_h))
+    least = min_box_height(caption_px(frame_h, localize_mode))
     if cover.h >= least:
         return cover
     top = cover.y - (least - cover.h) // 2
@@ -419,6 +423,7 @@ def lay_out(
     cover_opacity_pct: int,
     caption_color: str = DEFAULT_CAPTION_COLOR,
     geometry: CoverGeometry | None = None,
+    localize_mode: str = "full",
 ) -> EditSpec:
     """`geometry` is where the collection puts the box (cover and captions alike); without
     it the box is the one grown from the detected subtitle, or the safe zone."""
@@ -431,17 +436,25 @@ def lay_out(
         check_cover_plausible(subtitles.region, ingest.width, ingest.height)
         grown = grow_cover(subtitles.region, ingest.width, ingest.height)
         box = caption_box_for(
-            place_cover_region(ingest.width, ingest.height, grown, geometry), ingest.height
+            place_cover_region(ingest.width, ingest.height, grown, geometry),
+            ingest.height,
+            localize_mode,
         )
         # The black box that is drawn is the box the captions are laid out in: a cover
         # shorter than two lines of caption would leave a caption's text outside it.
         cover = Cover(
-            region=box, color=cover_color, opacity_pct=cover_opacity_pct,
+            region=box,
+            color=cover_color,
+            opacity_pct=cover_opacity_pct,
             only_with_captions=True,
         )
     else:
-        box = place_cover_region(
-            ingest.width, ingest.height, safe_zone(ingest.width, ingest.height), geometry
+        box = caption_box_for(
+            place_cover_region(
+                ingest.width, ingest.height, safe_zone(ingest.width, ingest.height), geometry
+            ),
+            ingest.height,
+            localize_mode,
         )
     check_glyph_coverage(spans, meter)
     return EditSpec(
@@ -455,7 +468,9 @@ def lay_out(
         duration_ms=ingest.duration_ms,
         cover=cover,
         caption_box=box,
-        captions=build_captions(spans, meter, box, caption_px(ingest.height), caption_color),
+        captions=build_captions(
+            spans, meter, box, caption_px(ingest.height, localize_mode), caption_color
+        ),
         font=Path(meter.path).name,
         font_sha256=meter.sha256,
         blurs=subtitles.watermarks,
@@ -559,6 +574,7 @@ class LayoutCaptionsActivity:
                 ),
                 caption_color=(collection and collection.caption_color) or DEFAULT_CAPTION_COLOR,
                 geometry=CoverGeometry.of(collection),
+                localize_mode=spec.localize_mode,
             )
         except ValidationError as exc:
             # The same inputs fail the same way (too many captions, say).

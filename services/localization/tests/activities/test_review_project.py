@@ -38,7 +38,8 @@ def test_cold_open_has_all_dependencies_and_one_active_track(review_store, tmp_p
     assert f"-webkit-text-stroke:{stroke_px(px)}px #000" in source
     assert source.count('class="clip source-mask"') >= 1
     if text == "Xin chào":
-        assert "top:290px;height:40px" in source
+        # The detected 290..330 band, 4% (14 px) lower and 14% (50 px) tall.
+        assert "top:299px;height:50px" in source
     assert "white-space:pre;" in source
     assert "</script><img src=x" not in source
     assert ('id="cue-17"' in source) == bool(text)
@@ -232,6 +233,16 @@ def test_a_subtitles_only_project_plays_the_source_sound_and_has_no_voice(review
     # No voice was separated: a stem of the whole sound would read as the original voice.
     assert manifest.vocals is None
     assert manifest.cues[0].clip is None and manifest.cues[0].text_vi == "Xin chào"
+    source = review_store.get_bytes(manifest.html.key, produced_by="review_project").decode()
+    assert "font:45px/63px Review" in source
+    assert "-webkit-text-stroke:9px #000" in source
+    from localization.review_bridge.repository import Repository
+
+    repo = Repository(review_store)
+    updated = repo.prepare(manifest, manifest.cues, {})
+    saved = repo.read_asset(updated.html).decode()
+    assert "font:45px/63px Review" in saved
+    assert updated.cues == manifest.cues
 
 
 def test_a_dubbed_project_is_full(review_store, tmp_path):

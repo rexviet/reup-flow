@@ -53,8 +53,11 @@ def apply_visual(source: bytes, visual: dict) -> bytes:
     for identity, style in visual.items():
         if style:
             value = html.escape(";".join(f"{k}:{v}" for k, v in style.items()), quote=True)
-            text = text.replace(
-                f'id="{identity}" class=', f'id="{identity}" style="{value}" class='
+            # A long caption's later pages (`cue-<id>-p<n>`) look as its first does.
+            text = re.sub(
+                rf'id="({re.escape(identity)}(?:-p[0-9]+)?)" class=',
+                lambda match, value=value: f'id="{match[1]}" style="{value}" class=',
+                text,
             )
     return text.encode()
 
