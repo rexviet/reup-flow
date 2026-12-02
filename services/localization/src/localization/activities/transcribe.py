@@ -260,9 +260,7 @@ def _for_stt(stem: bytes) -> bytes:
 
 
 class TranscribeActivity:
-    def __init__(
-        self, store: ObjectStore, stt: SttProvider, *, chunked: bool = False
-    ) -> None:
+    def __init__(self, store: ObjectStore, stt: SttProvider, *, chunked: bool = False) -> None:
         self._store = store
         self._stt = stt
         self._chunked = chunked
@@ -276,7 +274,8 @@ class TranscribeActivity:
         with provider_errors():
             audio = await run_blocking(_for_stt, stem)
             doc = (
-                await self._transcribe_chunks(audio) if self._chunked
+                await self._transcribe_chunks(audio)
+                if self._chunked
                 else regroup(await self._stt.transcribe(audio, filename="vocals.wav"))
             )
         key = work_key_for(spec, 0, "transcript.json")
@@ -322,9 +321,7 @@ class TranscribeActivity:
             raise first_error
         for index, doc in enumerate(docs):
             if doc is None:
-                activity.logger.warning(
-                    "chunk %s: unreadable; asking again in %s", index, language
-                )
+                activity.logger.warning("chunk %s: unreadable; asking again in %s", index, language)
                 docs[index] = regroup(
                     await self._stt.transcribe(
                         chunks[index].audio,
@@ -366,5 +363,7 @@ class TranscribeActivity:
                     words.append(word.model_copy(update={"start_ms": start, "end_ms": end}))
         return TranscriptDocument(
             language=next(iter(languages)) if len(languages) == 1 else None,
-            duration_ms=duration, segments=tuple(segments), words=tuple(words),
+            duration_ms=duration,
+            segments=tuple(segments),
+            words=tuple(words),
         )
