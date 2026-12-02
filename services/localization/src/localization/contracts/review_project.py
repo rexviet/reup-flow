@@ -48,12 +48,16 @@ class MixLevels(Contract):
     (None when the mix was silent), whether each dubbed line was matched to the level
     of the original voice under it (levels from before that do not fit a matched mix),
     and whether the original voice plays everywhere but under the dubbed lines (levels
-    from a mix that kept it only on sung lines do not fit one that keeps it throughout)."""
+    from a mix that kept it only on sung lines do not fit one that keeps it throughout),
+    and whether the music plays at its level in the source (levels from a mix that ducked
+    it under the voice and balanced it against the voice do not fit one that keeps it;
+    `music_balance_db` is then 0)."""
 
     music_balance_db: float
     loudness_gain_db: float | None
     voice_matched: bool = False
     original_between_lines: bool = False
+    music_at_source_level: bool = False
 
 
 class ReviewAsset(Contract):

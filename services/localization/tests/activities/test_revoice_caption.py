@@ -308,7 +308,6 @@ async def test_a_revoice_measures_once_and_then_reuses_the_levels(
     def measured(*_, **__):
         raise AssertionError("a revoice with levels must not measure the track")
 
-    monkeypatch.setattr(assemble, "balance_music_gain", measured)
     monkeypatch.setattr(assemble, "measure_loudness", measured)
     state = service.project("7001", 1)
     service.save(

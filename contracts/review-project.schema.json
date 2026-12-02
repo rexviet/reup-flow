@@ -36,7 +36,7 @@
     },
     "MixLevels": {
       "additionalProperties": false,
-      "description": "What a full mix measured, so a remix of the same project can reuse it instead of\nmeasuring the whole track again: the music's balance against the voice (dB, before\nthe collection's offset) and the gain that brought the mix to the target loudness\n(None when the mix was silent), whether each dubbed line was matched to the level\nof the original voice under it (levels from before that do not fit a matched mix),\nand whether the original voice plays everywhere but under the dubbed lines (levels\nfrom a mix that kept it only on sung lines do not fit one that keeps it throughout).",
+      "description": "What a full mix measured, so a remix of the same project can reuse it instead of\nmeasuring the whole track again: the music's balance against the voice (dB, before\nthe collection's offset) and the gain that brought the mix to the target loudness\n(None when the mix was silent), whether each dubbed line was matched to the level\nof the original voice under it (levels from before that do not fit a matched mix),\nand whether the original voice plays everywhere but under the dubbed lines (levels\nfrom a mix that kept it only on sung lines do not fit one that keeps it throughout),\nand whether the music plays at its level in the source (levels from a mix that ducked\nit under the voice and balanced it against the voice do not fit one that keeps it;\n`music_balance_db` is then 0).",
       "properties": {
         "loudness_gain_db": {
           "anyOf": [
@@ -48,6 +48,11 @@
             }
           ],
           "title": "Loudness Gain Db"
+        },
+        "music_at_source_level": {
+          "default": false,
+          "title": "Music At Source Level",
+          "type": "boolean"
         },
         "music_balance_db": {
           "title": "Music Balance Db",

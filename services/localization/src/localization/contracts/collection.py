@@ -56,7 +56,7 @@ class WatermarkTemplate(Contract):
 
 class CollectionSnapshot(Contract):
     """`None` means the collection leaves that setting to the default: the worker's
-    configured cover, the yellow caption, the music as the balance sets it."""
+    configured cover, the yellow caption, the music at its level in the source."""
 
     id: CollectionId
     name: Annotated[str, Field(min_length=1, max_length=200)]

@@ -1,13 +1,15 @@
 """Step 6: the dubbed track.
 
 Every clip is sped (or slowed) by its stretch ratio and placed at its segment's start;
-the clips are mixed into one voice track; the background music is ducked under it; over
-a sung segment the original vocals are laid back in, and nothing ducks the music there;
-each clip is first brought to the level of the original actor's voice over the same span
-(a shouted line is dubbed loud, a whispered one soft); the music is set so the voice sits
-just under it (loud music would bury the voice once the track is normalised); the result
-is loudness-normalised in two passes to the configured target. The output must be as long
-as the video, because a track that is not would drift against the picture.
+the clips are mixed into one voice track over the background music; over a sung segment
+the original vocals are laid back in; each clip is first brought to the level of the
+original actor's voice over the same span (a shouted line is dubbed loud, a whispered one
+soft). The music stays at its level in the source, as the source's own mix had it: a
+voice matched to the original sits over it as the actor's did, so nothing lowers the
+music under a line (lowering it and letting it back up between short lines made it
+pump). The result is loudness-normalised in two passes to the configured target. The
+output must be as long as the video, because a track that is not would drift against the
+picture.
 
 This module takes a script and clips and produces audio. It never writes or changes
 text, so it must not reach an agent.
@@ -48,15 +50,6 @@ SAMPLE_RATE = 44100
 LENGTH_TOLERANCE_MS = 50
 LOUDNORM_LRA = 11
 
-# Music drops under the voice: heavy compression keyed on the voice track.
-DUCK = "threshold=0.03:ratio=10:attack=20:release=300"
-# The music is set so the dubbed voice sits this far under the ducked music, measured
-# before the final loudness pass (which lifts both by the same amount). A video whose
-# music is loud would otherwise bury the voice, because that pass holds the sum constant.
-VOICE_UNDER_MUSIC_DB = -0.5
-BALANCE_TOLERANCE_DB = 0.1
-BALANCE_ROUNDS = 6
-MAX_MUSIC_GAIN_DB = 24.0
 # A remix that reuses a full mix's levels holds its peaks this far under the true-peak
 # target: its limiter holds sample peaks, and the true peak can sit a little above them.
 REUSED_PEAK_MARGIN_DB = 1.0
@@ -318,8 +311,7 @@ def _voice_lines(
     gains: list[float] | None = None,
 ) -> list[str]:
     """One line per clip (stretched, set to its gain, delayed to its start) and their mix
-    as `[voice]`, padded to the video's length: the ducker ends when its control input
-    does, and a track that ended with the last line would cut the music off there."""
+    as `[voice]`, padded to the video's length."""
     lines = []
     labels = []
     for index, (start_ms, ratio) in enumerate(placements, start=1):
@@ -344,12 +336,11 @@ def build_filter_graph(
     """The ffmpeg filter graph. Input 0 is the music; inputs 1.. are the clips, in
     the order of `placements` (start in ms, stretch ratio); the input after them is the
     original vocals when `kept` names spans (start and end in ms) where they are kept.
-    Those spans are not in the voice that ducks the music. When `under` is above 0 the
-    same vocals also run quietly (at that fraction of their level) under the dubbed
-    voice everywhere else: not in the voice that ducks the music, and silent over the
-    kept spans, where they already play in full. Pure, so the arithmetic of
-    where each clip goes can be tested without ffmpeg. `music_gain_db` lifts or lowers the
-    music before it is ducked; `gains` (dB, one per clip) sets each clip's level."""
+    When `under` is above 0 the same vocals also run quietly (at that fraction of their
+    level) under the dubbed voice everywhere else, silent over the kept spans, where they
+    already play in full. Pure, so the arithmetic of where each clip goes can be tested
+    without ffmpeg. `music_gain_db` lifts or lowers the music; `gains` (dB, one per clip)
+    sets each clip's level."""
     seconds = duration_ms / 1000
     fmt = f"aformat=sample_rates={SAMPLE_RATE}:channel_layouts=stereo"
     kept = join_kept([(a, b) for a, b in kept or [] if b > a], placements)
@@ -372,13 +363,11 @@ def build_filter_graph(
     voices = 2 + bool(kept) + (under > 0)
     if placements:
         lines += _voice_lines(placements, fmt, seconds, gains)
-        lines.append("[voice]asplit=2[vkey][vmix]")
-        lines.append(f"[bgm][vkey]sidechaincompress={DUCK}[ducked]")
         # Trimmed, because a line that still overflows at the largest stretch (and is
         # marked `overflow_unresolved`) must lose its tail at the end of the video, not
         # fail the run after the speech is paid for.
         lines.append(
-            f"[ducked][vmix]{extras}amix=inputs={voices}:normalize=0:duration=longest,"
+            f"[bgm][voice]{extras}amix=inputs={voices}:normalize=0:duration=longest,"
             f"atrim=end={seconds:.3f}[mix]"
         )
     elif extras:
@@ -429,75 +418,6 @@ def _integrated_lufs(path: Path) -> float | None:
     return value if value > -70 else None
 
 
-def _stems_graph(
-    placements: list[tuple[int, float]],
-    duration_ms: int,
-    gain_db: float,
-    gains: list[float] | None = None,
-) -> str:
-    """The voice track (each clip at its `gains`) and the ducked music, each as its own
-    output, with the music lifted by `gain_db` first."""
-    seconds = duration_ms / 1000
-    fmt = f"aformat=sample_rates={SAMPLE_RATE}:channel_layouts=stereo"
-    gain = f"volume={gain_db:.3f}dB," if gain_db else ""
-    return ";\n".join(
-        [
-            f"[0:a]{fmt},{gain}apad=whole_dur={seconds:.3f},atrim=end={seconds:.3f}[bgm]",
-            *_voice_lines(placements, fmt, seconds, gains),
-            "[voice]asplit=2[vkey][vout]",
-            f"[bgm][vkey]sidechaincompress={DUCK}[dout]",
-        ]
-    )
-
-
-def balance_music_gain(
-    *,
-    bgm: Path,
-    clips: list[Path],
-    placements: list[tuple[int, float]],
-    duration_ms: int,
-    work: Path,
-    gains: list[float] | None = None,
-) -> float:
-    """The gain (dB) to give the music so the dubbed voice sits `VOICE_UNDER_MUSIC_DB`
-    under the music as it is heard while the voice speaks. Ducking is not linear in the
-    music's level, so this closes in on it in a few rounds. 0 when nothing is spoken or
-    either track is silent."""
-    if not placements:
-        return 0.0
-    inputs: list[str] = []
-    for path in [bgm, *clips]:
-        inputs += ["-i", str(path)]
-    graph = work / "balance-graph.txt"
-    voice_wav, music_wav = work / "balance-voice.wav", work / "balance-music.wav"
-    gain = 0.0
-    for _ in range(BALANCE_ROUNDS):
-        graph.write_text(_stems_graph(placements, duration_ms, gain, gains))
-        run_ffmpeg(
-            [
-                *inputs,
-                "-filter_complex_script", str(graph),
-                "-map", "[vout]", "-c:a", "pcm_f32le", str(voice_wav),
-                "-map", "[dout]", "-c:a", "pcm_f32le", str(music_wav),
-            ]
-        )  # fmt: skip
-        voice, music = _integrated_lufs(voice_wav), _integrated_lufs(music_wav)
-        if voice is None or music is None:
-            return 0.0
-        error = (voice - music) - VOICE_UNDER_MUSIC_DB
-        if abs(error) <= BALANCE_TOLERANCE_DB:
-            break
-        # Voice too far under the music (error < 0): the music comes down.
-        gain = max(-MAX_MUSIC_GAIN_DB, min(MAX_MUSIC_GAIN_DB, gain + error))
-    return gain
-
-
-def music_gain_db(balance_db: float, offset_db: float) -> float:
-    """The gain the music gets: what the balance sets, moved by the collection's offset,
-    held within the same bounds as the balance itself."""
-    return max(-MAX_MUSIC_GAIN_DB, min(MAX_MUSIC_GAIN_DB, balance_db + offset_db))
-
-
 def render(
     *,
     bgm: Path,
@@ -519,14 +439,15 @@ def render(
     """`vocals` is the original vocals, laid back in everywhere but under the dubbed lines
     (`between_dubbed`; `kept` is then only checked) and, when `under` is above 0, quietly
     under the dubbed voice.
-    `music_offset_db` (the collection's setting) moves the music from where the
-    balance puts it, also when nothing is spoken and the balance gives 0.
+    `music_offset_db` (the collection's setting) moves the music from its level in the
+    source.
 
     Returns the levels the mix was made with. Given `levels` from an earlier full mix of
-    the same project, the music is set and the loudness reached as that mix did, without
-    measuring the track again: a remix that changes a line or two is a single pass. Levels
-    measured before the lines were matched to the original vocals (or with them matched,
-    when there are no vocals now) do not fit this mix and are measured again.
+    the same project, the loudness is reached as that mix did, without measuring the
+    track again: a remix that changes a line or two is a single pass. Levels measured
+    before the lines were matched to the original vocals (or with them matched, when
+    there are no vocals now), or from a mix whose music was ducked and balanced against
+    the voice, do not fit this mix and are measured again.
 
     With `vocals`, each clip is matched to their level over its span (`voice_gains`), and
     given `ends` (where each clip's line ends, ms), its pauses are lengthened to keep time
@@ -553,24 +474,14 @@ def render(
     if levels is not None and (
         levels.voice_matched != (gains is not None)
         or levels.original_between_lines != (vocals is not None)
+        or not levels.music_at_source_level
     ):
         levels = None
-    balance = (
-        levels.music_balance_db
-        if levels is not None
-        else balance_music_gain(
-            bgm=bgm,
-            clips=clips,
-            placements=placements,
-            duration_ms=duration_ms,
-            work=work,
-            gains=gains,
-        )
-    )
-    music_gain = music_gain_db(balance, music_offset_db)
     matched = gains is not None
     graph = work / "graph.txt"
-    graph.write_text(build_filter_graph(placements, duration_ms, kept, under, music_gain, gains))
+    graph.write_text(
+        build_filter_graph(placements, duration_ms, kept, under, music_offset_db, gains)
+    )
     mixed = work / "mix.wav"
     inputs: list[str] = []
     for path in [bgm, *clips, *([vocals] if vocals is not None else [])]:
@@ -602,8 +513,9 @@ def render(
         if allow_silence:
             run_ffmpeg(["-i", str(mixed), "-ar", str(SAMPLE_RATE), "-c:a", "pcm_s16le", str(out)])
             return MixLevels(
-                music_balance_db=balance,
+                music_balance_db=0.0,
                 loudness_gain_db=None,
+                music_at_source_level=True,
                 voice_matched=matched,
                 original_between_lines=vocals is not None,
             )
@@ -618,8 +530,9 @@ def render(
         ["-i", str(mixed), "-af", normalise, "-ar", str(SAMPLE_RATE), "-c:a", "pcm_s16le", str(out)]
     )
     return MixLevels(
-        music_balance_db=balance,
+        music_balance_db=0.0,
         loudness_gain_db=target - float(measured["input_i"]),
+        music_at_source_level=True,
         voice_matched=matched,
         original_between_lines=vocals is not None,
     )

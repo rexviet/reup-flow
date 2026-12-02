@@ -1,5 +1,5 @@
 """The dubbed track: each clip where its segment starts, played at its stretch, the
-music ducked under the voice, loudness at the goal, and the length of the video."""
+music at its level in the source, loudness at the goal, and the length of the video."""
 
 import hashlib
 import tempfile
@@ -12,16 +12,12 @@ from temporalio.exceptions import ApplicationError
 from temporalio.testing import ActivityEnvironment
 
 from localization.activities.assemble_audio import (
-    MAX_MUSIC_GAIN_DB,
-    VOICE_UNDER_MUSIC_DB,
     AssembleAudioActivity,
     _mono,
-    balance_music_gain,
     build_filter_graph,
     check_length,
     fit_pauses,
     match_gains,
-    music_gain_db,
     parse_loudnorm,
     pause_plan,
     render,
@@ -134,7 +130,7 @@ def test_the_graph_places_each_clip_at_its_start_and_stretch() -> None:
     graph = build_filter_graph([(2000, 1.0), (5300, 1.15)], 8000)
     assert "[1:a]" in graph and "adelay=2000:all=1" in graph and "atempo=1.000000" in graph
     assert "[2:a]" in graph and "adelay=5300:all=1" in graph and "atempo=1.150000" in graph
-    assert "sidechaincompress" in graph
+    assert "sidechaincompress" not in graph
     voice = next(line for line in graph.splitlines() if line.rstrip(";").endswith("[voice]"))
     assert "apad=whole_dur=8.000" in voice
     final = next(line for line in graph.splitlines() if line.rstrip(";").endswith("[mix]"))
@@ -214,17 +210,18 @@ async def test_clips_are_placed_independently_of_each_other(store: ObjectStore) 
     assert level(samples, 2500, 4500, VOICE_HZ) < 0.005
 
 
-async def test_the_music_is_ducked_while_the_voice_speaks(store: ObjectStore) -> None:
+async def test_the_music_is_not_lowered_while_the_voice_speaks(store: ObjectStore) -> None:
+    """The music keeps its level under a line, as the source's own mix had it: lowering it
+    there and letting it back up between lines made it pump."""
     _, path = await assemble(store, [(3000, 2.0, 1.0)])
     samples = decode(path)
     under_voice = level(samples, 3300, 4800, MUSIC_HZ)
     alone = level(samples, 5500, 7000, MUSIC_HZ)
     assert alone > 0
-    assert db(under_voice / alone) < -6
+    assert abs(db(under_voice / alone)) < 1
 
 
 async def test_music_runs_at_full_level_where_nobody_speaks(store: ObjectStore) -> None:
-    """Control for the ducking test: the same music, away from the voice, is not lowered."""
     _, path = await assemble(store, [(5000, 1.0, 1.0)])
     samples = decode(path)
     early = level(samples, 500, 2000, MUSIC_HZ)
@@ -358,7 +355,7 @@ async def test_a_line_left_out_keeps_the_original_sound(store, background, mixed
 SINGING_HZ = 2100
 
 
-def test_the_graph_lays_the_original_vocals_over_each_kept_span_unducked() -> None:
+def test_the_graph_lays_the_original_vocals_over_each_kept_span() -> None:
     graph = build_filter_graph([(500, 1.0)], 8000, [(2000, 4000), (6000, 7000)])
     lines = graph.splitlines()
     # The vocals are the input after the clips, cut to each span, faded in and out there.
@@ -366,11 +363,9 @@ def test_the_graph_lays_the_original_vocals_over_each_kept_span_unducked() -> No
     first = next(line for line in lines if line.startswith("[o0]"))
     assert "atrim=start=2.000:end=4.000" in first and "adelay=2000:all=1" in first
     assert "afade=t=in:d=0.060" in first and "afade=t=out:st=1.940:d=0.060" in first
-    # Only the dub keys the ducker; the kept vocals join the final mix.
-    duck = next(line for line in lines if "sidechaincompress" in line)
-    assert duck.startswith("[bgm][vkey]")
+    # The music, the dub and the kept vocals are mixed as they are.
     final = next(line for line in lines if line.rstrip(";").endswith("[mix]"))
-    assert final.startswith("[ducked][vmix][keep]amix=inputs=3")
+    assert final.startswith("[bgm][voice][keep]amix=inputs=3")
 
 
 def test_a_track_of_only_sung_segments_is_the_music_and_the_vocals() -> None:
@@ -439,51 +434,24 @@ def test_original_voice_runs_quietly_under_the_dub_and_not_over_sung_spans():
     # One decoded vocals stream feeds both the sung spans and the quiet layer.
     assert "[2:a]" in graph and "asplit=2[vk][vu]" in graph
     assert "[vu]volume=0.3000,volume=0:enable='between(t,4.000,6.000)'[under]" in graph
-    # The quiet layer is mixed after the ducker: it neither keys it nor is ducked.
-    assert "[ducked][vmix][keep][under]amix=inputs=4" in graph
-    assert "[under]" not in graph.split("sidechaincompress")[0].split("[voice]")[-1]
+    # The quiet layer joins the final mix, not the dubbed voice.
+    assert "[bgm][voice][keep][under]amix=inputs=4" in graph
+    voice = next(line for line in graph.splitlines() if line.rstrip(";").endswith("[voice]"))
+    assert "[under]" not in voice
 
 
 def test_quiet_original_voice_without_sung_spans_or_clips():
     only_dub = build_filter_graph([(0, 1.0)], 5_000, None, under=0.3)
-    assert "[2:a]" in only_dub and "[ducked][vmix][under]amix=inputs=3" in only_dub
+    assert "[2:a]" in only_dub and "[bgm][voice][under]amix=inputs=3" in only_dub
     none_spoken = build_filter_graph([], 5_000, None, under=0.3)
     assert "[bgm][under]amix=inputs=2" in none_spoken
     assert "under" not in build_filter_graph([(0, 1.0)], 5_000, None)
 
 
-def test_the_music_gain_is_applied_before_the_music_is_ducked() -> None:
+def test_the_music_gain_is_applied_to_the_music() -> None:
     graph = build_filter_graph([(0, 1.0)], 5_000, music_gain_db=-4.8)
     assert "volume=-4.800dB,apad" in graph
     assert "volume" not in build_filter_graph([(0, 1.0)], 5_000)
-
-
-def test_nothing_spoken_leaves_the_music_alone(tmp_path: Path) -> None:
-    music = tmp_path / "music.wav"
-    music.write_bytes(make_wav(2.0, frequency=MUSIC_HZ, amplitude=0.25))
-    assert (
-        balance_music_gain(bgm=music, clips=[], placements=[], duration_ms=2000, work=tmp_path) == 0
-    )
-
-
-@pytest.mark.parametrize("music_amplitude", [0.05, 0.9])
-def test_the_voice_sits_under_the_music_whatever_the_music_level(
-    tmp_path: Path, music_amplitude: float
-) -> None:
-    music = tmp_path / "music.wav"
-    music.write_bytes(make_wav(4.0, frequency=MUSIC_HZ, amplitude=music_amplitude))
-    clip = tmp_path / "clip.wav"
-    clip.write_bytes(make_wav(2.0, frequency=VOICE_HZ, amplitude=0.25))
-    work = tmp_path / "work"
-    work.mkdir()
-    gain = balance_music_gain(
-        bgm=music, clips=[clip], placements=[(1000, 1.0)], duration_ms=4000, work=work
-    )
-    # Loud music is brought down and quiet music up, to the same relative level.
-    assert (gain < 0) == (music_amplitude > 0.25)
-    voice = integrated_lufs(work / "balance-voice.wav")
-    heard = integrated_lufs(work / "balance-music.wav")
-    assert abs((voice - heard) - VOICE_UNDER_MUSIC_DB) < 0.5
 
 
 # --- the collection's music offset -------------------------------------------------
@@ -518,7 +486,7 @@ async def test_the_collection_offset_lowers_the_music_by_that_many_db(store) -> 
     assert quieter - plain == pytest.approx(-6.0, abs=1.0)
 
 
-async def test_a_collection_without_an_offset_leaves_the_music_as_the_balance_sets_it(
+async def test_a_collection_without_an_offset_leaves_the_music_at_its_source_level(
     store,
 ) -> None:
     plain = await music_against_voice_db(store, SPEC)
@@ -529,7 +497,7 @@ async def test_a_collection_without_an_offset_leaves_the_music_as_the_balance_se
 
 
 async def test_the_offset_reaches_a_track_where_nobody_speaks(store) -> None:
-    """Nothing is spoken (the balance gives 0 at once), yet the music still moves
+    """Nothing is spoken, yet the music still moves
     against the original vocals that are kept."""
 
     async def music_against_singing(spec) -> float:
@@ -564,22 +532,6 @@ async def test_the_offset_reaches_a_track_where_nobody_speaks(store) -> None:
     plain = await music_against_singing(SPEC)
     quieter = await music_against_singing(with_offset(-6.0))
     assert quieter - plain == pytest.approx(-6.0, abs=1.0)
-
-
-@pytest.mark.parametrize(
-    ("balance", "offset", "total"),
-    [
-        (0.0, -6.0, -6.0),
-        (-3.5, 2.0, -1.5),
-        (20.0, 10.0, MAX_MUSIC_GAIN_DB),
-        (-20.0, -10.0, -MAX_MUSIC_GAIN_DB),
-        (0.0, 30.0, MAX_MUSIC_GAIN_DB),
-    ],
-)
-def test_the_offset_is_added_to_the_balance_and_the_sum_is_held_within_bounds(
-    balance, offset, total
-) -> None:
-    assert music_gain_db(balance, offset) == total
 
 
 # --- reusing a full mix's levels ----------------------------------------------------
@@ -732,6 +684,37 @@ def test_levels_from_before_matching_are_measured_again(tmp_path: Path) -> None:
         levels=stale,
     )
     assert made.voice_matched
+    assert made.loudness_gain_db != stale.loudness_gain_db
+    assert integrated_lufs(tmp_path / "out.wav") == pytest.approx(LOUDNESS, abs=1.0)
+
+
+def test_levels_from_a_ducked_and_balanced_mix_are_measured_again(tmp_path: Path) -> None:
+    """Levels from a mix that lifted the music and ducked it under the voice were taken
+    with the music at another level: a remix measures again and keeps levels that say
+    the music is at its level in the source, with no balance."""
+    music = tmp_path / "music.wav"
+    music.write_bytes(make_wav(VIDEO_MS / 1000, frequency=MUSIC_HZ, amplitude=0.3))
+    vocals = _tones(tmp_path / "vocals.wav", [(8.0, 0.3)])
+    clip = _tones(tmp_path / "clip.wav", [(2.0, 0.05)])
+    stale = MixLevels(
+        music_balance_db=12.2,
+        loudness_gain_db=20.0,
+        voice_matched=True,
+        original_between_lines=True,
+    )
+    made = render(
+        bgm=music,
+        clips=[clip],
+        placements=[(1000, 1.0)],
+        duration_ms=VIDEO_MS,
+        out=tmp_path / "out.wav",
+        work=tmp_path,
+        target=LOUDNESS,
+        peak=PEAK,
+        vocals=vocals,
+        levels=stale,
+    )
+    assert made.music_at_source_level and made.music_balance_db == 0.0
     assert made.loudness_gain_db != stale.loudness_gain_db
     assert integrated_lufs(tmp_path / "out.wav") == pytest.approx(LOUDNESS, abs=1.0)
 
