@@ -26,12 +26,15 @@ def detector(
     def answer(request: httpx.Request) -> httpx.Response:
         if seen is not None:
             seen.append(request)
-        prompt = json.loads(request.content)["messages"][0]["content"][0]["text"]
+        content = json.loads(request.content)["messages"][0]["content"]
+        prompt = content if isinstance(content, str) else content[0]["text"]
         reply = melodic if "sustained pitched notes" in prompt else label
         return httpx.Response(status, json={"choices": [{"message": {"content": reply}}]})
 
     http = httpx.AsyncClient(transport=httpx.MockTransport(answer))
-    return SingingDetector("https://router.test/api/v1", "k-test", "audio/model", http=http)
+    return SingingDetector(
+        "https://router.test/api/v1", "k-test", "audio/model", lyrics_model="text/model", http=http
+    )
 
 
 SING, SPEAK = '{"label": "singing"}', '{"label": "speech"}'
@@ -101,3 +104,20 @@ def test_no_model_configured_means_no_detector(monkeypatch: pytest.MonkeyPatch) 
     monkeypatch.setenv("SINGING_MODEL", "google/gemini-3.1-flash-lite")
     built = SingingDetector.from_settings(Settings())
     assert built is not None and built.model_id == "google/gemini-3.1-flash-lite"
+
+
+async def test_the_lines_are_read_as_text_and_only_marked_talking_lines_come_back() -> None:
+    seen: list[httpx.Request] = []
+    reader = detector('{"1": "lyric", "2": "talk", "3": "talk"}', None, seen=seen)
+    lines = [(1, "唱歌", True), (2, "周念，我演得好不好？", True), (3, "说话", False)]
+    assert await reader.spoken_lines(lines) == {2}
+    body = json.loads(seen[0].content)
+    assert body["model"] == "text/model" and "reasoning" not in body
+    content = body["messages"][0]["content"]  # text only, no audio
+    assert "*2\t周念，我演得好不好？" in content
+    assert " 3\t说话" in content
+
+
+async def test_a_malformed_reading_of_the_lines_can_be_asked_again() -> None:
+    with pytest.raises(TransientProviderError):
+        await detector('{"2": "maybe"}', None).spoken_lines([(2, "唱", True)])

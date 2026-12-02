@@ -108,6 +108,75 @@ async def test_a_chunk_that_keeps_failing_fails_the_activity_as_retryable(monkey
     assert provider.transcribe.await_count == transcribe_module.CHUNK_ATTEMPTS
 
 
+THREE_SPANS = [
+    {"start": 16000, "end": 32000},
+    {"start": 160000, "end": 176000},
+    {"start": 320000, "end": 336000},
+]
+
+
+def heard(language, text):
+    segments = (SttSegment(id=0, start_ms=0, end_ms=1400, text=text),) if text else ()
+    words = (SttWord(text=text, start_ms=100, end_ms=700),) if text else ()
+    return TranscriptDocument(language=language, duration_ms=1400, segments=segments, words=words)
+
+
+def unreadable():
+    return TransientProviderError("stt: HTTP 500")
+
+
+async def test_a_chunk_that_keeps_failing_is_asked_again_in_the_language_of_the_others(
+    monkeypatch,
+):
+    monkeypatch.setattr(transcribe_module, "CHUNK_RETRY_SECONDS", 0)
+    monkeypatch.setattr(speech_chunks, "speech_spans", lambda pcm: THREE_SPANS)
+    provider = AsyncMock()
+    provider.transcribe.side_effect = [
+        heard("ko", "안녕"),
+        *[unreadable()] * transcribe_module.CHUNK_ATTEMPTS,
+        heard("ko", "잘가"),
+        heard("ko", ""),  # the hum, read as no speech once the language is given
+    ]
+    result = await TranscribeActivity(object(), provider, chunked=True)._transcribe_chunks(wav())
+    assert [(s.id, s.text, s.language) for s in result.segments] == [
+        (0, "안녕", "ko"),
+        (1, "잘가", "ko"),
+    ]
+    assert result.language == "ko"
+    last = provider.transcribe.await_args
+    assert last.kwargs["language"] == "ko" and last.kwargs["pin_language"] is True
+    assert provider.transcribe.await_count == 1 + transcribe_module.CHUNK_ATTEMPTS + 1 + 1
+
+
+async def test_a_chunk_unreadable_even_in_the_shared_language_fails_the_activity(monkeypatch):
+    monkeypatch.setattr(transcribe_module, "CHUNK_RETRY_SECONDS", 0)
+    monkeypatch.setattr(speech_chunks, "speech_spans", lambda pcm: THREE_SPANS[:2])
+    provider = AsyncMock()
+    provider.transcribe.side_effect = [
+        heard("ko", "안녕"),
+        *[unreadable()] * transcribe_module.CHUNK_ATTEMPTS,
+        unreadable(),
+    ]
+    with pytest.raises(TransientProviderError):
+        await TranscribeActivity(object(), provider, chunked=True)._transcribe_chunks(wav())
+    assert provider.transcribe.await_args.kwargs["pin_language"] is True
+
+
+async def test_more_unreadable_chunks_than_the_limit_fail_without_a_pinned_retry(monkeypatch):
+    monkeypatch.setattr(transcribe_module, "CHUNK_RETRY_SECONDS", 0)
+    monkeypatch.setattr(transcribe_module, "MAX_UNREADABLE_CHUNKS", 1)
+    monkeypatch.setattr(speech_chunks, "speech_spans", lambda pcm: THREE_SPANS)
+    provider = AsyncMock()
+    provider.transcribe.side_effect = [
+        heard("ko", "안녕"),
+        *[unreadable()] * (2 * transcribe_module.CHUNK_ATTEMPTS),
+    ]
+    with pytest.raises(TransientProviderError):
+        await TranscribeActivity(object(), provider, chunked=True)._transcribe_chunks(wav())
+    assert provider.transcribe.await_count == 1 + 2 * transcribe_module.CHUNK_ATTEMPTS
+    assert all("pin_language" not in call.kwargs for call in provider.transcribe.await_args_list)
+
+
 async def test_no_speech_yields_empty_transcript_without_provider_calls(monkeypatch):
     monkeypatch.setattr(speech_chunks, "speech_spans", lambda pcm: [])
     provider = AsyncMock()

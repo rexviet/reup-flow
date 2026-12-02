@@ -97,3 +97,26 @@ async def test_temperature_without_multilingual_is_sent_and_language_stays_auto(
     assert b'name="temperature"\r\n\r\n0' in body
     assert b'name="multilingual"' not in body
     assert b'name="language"' not in body
+
+
+async def test_a_pinned_language_skips_multilingual_mode_on_a_multilingual_provider():
+    requests = []
+
+    def handler(request):
+        requests.append(request)
+        return httpx.Response(200, json={"language": "ko", "segments": [], "words": []})
+
+    async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as http:
+        stt = OpenAICompatStt("http://example.test", None, "model", http=http, multilingual=True)
+        await stt.transcribe(b"audio", language="ko", pin_language=True)
+    assert len(requests) == 1 and requests[0].url.path == "/v1/audio/transcriptions"
+    body = requests[0].content
+    assert b'name="language"\r\n\r\nko' in body
+    assert b'name="temperature"\r\n\r\n0' in body
+    assert b'name="multilingual"' not in body
+
+
+async def test_pinning_needs_a_language():
+    stt = OpenAICompatStt("http://example.test", None, "model", multilingual=True)
+    with pytest.raises(PermanentProviderError, match="needs a language"):
+        await stt.transcribe(b"audio", pin_language=True)

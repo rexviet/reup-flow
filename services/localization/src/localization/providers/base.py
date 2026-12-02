@@ -20,7 +20,12 @@ from localization.providers.errors import (
 @runtime_checkable
 class SttProvider(Protocol):
     async def transcribe(
-        self, audio: bytes, *, filename: str = ..., language: str | None = ...
+        self,
+        audio: bytes,
+        *,
+        filename: str = ...,
+        language: str | None = ...,
+        pin_language: bool = ...,
     ) -> TranscriptDocument: ...
 
 

@@ -6,7 +6,14 @@ to an audio-capable model, twice with two different questions, and the segment i
 when both answers say so. The separated vocals were tried first and made a spoken line
 read as sung; the original sound did not. When the source video is not stored beside the
 transcript the vocals are used instead. A segment shorter than `MIN_SINGING_MS` is never
-asked and stays speech: too short to tell, and the measured mistakes were all such lines.
+asked: too short to tell, and the measured mistakes were all such lines. It is sung only
+when it sits right against a song (`SONG_MIN_LINES` sung segments in a row, within
+`SUNG_NEIGHBOUR_MS`): the last short line of a song, which dubbed would put a voice over the
+singing. A sung segment that is not part of a song stays speech: a lone line the model calls
+sung is most often spoken over music or vocalised, and kept original it would go undubbed.
+A song can play under a character talking; the transcript then holds the talking, so the
+sung lines are read once more as text and the ones that are a character talking (a name
+called, a question, an order) are dubbed. Rap counts as lyrics.
 With no model configured nothing is asked, every segment stays speech, and the result says
 the check was not made.
 """
@@ -35,12 +42,64 @@ from localization.storage.object_store import (
     work_key_for,
 )
 
-PROMPT_VERSION = "singing-2"
+PROMPT_VERSION = "singing-3"
 # Lines under about two seconds were the only ones the model got wrong (0.9 s and 1.4 s).
 MIN_SINGING_MS = 2000
+# A short segment this close to a sung one belongs to the same song.
+SUNG_NEIGHBOUR_MS = 1000
+# Sung segments in a row that make a song; fewer may be speech over music.
+SONG_MIN_LINES = 3
 # Clips asked about at once.
 ASK_CONCURRENCY = 4
 DOCUMENT_NAME = "transcript.singing.json"
+
+
+def song_lines(ordered, singing: set[int]) -> set[int]:
+    """The sung segments that are part of a song: a run of at least `SONG_MIN_LINES` sung
+    segments in a row. A lone sung segment is often a line spoken over music."""
+    found: set[int] = set()
+    run: list[int] = []
+    for s in [*ordered, None]:
+        if s is not None and s.id in singing:
+            run.append(s.id)
+            continue
+        if len(run) >= SONG_MIN_LINES:
+            found.update(run)
+        run = []
+    return found
+
+
+def songs(segments, singing: set[int]) -> set[int]:
+    """The segments that are sung in the end: the model's sung segments that make a song,
+    with the short lines that sit right against one."""
+    ordered = sorted(segments, key=lambda s: s.start_ms)
+    return song_lines(ordered, singing | short_lines_of_songs(segments, singing))
+
+
+def short_lines_of_songs(segments, singing: set[int]) -> set[int]:
+    """The segments too short to be asked that sit right against a song (see `song_lines`),
+    repeatedly, so a run of short lines inside a song is sung too."""
+    ordered = sorted(segments, key=lambda s: s.start_ms)
+    found: set[int] = set()
+    while True:
+        songs = song_lines(ordered, singing | found)
+        more = {
+            s.id
+            for i, s in enumerate(ordered)
+            if s.id not in singing | found
+            and s.end_ms - s.start_ms < MIN_SINGING_MS
+            and any(
+                n.id in songs
+                and (
+                    0 <= s.start_ms - n.end_ms <= SUNG_NEIGHBOUR_MS
+                    or 0 <= n.start_ms - s.end_ms <= SUNG_NEIGHBOUR_MS
+                )
+                for n in ordered[max(0, i - 1) : i + 2]
+            )
+        }
+        if not more:
+            return found
+        found |= more
 
 
 def audio_clip(audio: Path, start_ms: int, end_ms: int, out: Path) -> bytes:
@@ -74,6 +133,25 @@ class DetectSingingActivity:
     def __init__(self, store: ObjectStore, detector: SingingDetector | None) -> None:
         self._store = store
         self._detector = detector
+
+    async def _spoken(self, detector, segments, singing: set[int], prefix: str) -> set[int]:
+        """The sung segments whose words are a character talking over the song, asked once
+        per set of lines and kept beside the transcript."""
+        ordered = sorted(segments, key=lambda s: s.start_ms)
+        lines = [(s.id, s.text, s.id in singing) for s in ordered]
+        identity = json.dumps([PROMPT_VERSION, detector.lyrics_model_id, lines]).encode()
+        key = prefix + "singing/lyrics-" + hashlib.sha256(identity).hexdigest() + ".json"
+        try:
+            cached = await asyncio.to_thread(
+                self._store.get_bytes, key, produced_by="detect_singing"
+            )
+        except ArtifactMissingError:
+            spoken = await detector.spoken_lines(lines)
+            await asyncio.to_thread(
+                self._store.put_immutable_bytes, key, json.dumps(sorted(spoken)).encode()
+            )
+            return spoken
+        return set(json.loads(cached))
 
     @activity.defn(name="detect_singing")
     async def detect_singing(
@@ -156,6 +234,10 @@ class DetectSingingActivity:
                     if isinstance(answer, BaseException):
                         raise answer
                 singing = {s.id for s, sung in zip(asked, answers, strict=True) if sung}
+                singing = songs(doc.segments, singing)
+                if singing:
+                    spoken = await self._spoken(detector, doc.segments, singing, prefix)
+                    singing = songs(doc.segments, singing - spoken)
         kinds = ["singing" if s.id in singing else "speech" for s in doc.segments]
         ids = tuple(sorted(singing))
         if all(s.kind == kind for s, kind in zip(doc.segments, kinds, strict=True)):

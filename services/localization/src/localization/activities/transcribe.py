@@ -5,6 +5,7 @@ import io
 import re
 import tempfile
 import wave
+from collections import Counter
 from pathlib import Path
 
 from temporalio import activity
@@ -39,6 +40,11 @@ MIN_SEGMENT_CHARS = 20
 # all of them again costs minutes.
 CHUNK_ATTEMPTS = 3
 CHUNK_RETRY_SECONDS = 2.0
+# A chunk still unreadable after those attempts is asked once more in the language the other
+# chunks were read in: the language guess is what fails on a hum or a breath (heard as English,
+# answered with a 500), and the chunk comes back as no speech. More unreadable chunks than this
+# are a provider that is down, not a few bad chunks, and fail the activity at once.
+MAX_UNREADABLE_CHUNKS = 3
 SENTENCE_ENDS = "。！？.!?…"
 CLAUSE_ENDS = "，、；：,;:"
 # A provider can return one number as several words, each ending exactly where the
@@ -239,6 +245,12 @@ def regroup(doc: TranscriptDocument) -> TranscriptDocument:
     )
 
 
+def _shared_language(docs: list[TranscriptDocument | None]) -> str | None:
+    """The language most of the readable chunks were heard in, if any was."""
+    counts = Counter(doc.language for doc in docs if doc is not None and doc.language)
+    return counts.most_common(1)[0][0] if counts else None
+
+
 def _for_stt(stem: bytes) -> bytes:
     with tempfile.TemporaryDirectory(prefix="stt-") as tmp:
         source, converted = Path(tmp) / "stem.wav", Path(tmp) / "stt.wav"
@@ -287,6 +299,42 @@ class TranscribeActivity:
                 )
                 await asyncio.sleep(CHUNK_RETRY_SECONDS)
 
+    async def _read_chunks(self, chunks) -> list[TranscriptDocument]:
+        """Every chunk's transcript, in order. A chunk the provider keeps failing on is asked
+        again in the language the readable chunks share; if that fails too, so does the
+        activity: dropping it would silently cut lines out of a video."""
+        docs: list[TranscriptDocument | None] = []
+        first_error: TransientProviderError | None = None
+        unreadable = 0
+        for index, chunk in enumerate(chunks):
+            try:
+                docs.append(regroup(await self._transcribe_chunk(chunk.audio, index)))
+            except TransientProviderError as error:
+                first_error = first_error or error
+                unreadable += 1
+                if unreadable > MAX_UNREADABLE_CHUNKS:
+                    raise first_error from None
+                docs.append(None)
+        if first_error is None:
+            return docs
+        language = _shared_language(docs)
+        if language is None:
+            raise first_error
+        for index, doc in enumerate(docs):
+            if doc is None:
+                activity.logger.warning(
+                    "chunk %s: unreadable; asking again in %s", index, language
+                )
+                docs[index] = regroup(
+                    await self._stt.transcribe(
+                        chunks[index].audio,
+                        filename=f"chunk-{index}.wav",
+                        language=language,
+                        pin_language=True,
+                    )
+                )
+        return docs
+
     async def _transcribe_chunks(self, audio: bytes) -> TranscriptDocument:
         from localization.activities.speech_chunks import split_speech
 
@@ -294,8 +342,7 @@ class TranscribeActivity:
         with wave.open(io.BytesIO(audio)) as wav:
             duration = round(wav.getnframes() / wav.getframerate() * 1000)
         segments, words, languages = [], [], set()
-        for index, chunk in enumerate(chunks):
-            doc = regroup(await self._transcribe_chunk(chunk.audio, index))
+        for chunk, doc in zip(chunks, await self._read_chunks(chunks), strict=True):
             if doc.language:
                 languages.add(doc.language)
             for segment in doc.segments:

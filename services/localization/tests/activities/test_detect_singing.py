@@ -16,18 +16,28 @@ from tests.support.inputs import make_input
 SPEC = make_input()
 TRANSCRIPT_KEY = work_key(SPEC.aweme_id, 0, "transcript.json")
 VOCALS_KEY = work_key(SPEC.aweme_id, 0, "vocals.wav")
-TRANSCRIPT = Transcript(transcript_key=TRANSCRIPT_KEY, segment_count=3)
+TRANSCRIPT = Transcript(transcript_key=TRANSCRIPT_KEY, segment_count=5)
 SOURCE_KEY = TRANSCRIPT_KEY.rsplit("/", 1)[0] + "/source.mp4"
 CLIPPED: list[bytes] = []
+SONG = {0, 3000, 6000}  # the starts of three sung segments in a row
 
 
 class Detector:
     model_id = "audio/model"
+    lyrics_model_id = "text/model"
 
-    def __init__(self, sung: set[int], fail_first: bool = False) -> None:
+    def __init__(
+        self, sung: set[int], fail_first: bool = False, spoken: frozenset[int] = frozenset()
+    ) -> None:
         self.asked: list[int] = []
+        self.read: list[list[tuple[int, str, bool]]] = []
         self._sung = sung
         self._fail = fail_first
+        self._spoken = spoken
+
+    async def spoken_lines(self, lines: list[tuple[int, str, bool]]) -> set[int]:
+        self.read.append(lines)
+        return {i for i, _, sung in lines if sung} & self._spoken
 
     async def is_singing(self, wav: bytes) -> bool:
         start = int(wav.decode())
@@ -41,11 +51,13 @@ class Detector:
 @pytest.fixture
 def inputs(review_store, monkeypatch):
     segments = (
-        SttSegment(id=0, start_ms=0, end_ms=4000, text="唱"),
-        SttSegment(id=1, start_ms=4000, end_ms=5400, text="短"),
-        SttSegment(id=2, start_ms=6000, end_ms=9000, text="说"),
+        SttSegment(id=0, start_ms=0, end_ms=3000, text="唱"),
+        SttSegment(id=1, start_ms=3000, end_ms=6000, text="唱"),
+        SttSegment(id=2, start_ms=6000, end_ms=9000, text="唱"),
+        SttSegment(id=3, start_ms=9200, end_ms=10_500, text="短"),
+        SttSegment(id=4, start_ms=12_000, end_ms=15_000, text="说"),
     )
-    doc = TranscriptDocument(language="zh", duration_ms=9000, segments=segments, words=())
+    doc = TranscriptDocument(language="zh", duration_ms=15_000, segments=segments, words=())
     review_store.put_bytes(TRANSCRIPT_KEY, doc.model_dump_json().encode())
     review_store.put_bytes(VOCALS_KEY, b"vocals")
 
@@ -65,25 +77,48 @@ def run(store, detector) -> SingingCheck:
 
 
 async def test_sung_segments_are_marked_in_a_new_document(inputs) -> None:
-    detector = Detector(sung={0})
+    detector = Detector(sung=SONG)
     check = await run(inputs, detector)
-    assert check.checked and check.singing_ids == (0,)
+    # The segment under two seconds is never asked; it sits right after the song, so it is
+    # sung with it.
+    assert check.checked and check.singing_ids == (0, 1, 2, 3)
     assert check.transcript.transcript_key == work_key(SPEC.aweme_id, 0, "transcript.singing.json")
     doc = read_transcript_document(inputs, check.transcript.transcript_key)
-    assert [s.kind for s in doc.segments] == ["singing", "speech", "speech"]
-    # The segment under two seconds is never asked: it stays speech.
-    assert sorted(detector.asked) == [0, 6000]
+    assert [s.kind for s in doc.segments] == ["singing"] * 4 + ["speech"]
+    assert sorted(detector.asked) == [0, 3000, 6000, 12_000]
+
+
+async def test_a_line_talked_over_the_song_is_dubbed(inputs) -> None:
+    # The middle line's words are a character talking; without it no three sung lines are
+    # left in a row, so nothing keeps its original sound.
+    detector = Detector(sung=SONG, spoken=frozenset({1}))
+    check = await run(inputs, detector)
+    assert check == SingingCheck(transcript=TRANSCRIPT, checked=True)
+    assert [sung for _, _, sung in detector.read[0]] == [True] * 4 + [False]
+
+
+async def test_the_words_are_read_once(inputs) -> None:
+    detector = Detector(sung=SONG)
+    await run(inputs, detector)
+    await run(inputs, detector)
+    assert len(detector.read) == 1
+
+
+async def test_a_lone_sung_segment_stays_speech(inputs) -> None:
+    # One line the model calls sung is most often spoken over music: it keeps its dub.
+    check = await run(inputs, Detector(sung={12_000}))
+    assert check == SingingCheck(transcript=TRANSCRIPT, checked=True)
 
 
 async def test_every_answer_is_asked_once(inputs) -> None:
-    detector = Detector(sung={0}, fail_first=True)
+    detector = Detector(sung=SONG, fail_first=True)
     with pytest.raises(ApplicationError) as error:
         await run(inputs, detector)
     assert not error.value.non_retryable
     first = await run(inputs, detector)
     again = await run(inputs, detector)
     assert first == again
-    assert len(detector.asked) == 3  # one failure, then each long segment once
+    assert len(detector.asked) == 5  # one failure, then each long segment once
 
 
 async def test_nothing_sung_leaves_the_transcript_as_it_is(inputs) -> None:
@@ -109,8 +144,8 @@ def test_the_clip_asked_about_is_the_segments_own_stretch_of_the_audio(tmp_path)
 
 async def test_the_original_audio_is_used_when_the_source_video_is_stored(inputs) -> None:
     inputs.put_bytes(SOURCE_KEY, b"source")
-    check = await run(inputs, Detector(sung={0}))
-    assert check.singing_ids == (0,)
+    check = await run(inputs, Detector(sung=SONG))
+    assert check.singing_ids == (0, 1, 2, 3)
     assert set(CLIPPED) == {b"source"}
 
 

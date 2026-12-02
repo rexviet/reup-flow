@@ -128,14 +128,27 @@ class OpenAICompatStt:
         )
 
     async def transcribe(
-        self, audio: bytes, *, filename: str = "audio.wav", language: str | None = None
+        self,
+        audio: bytes,
+        *,
+        filename: str = "audio.wav",
+        language: str | None = None,
+        pin_language: bool = False,
     ) -> TranscriptDocument:
+        """`pin_language` asks for `language` alone, with no multilingual mode, even from a
+        multilingual provider: for one chunk the language guess could not read (a hum or a
+        breath heard as English, answered with a 500). Without it a fixed language and a
+        multilingual provider still conflict."""
         data: dict[str, str | list[str]] = {
             "model": self._model,
             "response_format": "verbose_json",
             "timestamp_granularities[]": ["word", "segment"],
         }
-        if self._multilingual:
+        if pin_language:
+            if not language:
+                raise PermanentProviderError("stt: pin_language needs a language")
+            data["temperature"] = "0"
+        elif self._multilingual:
             if language:
                 raise PermanentProviderError("stt: multilingual cannot use a fixed language")
             await self._require_multilingual()
