@@ -1,6 +1,6 @@
 import type { Stage, VideoListItem } from '../api/types';
 import { Icon } from '../components/Icon';
-import { formatDateTime, formatDuration, relativeTime } from './format';
+import { episodeHint, episodeLabel, formatDateTime, formatDuration, relativeTime } from './format';
 import { StageBadge } from './StageBadge';
 import { useMediaLinks } from './useMediaLinks';
 import { VideoThumb } from './VideoThumb';
@@ -17,6 +17,7 @@ function Card({ item, thumb, checked, onToggle }: { item: VideoListItem; thumb: 
   const { links } = useMediaLinks(item.aweme_id, item.current_gen, HAS_RENDER.has(item.stage) ? ['poster'] : NO_KINDS);
   const poster = links.poster?.available ? links.poster.url : undefined;
   const duration = formatDuration(item.duration_ms);
+  const episode = episodeLabel(item.episode);
   const reasons = item.attention.map((a) => a.reason);
   const checks = (item.audit_notes ?? []).filter((n) => n.kind === 'check');
 
@@ -43,7 +44,6 @@ function Card({ item, thumb, checked, onToggle }: { item: VideoListItem; thumb: 
           </span>
           <span data-testid="collection-cell" className="truncate text-[11px] text-white/80" title={item.collection.name}>
             {item.collection.name}
-            {item.mix_episode !== null ? ` · Tập ${item.mix_episode}` : ''}
           </span>
           {item.localize_mode === 'subtitles_only' ? (
             <span
@@ -69,6 +69,18 @@ function Card({ item, thumb, checked, onToggle }: { item: VideoListItem; thumb: 
         onChange={() => onToggle(item.aweme_id)}
         className="absolute left-2 top-2 h-5 w-5 cursor-pointer"
       />
+      {episode ? (
+        <span
+          data-testid="episode-badge"
+          title={episodeHint(item.episode)}
+          className={`pointer-events-auto absolute left-9 top-1.5 rounded bg-black/80 px-2 py-0.5 text-sm font-bold text-white ${
+            item.episode?.source === 'order' ? 'outline-dashed outline-1 outline-white/70' : ''
+          }`}
+        >
+          {episode}
+          {item.episode?.source === 'order' ? <span aria-label="(đoán)"> ?</span> : null}
+        </span>
+      ) : null}
       <span className="pointer-events-none absolute right-2 top-2 flex max-w-[75%] flex-col items-end gap-1">
         <span className="rounded bg-surface-container/90" title={`Ở giai đoạn này ${relativeTime(item.stage_since)}`}>
           <StageBadge item={item} />

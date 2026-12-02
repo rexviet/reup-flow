@@ -1,9 +1,10 @@
 import { Inject, Injectable } from '@nestjs/common';
 import type { LocalizeMode } from '../db/schema';
-import type { Pool } from 'pg';
+import type { Pool, PoolClient } from 'pg';
 import { PG_POOL } from '../db/db.module';
 import { escapeLike, type VideoFilter } from './dashboard.schemas';
 import type { StageFacts } from './dashboard.stage';
+import { assignEpisodes, type Episode, type EpisodeInput } from './episodes';
 
 /**
  * Reads the downloader tables (through `search_path`) and `localization.*`
@@ -98,8 +99,42 @@ export interface VideoRecord {
   collection: { id: string; name: string; kind: string };
   /** The episode within its 合集; kept when the video is moved out of it by hand. */
   mixEpisode: number | null;
+  /** The episode as the dashboard shows it; see `assignEpisodes`. */
+  episode: Episode | null;
   /** What the video's localization makes of it: dubbed in full, or its subtitles only. */
   localizeMode: LocalizeMode;
+}
+
+/** Every video's episode in the given collections, keyed by aweme id. */
+export async function episodesOf(db: Pool | PoolClient, collectionIds: readonly string[]): Promise<Map<string, Episode>> {
+  const out = new Map<string, Episode>();
+  if (collectionIds.length === 0) return out;
+  const { rows } = await db.query<{ aweme_id: string; collection_id: string; mix_episode: number | null; desc: string | null; create_time: Date }>(
+    `SELECT aweme_id, collection_id, mix_episode, "desc", create_time FROM videos WHERE collection_id = ANY($1::uuid[])`,
+    [[...new Set(collectionIds)]],
+  );
+  const byCollection = new Map<string, EpisodeInput[]>();
+  for (const r of rows) {
+    const list = byCollection.get(r.collection_id) ?? [];
+    list.push({ awemeId: r.aweme_id, mixEpisode: r.mix_episode, desc: r.desc, createTime: r.create_time.toISOString() });
+    byCollection.set(r.collection_id, list);
+  }
+  for (const list of byCollection.values()) for (const [id, e] of assignEpisodes(list)) out.set(id, e);
+  return out;
+}
+
+/** One video's episode and collection name, for naming its files; null when the video is unknown. */
+export async function episodeOfVideo(
+  db: Pool | PoolClient,
+  awemeId: string,
+): Promise<{ collectionName: string; episode: Episode | null } | null> {
+  const { rows } = await db.query<{ collection_id: string; name: string }>(
+    `SELECT c.id AS collection_id, c.name FROM videos v JOIN collections c ON c.id = v.collection_id WHERE v.aweme_id = $1`,
+    [awemeId],
+  );
+  if (!rows[0]) return null;
+  const episodes = await episodesOf(db, [rows[0].collection_id]);
+  return { collectionName: rows[0].name, episode: episodes.get(awemeId) ?? null };
 }
 
 export function stageFactsOf(r: VideoRecord): StageFacts {
@@ -273,6 +308,7 @@ function toRecord(r: Record<string, any>): VideoRecord {
     reviewStatus: r.review_status,
     collection: { id: r.collection_id, name: r.collection_name, kind: r.collection_kind },
     mixEpisode: r.mix_episode,
+    episode: null,
     localizeMode: r.localize_mode,
   };
 }
@@ -302,7 +338,10 @@ export class DashboardRepository {
       ${where.length > 0 ? `WHERE ${where.join(' AND ')}` : ''}
       ORDER BY o.enqueued_at DESC NULLS LAST, v.create_time DESC, v.aweme_id`;
     const { rows } = await this.pool.query(sql, params);
-    return rows.map(toRecord);
+    const records = rows.map(toRecord);
+    const episodes = await episodesOf(this.pool, records.map((r) => r.collection.id));
+    for (const r of records) r.episode = episodes.get(r.awemeId) ?? null;
+    return records;
   }
 
   async video(awemeId: string): Promise<VideoRecord | null> {

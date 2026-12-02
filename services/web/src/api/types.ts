@@ -136,8 +136,25 @@ export interface VideoListItem {
   collection: VideoCollectionRef;
   /** Episode number inside a 合集; null outside one. */
   mix_episode: number | null;
+  /** The episode as the dashboard shows it; null when the server could not number it. */
+  episode: Episode | null;
   /** What the video's localization makes of it: dubbed in full, or its subtitles only. */
   localize_mode: LocalizeMode;
+}
+
+/**
+ * Where an episode number comes from: Douyin's 合集, the description (第三集 / EP03), or the
+ * count after the previous video in publish order (a guess).
+ * Source of truth: services/downloader/src/dashboard/episodes.ts.
+ */
+export type EpisodeSource = 'douyin' | 'desc' | 'order';
+
+export interface Episode {
+  /** Null for a compilation of several episodes. */
+  number: number | null;
+  source: EpisodeSource | null;
+  /** `[first, last]` for a compilation. */
+  compilation: [number, number] | null;
 }
 
 export interface VideoListResponse {
@@ -336,6 +353,7 @@ export interface VideoDetailResponse {
     download_attempts: number;
     download_error: string | null;
     mix_episode: number | null;
+    episode: Episode | null;
     localize_mode: LocalizeMode;
   } | null;
   collection?: VideoCollectionRef;

@@ -330,7 +330,7 @@ describe('VideoDetail localize mode', () => {
 describe('VideoDetail collection and save to folder', () => {
   it('shows the collection with its episode and moves the video to another collection', async () => {
     vi.mocked(client.getDashboardVideo).mockResolvedValue(
-      detail({ collection: { id: COLLECTION_ID, name: 'Phim A', kind: 'mix' }, video: { ...detail().video!, mix_episode: 4 } }),
+      detail({ collection: { id: COLLECTION_ID, name: 'Phim A', kind: 'mix' }, video: { ...detail().video!, mix_episode: 4, episode: { number: 4, source: 'douyin', compilation: null } } }),
     );
     vi.mocked(client.listCollections).mockResolvedValue({ items: [collection({ name: 'Phim A', kind: 'mix' }), collection({ id: OTHER_ID, name: 'Phim B' })] });
     vi.mocked(client.moveCollection).mockResolvedValue({ done: ['7001'], skipped: [] });

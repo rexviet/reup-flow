@@ -4,7 +4,8 @@ import type { Executor } from '../db/executor';
 import { DB, PG_POOL } from '../db/db.module';
 import type { DashboardTemporal } from '../workspace/workspace.dashboard-reader';
 import { DASHBOARD_TEMPORAL } from '../workspace/workspace.tokens';
-import { DashboardRepository, stageFactsOf, type VideoRecord } from './dashboard.repository';
+import { DashboardRepository, episodeOfVideo, stageFactsOf, type VideoRecord } from './dashboard.repository';
+import type { Episode } from './episodes';
 import { MEDIA_READER, resolveRenderKey, type MediaReader } from './dashboard.media';
 import type { ActionBody, MoveCollectionBody } from './dashboard.schemas';
 import { BYPASSABLE_SKIPS, computeStage, currentGeneration, type OpenGeneration } from './dashboard.stage';
@@ -34,12 +35,12 @@ const SKIP = {
 } as const;
 
 /**
- * The file name a saved video gets: `E{episode:02d}-{aweme_id}` while the video is in a 合集
- * collection and has an episode, else `{aweme_id}`. A video moved by hand out of its 合集
- * keeps its episode number but is no longer in a 合集, so it gets the plain name.
+ * The file name a saved video gets: `E{episode:02d}-{aweme_id}` when the dashboard numbers it
+ * (Douyin's 合集 episode, the description's 第N集/EPnn, or the count after the previous video),
+ * else `{aweme_id}` (a compilation of several episodes).
  */
-export function fileStemOf(awemeId: string, collectionKind: string, mixEpisode: number | null): string {
-  return collectionKind === 'mix' && mixEpisode !== null ? `E${String(mixEpisode).padStart(2, '0')}-${awemeId}` : awemeId;
+export function fileStemOf(awemeId: string, episode: Episode | null): string {
+  return episode?.number != null ? `E${String(episode.number).padStart(2, '0')}-${awemeId}` : awemeId;
 }
 
 /** Thrown inside a transaction to roll it back and report why nothing was done. */
@@ -619,7 +620,7 @@ export class DashboardActionsService {
     if (!final) throw new Skip(`Generation ${gen} chưa có bản cuối đã render.`);
     // A legacy final has no SRT; an SRT is only taken beside a final from the review folder.
     const srt = final.key.startsWith('output/review/') ? await resolveRenderKey(c, awemeId, gen, 'srt') : null;
-    const fileStem = fileStemOf(awemeId, video.kind, video.mix_episode);
+    const fileStem = fileStemOf(awemeId, (await episodeOfVideo(c, awemeId))?.episode ?? null);
     const inserted = await c.query(
       `INSERT INTO folder_exports (aweme_id, generation, collection_id, target_subdir, file_stem, final_key, srt_key)
        VALUES ($1, $2, $3, $4, $5, $6, $7)

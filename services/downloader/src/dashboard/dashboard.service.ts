@@ -135,6 +135,12 @@ function timesOf(record: VideoRecord, gen: number | null): { stage_since: string
   };
 }
 
+function episodeRank(r: VideoRecord): number {
+  const e = r.episode;
+  if (!e) return Number.MAX_SAFE_INTEGER;
+  return e.compilation ? e.compilation[1] + 0.5 : (e.number ?? Number.MAX_SAFE_INTEGER);
+}
+
 function listItem(a: Assessed) {
   const { record, result } = a;
   const run = record.runs.find((r) => r.generation === result.currentGen);
@@ -144,6 +150,7 @@ function listItem(a: Assessed) {
     channel: record.nickname,
     collection: record.collection,
     mix_episode: record.mixEpisode,
+    episode: record.episode,
     localize_mode: record.localizeMode,
     desc: record.desc === null ? null : record.desc.slice(0, MAX_DESC_CHARS),
     create_time: record.createTime,
@@ -236,6 +243,8 @@ export class DashboardService {
         (query.stage === undefined || v.result.stage === query.stage) &&
         (query.attention === undefined || (v.attention.length > 0) === query.attention),
     );
+    // Inside one collection the series reads in episode order; a compilation follows its last episode.
+    if (query.collection !== undefined) filtered.sort((a, b) => episodeRank(a.record) - episodeRank(b.record));
     return {
       items: filtered.slice(query.offset, query.offset + query.limit).map(listItem),
       total: filtered.length,
@@ -376,6 +385,7 @@ export class DashboardService {
         download_attempts: record.downloadAttempts,
         download_error: record.downloadError,
         mix_episode: record.mixEpisode,
+        episode: record.episode,
         localize_mode: record.localizeMode,
       },
       collection: record.collection,

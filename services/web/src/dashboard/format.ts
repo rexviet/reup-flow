@@ -1,5 +1,5 @@
 import type { IconName } from '../components/Icon';
-import type { CollectionKind, DashboardActionName, LocalizingStep, Stage, VideoCollectionRef, VideoListItem } from '../api/types';
+import type { CollectionKind, DashboardActionName, Episode, LocalizingStep, Stage, VideoCollectionRef, VideoListItem } from '../api/types';
 
 export const STAGE_LABELS: Record<Stage, string> = {
   downloading: 'Đang tải',
@@ -175,8 +175,37 @@ export const COLLECTION_KIND_LABELS: Record<CollectionKind, string> = {
 };
 
 /** "Phim A · Tập 3" for a 合集 episode, the bare name otherwise. */
-export function collectionText(collection: VideoCollectionRef, episode: number | null | undefined): string {
-  return episode === null || episode === undefined ? collection.name : `${collection.name} · Tập ${episode}`;
+export function collectionText(collection: VideoCollectionRef, episode: Episode | null | undefined): string {
+  const label = episodeLabel(episode);
+  return label === null ? collection.name : `${collection.name} · ${label}`;
+}
+
+/** `Tập 3` (`Tập 03` padded), `Tổng hợp 1-4`, or null. */
+export function episodeLabel(e: Episode | null | undefined, pad = false): string | null {
+  if (!e) return null;
+  if (e.compilation) return `Tổng hợp ${e.compilation[0]}-${e.compilation[1]}`;
+  if (e.number === null) return null;
+  return `Tập ${pad ? String(e.number).padStart(2, '0') : e.number}`;
+}
+
+/** Why the dashboard gave this number, for a tooltip. */
+export function episodeHint(e: Episode | null | undefined): string | undefined {
+  if (!e) return undefined;
+  if (e.compilation) return 'Bản tổng hợp nhiều tập';
+  if (e.source === 'douyin') return 'Số tập theo 合集 trên Douyin';
+  if (e.source === 'desc') return 'Số tập đọc từ mô tả video';
+  if (e.source === 'order') return 'Đoán theo thứ tự đăng: mô tả không ghi số tập';
+  return undefined;
+}
+
+/**
+ * `Nova - Tập 03 - g2.mp4`, as the server names a downloaded final, so files sort by episode
+ * in a folder and say which series they are.
+ */
+export function episodeFileName(collectionName: string, episode: Episode | null, awemeId: string, generation: number, ext: string): string {
+  // eslint-disable-next-line no-control-regex
+  const series = collectionName.replace(/[\u0000-\u001f/\\:*?"<>|]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 80) || 'Video';
+  return `${series} - ${episodeLabel(episode, true) ?? awemeId} - g${generation}.${ext}`;
 }
 
 /**

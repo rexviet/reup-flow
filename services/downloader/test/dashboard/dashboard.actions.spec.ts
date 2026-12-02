@@ -820,18 +820,19 @@ describe('DashboardActionsService (real downloader and localization schemas)', (
       });
     });
 
-    it('uses the episode prefix only for a 合集 collection, and pads to two digits but no further', async () => {
+    it('prefixes the episode the dashboard shows in every kind of collection, padded to two digits but no further', async () => {
       const mix = await collection('mix', 'Phim');
       const manual = await collection('manual', 'Tay');
       const channel = await collection('channel', 'Kênh');
       const cases: Array<[string, string, number | null, string]> = [
         ['301', mix, 7, 'E07-301'],
         ['302', mix, 123, 'E123-302'],
-        ['303', mix, null, '303'],
-        // Moved by hand out of its 合集: keeps its episode number, but is no longer "in a 合集".
-        ['304', manual, 7, '304'],
-        ['305', channel, 7, '305'],
-        ['306', channel, null, '306'],
+        // No number of its own: counts on from the episode before it.
+        ['303', mix, null, 'E124-303'],
+        // Moved by hand out of its 合集: keeps its Douyin episode number.
+        ['304', manual, 7, 'E07-304'],
+        ['305', channel, 7, 'E07-305'],
+        ['306', channel, null, 'E08-306'],
       ];
       for (const [id, collectionId, episode] of cases) {
         await video(id);
@@ -893,7 +894,7 @@ describe('DashboardActionsService (real downloader and localization schemas)', (
       await run('314', 1, 'done', null, 'output/other.mp4');
       expect(await save('313', 1)).toEqual({ done: ['313'], skipped: [] });
       expect((await exports('313')).map((e) => [e.final_key, e.srt_key, e.file_stem])).toEqual([
-        ['output/313.mp4', null, '313'],
+        ['output/313.mp4', null, 'E01-313'],
       ]);
       expect((await save('314', 1)).done).toEqual([]);
       expect(await save('313', 2)).toMatchObject({ done: [] });

@@ -200,7 +200,7 @@ function Loaded({
                 className="inline-flex max-w-full items-center gap-1 break-all rounded bg-surface-container px-1.5 py-0.5 text-xs text-text-primary"
               >
                 <Icon name="tag" size={12} />
-                {collectionText(d.collection, video.mix_episode)}
+                {collectionText(d.collection, video.episode)}
               </span>
             ) : null}
             {video.localize_mode === 'subtitles_only' ? (

@@ -14,6 +14,8 @@ import type { Readable } from 'node:stream';
 import { ENV } from '../config/config.module';
 import type { Env } from '../config/env';
 import { PG_POOL } from '../db/db.module';
+import { episodeOfVideo } from './dashboard.repository';
+import { episodeFileName } from './episodes';
 import {
   MEDIA_KINDS,
   MEDIA_TOKEN_TTL_MS,
@@ -205,7 +207,10 @@ export interface MediaLink {
 
 export interface MediaStream {
   object: MediaObject;
+  /** The name to save the file under; may hold any Unicode. */
   filename: string;
+  /** An ASCII name for clients that cannot read `filename*`. */
+  asciiFilename: string;
   contentType: string;
   kind: MediaKind;
 }
@@ -308,9 +313,15 @@ export class DashboardMediaService {
       throw new BadGatewayException('Không đọc được kho media.');
     }
     if (!object) throw new NotFoundException('Không có tệp này.');
+    const plainName = claims.kind === 'thumb' ? `${claims.awemeId}-thumb.jpg` : `${claims.awemeId}-g${claims.generation}.${resolved.ext}`;
+    // The finished files are what gets saved and worked on, so they carry the series and episode.
+    const placed = claims.kind === 'final' || claims.kind === 'srt' ? await episodeOfVideo(this.pool, claims.awemeId) : null;
     return {
       object,
-      filename: claims.kind === 'thumb' ? `${claims.awemeId}-thumb.jpg` : `${claims.awemeId}-g${claims.generation}.${resolved.ext}`,
+      filename: placed
+        ? episodeFileName(placed.collectionName, placed.episode, claims.awemeId, claims.generation, resolved.ext)
+        : plainName,
+      asciiFilename: plainName,
       // From the file kind, never from the object's metadata: uploads set none, and a stored
       // type must not decide what the dashboard's origin serves.
       contentType: MEDIA_CONTENT_TYPES[resolved.ext],

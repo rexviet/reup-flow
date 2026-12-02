@@ -4,6 +4,7 @@ import { pipeline } from 'node:stream';
 import { SignedMedia } from '../auth/signed-media.decorator';
 import { ZodValidationPipe } from '../jobs/zod-validation.pipe';
 import { DashboardMediaService } from './dashboard.media';
+import { attachmentHeader } from './episodes';
 import {
   mediaLinksBatchSchema,
   mediaLinksSchema,
@@ -41,7 +42,7 @@ export class DashboardMediaController {
     @Headers('range') range: string | undefined,
     @Res() res: Response,
   ): Promise<void> {
-    const { object, filename, contentType, kind } = await this.media.open(token, range);
+    const { object, filename, asciiFilename, contentType, kind } = await this.media.open(token, range);
     res.status(object.status);
     res.setHeader('Content-Type', contentType);
     res.setHeader('Accept-Ranges', 'bytes');
@@ -51,7 +52,7 @@ export class DashboardMediaController {
     res.setHeader('X-Content-Type-Options', 'nosniff');
     if (object.contentLength !== undefined) res.setHeader('Content-Length', String(object.contentLength));
     if (object.contentRange) res.setHeader('Content-Range', object.contentRange);
-    if (query.download) res.setHeader('Content-Disposition', `attachment; filename="${filename}"`);
+    if (query.download) res.setHeader('Content-Disposition', attachmentHeader(filename, asciiFilename));
     // Streams chunk by chunk; a closed tab destroys the S3 body instead of leaving it open.
     pipeline(object.body, res, (err) => {
       // After the headers went out the only signal left is a truncated body, so log it (no token).

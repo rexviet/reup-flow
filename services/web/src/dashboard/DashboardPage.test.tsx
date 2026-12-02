@@ -498,15 +498,24 @@ describe('DashboardPage collections', () => {
     expect(vi.mocked(client.getDashboardVideos).mock.lastCall?.[0]).not.toHaveProperty('collection');
   });
 
-  it('shows each video\'s collection and episode', async () => {
+  it('shows each video\'s collection, and its episode as a badge on the picture', async () => {
     vi.mocked(client.getDashboardVideos).mockResolvedValue(
-      list([item({ aweme_id: '7008', collection: { id: MIX_ID, name: 'Phim A', kind: 'mix' }, mix_episode: 3 })]),
+      list([
+        item({ aweme_id: '7008', collection: { id: MIX_ID, name: 'Phim A', kind: 'mix' }, mix_episode: 3, episode: { number: 3, source: 'douyin', compilation: null } }),
+        item({ aweme_id: '7009', episode: { number: 7, source: 'order', compilation: null } }),
+        item({ aweme_id: '7010', episode: { number: null, source: null, compilation: [1, 4] } }),
+        item({ aweme_id: '7011' }),
+      ]),
     );
     render(<DashboardPage />);
     await flush();
-    const cell = within(screen.getByTestId('video-card')).getByTestId('collection-cell');
-    expect(cell).toHaveTextContent('Phim A');
-    expect(cell).toHaveTextContent('Tập 3');
+    const [mix, guessed, compilation, none] = screen.getAllByTestId('video-card');
+    expect(within(mix).getByTestId('collection-cell')).toHaveTextContent('Phim A');
+    expect(within(mix).getByTestId('episode-badge')).toHaveTextContent(/^Tập 3$/);
+    expect(within(guessed).getByTestId('episode-badge')).toHaveTextContent('Tập 7 ?');
+    expect(within(guessed).getByTestId('episode-badge')).toHaveAttribute('title', expect.stringContaining('Đoán theo thứ tự đăng'));
+    expect(within(compilation).getByTestId('episode-badge')).toHaveTextContent('Tổng hợp 1-4');
+    expect(within(none).queryByTestId('episode-badge')).toBeNull();
   });
 
   it('marks a video queued for its subtitles only, and no other', async () => {

@@ -217,7 +217,10 @@ describe('GET /api/dashboard/media/:token', () => {
   it('adds Content-Disposition for ?download=1 and serves SRT as subrip', async () => {
     const res = await request(app.getHttpServer()).get(`${await tokenUrl('srt')}?download=1`);
     expect(res.status).toBe(200);
-    expect(res.headers['content-disposition']).toBe('attachment; filename="100-g3.srt"');
+    // The ASCII name for old clients, and the series and episode for the rest.
+    expect(res.headers['content-disposition']).toBe(
+      `attachment; filename="100-g3.srt"; filename*=UTF-8''${encodeURIComponent('ch - Tập 01 - g3.srt')}`,
+    );
     expect(res.headers['content-type']).toContain('application/x-subrip');
   });
 

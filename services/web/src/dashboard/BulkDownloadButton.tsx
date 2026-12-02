@@ -2,7 +2,13 @@ import { useEffect, useRef, useState } from 'react';
 import { getMediaLinks } from '../api/client';
 import type { VideoListItem } from '../api/types';
 import { Icon } from '../components/Icon';
-import { FINAL_STAGES } from './format';
+import { episodeFileName, FINAL_STAGES } from './format';
+
+function episodeRank(v: VideoListItem): number {
+  const e = v.episode;
+  if (!e) return Number.MAX_SAFE_INTEGER;
+  return e.compilation ? e.compilation[1] + 0.5 : (e.number ?? Number.MAX_SAFE_INTEGER);
+}
 
 export function BulkDownloadButton({ selected, busy }: { selected: VideoListItem[]; busy: boolean }) {
   const running = useRef(false);
@@ -10,7 +16,10 @@ export function BulkDownloadButton({ selected, busy }: { selected: VideoListItem
   const [progress, setProgress] = useState<string | null>(null);
   const [downloading, setDownloading] = useState(false);
   const [errors, setErrors] = useState<string[]>([]);
-  const videos = selected.filter((v) => FINAL_STAGES.includes(v.stage));
+  // Episode order, so the files land in the folder the way the series is watched.
+  const videos = selected
+    .filter((v) => FINAL_STAGES.includes(v.stage))
+    .sort((a, b) => a.collection.name.localeCompare(b.collection.name) || episodeRank(a) - episodeRank(b));
 
   useEffect(() => () => controller.current?.abort(), []);
 
@@ -40,7 +49,7 @@ export function BulkDownloadButton({ selected, busy }: { selected: VideoListItem
         const url = URL.createObjectURL(blob);
         const anchor = document.createElement('a');
         anchor.href = url;
-        anchor.download = `${video.aweme_id}-g${video.current_gen}.mp4`;
+        anchor.download = episodeFileName(video.collection.name, video.episode, video.aweme_id, video.current_gen, 'mp4');
         document.body.appendChild(anchor);
         anchor.click();
         anchor.remove();

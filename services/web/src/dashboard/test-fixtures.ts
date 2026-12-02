@@ -29,6 +29,7 @@ export function item(over: Partial<VideoListItem> = {}): VideoListItem {
     attention: [],
     collection: { id: COLLECTION_ID, name: 'Kênh A', kind: 'channel' },
     mix_episode: null,
+    episode: null,
     localize_mode: 'full',
     ...over,
   };
@@ -100,6 +101,7 @@ export function detail(over: Partial<VideoDetailResponse> = {}): VideoDetailResp
       download_attempts: 1,
       download_error: null,
       mix_episode: null,
+      episode: null,
       localize_mode: 'full',
     },
     collection: { id: COLLECTION_ID, name: 'Kênh A', kind: 'channel' },

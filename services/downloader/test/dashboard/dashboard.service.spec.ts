@@ -26,6 +26,7 @@ const record = (awemeId: string, over: Partial<VideoRecord> = {}): VideoRecord =
   reviewStatus: [],
   collection: { id: 'col-a', name: 'Kênh A', kind: 'channel' },
   mixEpisode: null,
+  episode: null,
   localizeMode: 'full',
   ...over,
 });
@@ -231,6 +232,21 @@ describe('DashboardService.list', () => {
     const filtered = await svc(store(records), temporal()).list(query({ collection: 'col-m' }));
     expect(filtered.items.map((i) => i.aweme_id)).toEqual(['2']);
     expect(filtered.total).toBe(1);
+  });
+
+  it('shows the episode, and lists one collection in episode order with a compilation after its last episode', async () => {
+    const ep = (number: number) => ({ number, source: 'desc' as const, compilation: null });
+    const records = [
+      record('3', { episode: ep(3) }),
+      record('c', { episode: { number: null, source: null, compilation: [1, 2] } }),
+      record('1', { episode: ep(1) }),
+      record('2', { episode: ep(2) }),
+    ];
+    const all = await svc(store(records), temporal()).list(query());
+    expect(all.items.map((i) => i.aweme_id)).toEqual(['3', 'c', '1', '2']);
+    expect(all.items[0]).toMatchObject({ episode: ep(3) });
+    const one = await svc(store(records), temporal()).list(query({ collection: 'col-a' }));
+    expect(one.items.map((i) => i.aweme_id)).toEqual(['1', '2', 'c', '3']);
   });
 
   it('truncates a long description', async () => {

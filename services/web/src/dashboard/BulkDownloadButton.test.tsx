@@ -8,8 +8,8 @@ import { collection, item } from './test-fixtures';
 
 vi.mock('../api/client', () => ({ getMediaLinks: vi.fn() }));
 
-const rendered = item({ stage: 'rendered', current_gen: 5 });
-const published = item({ aweme_id: '7002', stage: 'published', current_gen: 2 });
+const rendered = item({ stage: 'rendered', current_gen: 5, episode: { number: 2, source: 'desc', compilation: null } });
+const published = item({ aweme_id: '7002', stage: 'published', current_gen: 2, episode: { number: 1, source: 'douyin', compilation: null } });
 const held = item({ aweme_id: '7003', stage: 'held', current_gen: null });
 const fetchMedia = vi.fn();
 let downloads: string[];
@@ -39,9 +39,10 @@ describe('bulk browser downloads', () => {
     render(<BulkActionBar selected={[rendered, published, held]} busy={false} onRun={vi.fn()} onClear={vi.fn()} collections={[collection({ save_subdir: null })]} onMove={vi.fn()} />);
     expect(screen.getByRole('button', { name: 'Lưu vào thư mục' })).toBeDisabled();
     await userEvent.click(screen.getByRole('button', { name: 'Tải về máy (2)' }));
-    await waitFor(() => expect(downloads).toEqual(['7001-g5.mp4', '7002-g2.mp4']));
-    expect(getMediaLinks).toHaveBeenNthCalledWith(1, '7001', 5, ['final']);
-    expect(getMediaLinks).toHaveBeenNthCalledWith(2, '7002', 2, ['final']);
+    // Episode order, named by series and episode.
+    await waitFor(() => expect(downloads).toEqual(['Kênh A - Tập 01 - g2.mp4', 'Kênh A - Tập 02 - g5.mp4']));
+    expect(getMediaLinks).toHaveBeenNthCalledWith(1, '7002', 2, ['final']);
+    expect(getMediaLinks).toHaveBeenNthCalledWith(2, '7001', 5, ['final']);
     expect(getMediaLinks).toHaveBeenCalledTimes(2);
     expect(screen.getByRole('status')).toHaveTextContent('Bỏ qua 1 video chưa có bản cuối');
   });
@@ -54,9 +55,10 @@ describe('bulk browser downloads', () => {
     render(<BulkDownloadButton selected={[rendered, published, item({ aweme_id: '7004', stage: 'rendered' }), item({ aweme_id: '7005', stage: 'rendered' })]} busy={false} />);
     await userEvent.click(screen.getByRole('button', { name: 'Tải về máy (4)' }));
     await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent('Đã gửi 1/4 video'));
-    expect(downloads).toEqual(['7005-g1.mp4']);
-    expect(screen.getByRole('alert')).toHaveTextContent('7001: Chưa có bản MP4 cuối.');
-    expect(screen.getByRole('alert')).toHaveTextContent('7002: Mất kết nối');
+    expect(downloads).toEqual(['Kênh A - 7005 - g1.mp4']);
+    // Episode order: 7002 (tập 1) first, then 7001 (tập 2).
+    expect(screen.getByRole('alert')).toHaveTextContent('7002: Chưa có bản MP4 cuối.');
+    expect(screen.getByRole('alert')).toHaveTextContent('7001: Mất kết nối');
     expect(screen.getByRole('alert')).toHaveTextContent('7004: Không tải được MP4 (HTTP 404).');
   });
 
