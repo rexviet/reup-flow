@@ -18,6 +18,7 @@ const LOCALIZATION_MIGRATIONS = [
   '261115-final-renders-state-idx',
   '261122-video-localize-mode-grant',
   '261201-review-audit',
+  '261202-final-renders-episode',
 ].map((n) => resolve(__dirname, '../../../localization/migrations', `${n}.sql`));
 
 export interface ScratchDatabase {

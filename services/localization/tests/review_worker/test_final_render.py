@@ -42,6 +42,15 @@ def test_two_workers_never_claim_the_same_row(db, cfg):
     assert first["claim"] != second["claim"] and first["attempts"] == 1
 
 
+def test_the_lowest_episode_is_rendered_first_and_one_without_an_episode_last(db, cfg):
+    db.approve("7001", episode=None)
+    db.approve("7002", episode=12)
+    db.approve("7003", episode=3)
+    worker = db.worker()
+    order = [claim(worker, cfg)["aweme_id"] for _ in range(3)]
+    assert order == ["7003", "7002", "7001"]
+
+
 def test_a_row_without_a_matching_approval_is_never_claimed(db, cfg):
     db.queue("7001", 1, REV)  # no decision at all
     db.queue("7002", 1, REV)

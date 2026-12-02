@@ -23,7 +23,8 @@ from localization.review_worker.version import REVIEW_PROTOCOL
 
 log = logging.getLogger("review_worker.render")
 
-# A row is claimable only while an `approved` decision for the same revision exists.
+# A row is claimable only while an `approved` decision for the same revision exists. Queued
+# rows go from the lowest episode up; a row without one waits behind the numbered ones.
 CLAIM_SQL = """
 UPDATE localization.final_renders f
    SET state = 'rendering', attempts = f.attempts + 1, claim = gen_random_uuid(),
@@ -37,7 +38,7 @@ UPDATE localization.final_renders f
           WHERE (c.state = 'queued'
                  OR (c.state = 'rendering' AND c.lease_expires_at < now()))
             AND c.attempts < %(max_attempts)s
-          ORDER BY c.lease_expires_at NULLS FIRST, c.aweme_id, c.generation
+          ORDER BY c.lease_expires_at NULLS FIRST, c.episode NULLS LAST, c.aweme_id, c.generation
           LIMIT 1
             FOR UPDATE OF c SKIP LOCKED)
 RETURNING f.aweme_id, f.generation, f.approved_revision, f.claim, f.attempts

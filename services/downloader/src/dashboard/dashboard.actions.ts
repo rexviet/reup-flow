@@ -509,14 +509,16 @@ export class DashboardActionsService {
              confirm_mismatch = EXCLUDED.confirm_mismatch, note = EXCLUDED.note, decided_at = now()`,
       [awemeId, gen, body.revision, body.confirm_mismatch === true, body.note ?? null],
     );
+    // The render worker takes queued videos from the lowest episode up.
+    const episode = (await episodeOfVideo(c, awemeId))?.episode?.number ?? null;
     const queued = await c.query(
-      `INSERT INTO localization.final_renders (aweme_id, generation, approved_revision, state, attempts, error)
-       VALUES ($1, $2, $3, 'queued', 0, NULL)
+      `INSERT INTO localization.final_renders (aweme_id, generation, approved_revision, state, attempts, error, episode)
+       VALUES ($1, $2, $3, 'queued', 0, NULL, $4)
        ON CONFLICT (aweme_id, generation) DO UPDATE
          SET approved_revision = EXCLUDED.approved_revision, state = 'queued', attempts = 0, error = NULL,
-             claim = NULL, lease_expires_at = NULL
+             claim = NULL, lease_expires_at = NULL, episode = EXCLUDED.episode
        WHERE localization.final_renders.state <> 'rendering'`,
-      [awemeId, gen, body.revision],
+      [awemeId, gen, body.revision, episode],
     );
     // The render worker does not take the run lock; if it claimed the row since it was read,
     // roll the decision back too instead of leaving it on a revision the render is not using.

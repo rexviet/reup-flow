@@ -411,6 +411,18 @@ describe('DashboardActionsService (real downloader and localization schemas)', (
       expect(await logged('20')).toEqual(['approve']);
     });
 
+    it('queues the render with the episode the dashboard shows, so the lowest renders first', async () => {
+      await pool.query(`UPDATE videos SET episode_override = 7 WHERE aweme_id = '20'`);
+      await approve();
+      expect(await one('SELECT episode FROM localization.final_renders')).toEqual({ episode: 7 });
+    });
+
+    it('queues a video that is not an episode without one', async () => {
+      await pool.query(`UPDATE videos SET episode_override = 0 WHERE aweme_id = '20'`);
+      await approve();
+      expect(await one('SELECT episode FROM localization.final_renders')).toEqual({ episode: null });
+    });
+
     it('refuses the revision the scan shows when HEAD has moved past it', async () => {
       // A revoice committed seconds ago: review_status still names rev-1 until the next scan.
       const res = await withHeads({ 'review/p/head.json': 'rev-2' }).run(body('approve', ['20'], { revision: 'rev-1' }));
