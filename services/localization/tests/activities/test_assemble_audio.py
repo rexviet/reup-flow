@@ -15,12 +15,19 @@ from localization.activities.assemble_audio import (
     MAX_MUSIC_GAIN_DB,
     VOICE_UNDER_MUSIC_DB,
     AssembleAudioActivity,
+    _mono,
     balance_music_gain,
     build_filter_graph,
     check_length,
+    fit_pauses,
+    match_gains,
     music_gain_db,
     parse_loudnorm,
+    pause_plan,
     render,
+    speech_level_db,
+    speech_runs,
+    voice_gains,
 )
 from localization.activities.script_document import read_script
 from localization.contracts import (
@@ -613,3 +620,163 @@ def test_a_remix_with_the_levels_stays_under_the_true_peak_ceiling(tmp_path: Pat
 async def test_the_dubbed_track_carries_the_levels_it_was_mixed_with(store) -> None:
     result, _ = await assemble(store, [(1000, 2.0, 1.0)])
     assert result.levels is not None and result.levels.loudness_gain_db is not None
+
+
+# --- matching each line to the original voice --------------------------------------
+
+
+def _tones(path: Path, parts: list[tuple[float, float]]) -> Path:
+    """A mono WAV of tones at VOICE_HZ, one per (seconds, amplitude) in `parts`."""
+    import wave
+
+    import numpy as np
+
+    rate = 16000
+    chunks = [
+        amplitude * np.sin(2 * np.pi * VOICE_HZ * np.arange(int(seconds * rate)) / rate)
+        for seconds, amplitude in parts
+    ]
+    with wave.open(str(path), "wb") as out:
+        out.setnchannels(1)
+        out.setsampwidth(2)
+        out.setframerate(rate)
+        out.writeframes((np.concatenate(chunks) * 32767).astype("<i2").tobytes())
+    return path
+
+
+def test_a_line_takes_the_gain_that_brings_it_to_the_original() -> None:
+    assert match_gains([-10.0, -20.0], [-16.0, -16.0]) == [6.0, -4.0]
+
+
+def test_a_line_gain_is_held_within_its_bounds() -> None:
+    assert match_gains([0.0, -40.0], [-20.0, -10.0]) == [12.0, -12.0]
+
+
+def test_a_line_without_a_level_takes_the_median_of_the_others() -> None:
+    assert match_gains([-10.0, None, -12.0, -14.0], [-16.0, -16.0, None, -16.0]) == [
+        6.0,
+        4.0,
+        4.0,
+        2.0,
+    ]
+    assert match_gains([None], [-16.0]) == [0.0]
+
+
+def test_silence_has_no_speech_level() -> None:
+    import numpy as np
+
+    assert speech_level_db(np.zeros(16000, dtype=np.float32)) is None
+    assert speech_level_db(np.ones(10, dtype=np.float32)) is None
+
+
+def test_the_speech_level_leaves_out_the_pauses() -> None:
+    import numpy as np
+
+    t = np.arange(16000) / 16000
+    tone = (0.5 * np.sin(2 * np.pi * 300 * t)).astype(np.float32)
+    with_pause = np.concatenate([tone, np.zeros(16000, dtype=np.float32)])
+    assert speech_level_db(with_pause) == pytest.approx(speech_level_db(tone), abs=0.1)
+
+
+def test_each_clip_is_matched_to_the_original_over_its_own_span(tmp_path: Path) -> None:
+    """The actor shouts the first line and speaks the second 20 dB softer; the dub reads
+    both alike. The first is lifted and the second lowered, 20 dB apart."""
+    vocals = _tones(tmp_path / "vocals.wav", [(4.0, 0.4), (4.0, 0.04)])
+    clip = _tones(tmp_path / "clip.wav", [(2.0, 0.1)])
+    loud, soft = voice_gains(vocals, [clip, clip], [(1000, 1.0), (4500, 1.0)])
+    assert loud == pytest.approx(12.0, abs=0.2)
+    assert loud - soft == pytest.approx(20.0, abs=0.5)
+
+
+def test_the_graph_sets_each_clip_to_its_gain() -> None:
+    graph = build_filter_graph([(0, 1.0), (2000, 1.2)], VIDEO_MS, gains=[3.5, -2.0])
+    assert "volume=3.500dB,atempo=1.000000" in graph
+    assert "volume=-2.000dB,atempo=1.200000" in graph
+
+
+def test_levels_from_before_matching_are_measured_again(tmp_path: Path) -> None:
+    """A project first mixed without matching keeps levels that do not fit a matched
+    mix: its remix measures again, and keeps levels that say it is matched."""
+    music = tmp_path / "music.wav"
+    music.write_bytes(make_wav(VIDEO_MS / 1000, frequency=MUSIC_HZ, amplitude=0.3))
+    vocals = _tones(tmp_path / "vocals.wav", [(8.0, 0.3)])
+    clip = _tones(tmp_path / "clip.wav", [(2.0, 0.05)])
+    stale = MixLevels(music_balance_db=0.0, loudness_gain_db=20.0)
+    made = render(
+        bgm=music,
+        clips=[clip],
+        placements=[(1000, 1.0)],
+        duration_ms=VIDEO_MS,
+        out=tmp_path / "out.wav",
+        work=tmp_path,
+        target=LOUDNESS,
+        peak=PEAK,
+        vocals=vocals,
+        under=0.25,
+        levels=stale,
+    )
+    assert made.voice_matched
+    assert made.loudness_gain_db != stale.loudness_gain_db
+    assert integrated_lufs(tmp_path / "out.wav") == pytest.approx(LOUDNESS, abs=1.0)
+
+
+# --- keeping time with the actor's pauses --------------------------------------------
+
+
+def test_speech_runs_split_at_pauses_long_enough() -> None:
+    import numpy as np
+
+    rate = 16000
+    tone = lambda s: 0.3 * np.sin(2 * np.pi * 300 * np.arange(int(s * rate)) / rate)  # noqa: E731
+    gap = lambda s: np.zeros(int(s * rate))  # noqa: E731
+    x = np.concatenate([tone(0.5), gap(0.4), tone(0.5), gap(0.1), tone(0.3)]).astype(np.float32)
+    assert speech_runs(x, 250) == [(0, 500), (900, 1800)]
+    assert speech_runs(x, 50) == [(0, 500), (900, 1400), (1500, 1800)]
+    assert speech_runs(np.zeros(16000, dtype=np.float32), 250) == []
+
+
+def test_a_line_with_the_actors_phrasing_starts_each_phrase_with_theirs() -> None:
+    """Name, pause, the rest: the dub's second phrase moves to where the actor's starts."""
+    assert pause_plan([(0, 400), (550, 1800)], [(0, 500), (1100, 2500)], 1900, 2600) == [550]
+
+
+def test_a_line_short_of_the_actors_end_shares_the_time_among_its_pauses() -> None:
+    """Three dubbed phrases over one drawn-out original phrase: the time it is short of
+    their end, less the tail it keeps, goes to its two pauses, by their length."""
+    extra = pause_plan([(0, 440), (620, 1120), (1320, 1990)], [(0, 2530)], 2186, 2540)
+    assert extra == [222, 248]
+
+
+def test_a_line_never_grows_past_its_slot() -> None:
+    """Its last word ends at 1000 ms and it keeps 80 ms after it: 420 ms fill a 1500 ms
+    slot, though the actor's second phrase starts later still."""
+    assert pause_plan([(0, 400), (600, 1000)], [(0, 400), (2000, 3000)], 1100, 1500) == [420]
+
+
+def test_a_line_already_in_time_or_without_pauses_is_left_alone() -> None:
+    assert pause_plan([(0, 900), (1000, 1950)], [(0, 2000)], 2000, 2100) == [0]
+    assert pause_plan([(0, 1500)], [(0, 400), (1500, 2500)], 1500, 2600) == []
+
+
+def test_a_fitted_clip_has_its_second_phrase_where_the_actors_is(tmp_path: Path) -> None:
+    vocals = _tones(tmp_path / "vocals.wav", [(0.5, 0.3), (0.6, 0.0), (0.9, 0.3), (1.0, 0.0)])
+    clip = _tones(tmp_path / "clip.wav", [(0.4, 0.1), (0.15, 0.0), (0.6, 0.1)])
+    (fitted,) = fit_pauses(_mono(vocals), [clip], [(0, 1.0)], [2200], tmp_path)
+    assert fitted != clip
+    phrases = speech_runs(_mono(fitted), 120)
+    assert phrases[1][0] == pytest.approx(1100, abs=60)
+
+
+def test_a_sped_up_clip_is_not_fitted(tmp_path: Path) -> None:
+    import numpy as np
+
+    clip = _tones(tmp_path / "clip.wav", [(0.4, 0.1), (0.15, 0.0), (0.6, 0.1)])
+    track = np.zeros(16000 * 3, dtype=np.float32)
+    assert fit_pauses(track, [clip], [(0, 1.2)], [900], tmp_path) == [clip]
+
+
+def test_a_pause_grows_only_so_far() -> None:
+    """An actor who speaks slowly straight through is not followed with long silences;
+    one who really pauses is, up to a point."""
+    assert pause_plan([(0, 500), (700, 1200)], [(0, 4000)], 1300, 4200) == [400]
+    assert pause_plan([(0, 500), (700, 1200)], [(0, 500), (3000, 4000)], 1300, 4200) == [1500]

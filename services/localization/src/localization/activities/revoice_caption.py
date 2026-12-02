@@ -15,6 +15,7 @@ from localization.activities.ffmpeg import probe_duration_ms, run_blocking
 from localization.activities.ingest import PREP_ROUND
 from localization.activities.synthesize import background_heartbeat, wav_duration_ms
 from localization.contracts import LocalizedScript, ReviewAsset, ReviewProjectManifest
+from localization.review_bridge.models import kept_original
 from localization.review_bridge.repository import Conflict, Repository
 from localization.review_bridge.service import batch_hash, request_hash
 from localization.review_bridge.visual import capture_visual
@@ -122,8 +123,9 @@ class RevoiceActivities:
     async def _synthesize(self, base, cue, key, remove):
         if await asyncio.to_thread(self.repo.optional_json, key) is not None:
             return key
-        if not cue.text_vi.strip():
-            # A blank caption is spoken by nobody: the mix drops its clip, no TTS is asked.
+        if not cue.text_vi.strip() or kept_original(cue):
+            # A blank caption is spoken by nobody, and a sung line keeps its original
+            # singing: the mix drops its clip, no TTS is asked.
             return remove
         if self.synth is None or self.synth._model != base.model:
             raise ApplicationError("TTS model changed", non_retryable=True)
@@ -204,6 +206,9 @@ class RevoiceActivities:
     def revoiced(self, cue, clip_ref, remove):
         """The line as its new voice makes it: without a voice for a removal, None when
         the new voice is too long for its slot."""
+        if clip_ref == remove and kept_original(cue):
+            # Already without a voice: remixed as it is, its span with the original singing.
+            return cue
         if clip_ref == remove:
             if cue.text_vi.strip():
                 raise ValueError("only a blank caption has its voice removed")
@@ -243,7 +248,7 @@ class RevoiceActivities:
             root = Path(directory)
             bgm = root / "bgm.wav"
             bgm.write_bytes(self.repo.read_asset(base.bgm))
-            clips, placements = [], []
+            clips, placements, ends = [], [], []
             for item in cues:
                 if item.clip is None:
                     continue
@@ -254,10 +259,13 @@ class RevoiceActivities:
                     raise ValueError("clip duration mismatch")
                 clips.append(path)
                 placements.append((item.audio_start_ms, item.stretch_ratio))
+                ends.append(item.end_ms)
             # Mixed as the first mix was: the original voice quietly under the dub, and
             # at full level over the sung lines, which nobody speaks over.
             script = LocalizedScript.model_validate_json(self.repo.read_asset(base.script))
             kept = [(s.start_ms, s.end_ms) for s in script.segments if s.keep_original]
+            # Lines made sung after the first mix (by the review check or a reviewer) too.
+            kept += [(c.start_ms, c.end_ms) for c in cues if kept_original(c)]
             vocals = root / "vocals.wav"
             if not self.original_vocals(base, vocals):
                 vocals, kept = None, []
@@ -280,6 +288,8 @@ class RevoiceActivities:
                 # The levels the project was first mixed with: one pass instead of five.
                 # A project without them is measured once here and keeps them.
                 levels=base.mix_levels,
+                # Each line keeps time with the actor's pauses, as in the first mix.
+                ends=ends,
             )
             check_length(out, base.duration_ms)
             mixed = self.repo.asset(base, out.read_bytes(), ".wav")
