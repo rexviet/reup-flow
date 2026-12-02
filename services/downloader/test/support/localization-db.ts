@@ -16,6 +16,8 @@ const LOCALIZATION_MIGRATIONS = [
   '261114-glossary-collection-scope',
   '261115-outbox-bypass-skips-grant',
   '261115-final-renders-state-idx',
+  '261122-video-localize-mode-grant',
+  '261201-review-audit',
 ].map((n) => resolve(__dirname, '../../../localization/migrations', `${n}.sql`));
 
 export interface ScratchDatabase {
