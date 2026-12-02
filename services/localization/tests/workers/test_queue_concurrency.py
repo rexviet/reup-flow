@@ -117,4 +117,5 @@ async def test_the_workflows_queue_has_no_limit_and_no_activities() -> None:
         "VideoLocalizationWorkflow",
         "VbeeDubbingWorkflow",
         "RevoiceCaptionWorkflow",
+        "RevoiceBatchWorkflow",
     ]

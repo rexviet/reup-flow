@@ -18,7 +18,7 @@ from localization.providers.vbee import VbeeStt, VbeeTts
 from localization.storage.object_store import ObjectStore
 from localization.workers.run import queue_specs, runnable
 from localization.workflows import vbee_dubbing
-from localization.workflows.revoice_caption import RevoiceCaptionWorkflow
+from localization.workflows.revoice_caption import RevoiceBatchWorkflow, RevoiceCaptionWorkflow
 from localization.workflows.vbee_dubbing import VbeeDubbingWorkflow
 from localization.workflows.video_localization import INGEST_QUEUE, VideoLocalizationWorkflow
 from tests.support.tts_fakes import FakeTts
@@ -105,6 +105,7 @@ def test_all_workflows_are_served_on_the_workflows_queue() -> None:
         VideoLocalizationWorkflow,
         VbeeDubbingWorkflow,
         RevoiceCaptionWorkflow,
+        RevoiceBatchWorkflow,
     ]
 
 
