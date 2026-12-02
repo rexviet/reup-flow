@@ -109,14 +109,14 @@ export interface VideoRecord {
 export async function episodesOf(db: Pool | PoolClient, collectionIds: readonly string[]): Promise<Map<string, Episode>> {
   const out = new Map<string, Episode>();
   if (collectionIds.length === 0) return out;
-  const { rows } = await db.query<{ aweme_id: string; collection_id: string; mix_episode: number | null; desc: string | null; create_time: Date }>(
-    `SELECT aweme_id, collection_id, mix_episode, "desc", create_time FROM videos WHERE collection_id = ANY($1::uuid[])`,
+  const { rows } = await db.query<{ aweme_id: string; collection_id: string; mix_episode: number | null; episode_override: number | null; desc: string | null; create_time: Date }>(
+    `SELECT aweme_id, collection_id, mix_episode, episode_override, "desc", create_time FROM videos WHERE collection_id = ANY($1::uuid[])`,
     [[...new Set(collectionIds)]],
   );
   const byCollection = new Map<string, EpisodeInput[]>();
   for (const r of rows) {
     const list = byCollection.get(r.collection_id) ?? [];
-    list.push({ awemeId: r.aweme_id, mixEpisode: r.mix_episode, desc: r.desc, createTime: r.create_time.toISOString() });
+    list.push({ awemeId: r.aweme_id, mixEpisode: r.mix_episode, override: r.episode_override, desc: r.desc, createTime: r.create_time.toISOString() });
     byCollection.set(r.collection_id, list);
   }
   for (const list of byCollection.values()) for (const [id, e] of assignEpisodes(list)) out.set(id, e);

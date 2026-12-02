@@ -136,6 +136,8 @@ BEGIN
       RETURN false;
     WHEN '261122-video-localize-mode.sql' THEN expected := ARRAY[
       'public.videos.localize_mode:text', 'public.videos@videos_localize_mode_check'];
+    WHEN '261202-video-episode-override.sql' THEN expected := ARRAY[
+      'public.videos.episode_override:integer', 'public.videos@videos_episode_override_check'];
     WHEN '261201-review-audit.sql' THEN expected := ARRAY[
       'localization.review_status.audit_notes:jsonb','localization.review_status.audited_revision:text',
       'localization.review_status.audit_cleared:integer[]',

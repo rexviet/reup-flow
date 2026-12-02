@@ -1,4 +1,4 @@
-import { render, screen, act, within } from '@testing-library/react';
+import { render, screen, act, within, cleanup } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import * as client from '../api/client';
@@ -341,6 +341,40 @@ describe('VideoDetail collection and save to folder', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Chuyển collection' }));
     await flush();
     expect(client.moveCollection).toHaveBeenCalledWith(['7001'], OTHER_ID);
+  });
+
+  it('sets the episode by hand, marks a side story, and hands it back to the automatic numbering', async () => {
+    vi.mocked(client.getDashboardVideo).mockResolvedValue(
+      detail({ video: { ...detail().video!, episode: { number: 8, source: 'order', compilation: null } } }),
+    );
+    vi.mocked(client.setEpisode).mockResolvedValue({ done: ['7001'], skipped: [] });
+    render(<VideoDetail awemeId="7001" />);
+    await flush();
+    const editor = screen.getByTestId('episode-editor');
+    expect(editor).toHaveTextContent('Số tập: Tập 8');
+    expect(editor).toHaveTextContent('Đoán theo thứ tự đăng');
+    expect(within(editor).queryByRole('button', { name: 'Tự động' })).toBeNull();
+    expect(within(editor).getByRole('button', { name: 'Lưu số tập' })).toBeDisabled();
+    await userEvent.type(within(editor).getByLabelText('Sửa số tập'), '7');
+    await userEvent.click(within(editor).getByRole('button', { name: 'Lưu số tập' }));
+    await flush();
+    expect(client.setEpisode).toHaveBeenLastCalledWith('7001', 7);
+    await userEvent.click(within(editor).getByRole('button', { name: 'Ngoại truyện' }));
+    await flush();
+    expect(client.setEpisode).toHaveBeenLastCalledWith('7001', 'extra');
+
+    vi.mocked(client.getDashboardVideo).mockResolvedValue(
+      detail({ video: { ...detail().video!, episode: { number: null, source: 'manual', compilation: null } } }),
+    );
+    cleanup();
+    render(<VideoDetail awemeId="7001" />);
+    await flush();
+    const manual = screen.getByTestId('episode-editor');
+    expect(manual).toHaveTextContent('Số tập: Ngoại truyện');
+    expect(within(manual).getByRole('button', { name: 'Ngoại truyện' })).toBeDisabled();
+    await userEvent.click(within(manual).getByRole('button', { name: 'Tự động' }));
+    await flush();
+    expect(client.setEpisode).toHaveBeenLastCalledWith('7001', null);
   });
 
   it('no Lưu vào thư mục button before any final exists', async () => {

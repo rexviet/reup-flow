@@ -1,17 +1,18 @@
 /**
  * Episode numbers for every video of a collection.
  *
- * Douyin numbers a video only inside a 合集 (`mix_episode`). Other collections carry the
+ * A number set by hand on the dashboard wins over everything; a hand-set 0 marks a side
+ * story that is not an episode. Douyin numbers a video only inside a 合集 (`mix_episode`). Other collections carry the
  * number, if at all, in the description (`第三集`, `EP03`). A video with neither takes the
  * number after the previous video in publish order, so a series uploaded from episode 1
  * onward numbers itself. A compilation (`1-4合集纯享版`) gets no number of its own and does
  * not advance the count.
  */
 
-export type EpisodeSource = 'douyin' | 'desc' | 'order';
+export type EpisodeSource = 'manual' | 'douyin' | 'desc' | 'order';
 
 export interface Episode {
-  /** Null for a compilation. */
+  /** Null for a compilation, or a side story marked by hand (`source: 'manual'`). */
   number: number | null;
   source: EpisodeSource | null;
   /** `[first, last]` when the video is a compilation of several episodes. */
@@ -21,6 +22,8 @@ export interface Episode {
 export interface EpisodeInput {
   awemeId: string;
   mixEpisode: number | null;
+  /** Set by hand: 0 = not an episode, NULL = number automatically. */
+  override: number | null;
   desc: string | null;
   /** ISO time the video was published on Douyin. */
   createTime: string;
@@ -71,7 +74,8 @@ export function assignEpisodes(videos: readonly EpisodeInput[]): Map<string, Epi
   for (const v of ordered) {
     let episode: Episode;
     const parsed = parseEpisodeDesc(v.desc);
-    if (v.mixEpisode !== null) episode = { number: v.mixEpisode, source: 'douyin', compilation: null };
+    if (v.override !== null) episode = { number: v.override === 0 ? null : v.override, source: 'manual', compilation: null };
+    else if (v.mixEpisode !== null) episode = { number: v.mixEpisode, source: 'douyin', compilation: null };
     else if (parsed.compilation) episode = { number: null, source: null, compilation: parsed.compilation };
     else if (parsed.number !== undefined) episode = { number: parsed.number, source: 'desc', compilation: null };
     else episode = { number: last + 1, source: 'order', compilation: null };
@@ -81,11 +85,11 @@ export function assignEpisodes(videos: readonly EpisodeInput[]): Map<string, Epi
   return out;
 }
 
-/** `Tập 03`, `Tổng hợp 1-4`, or null. */
+/** `Tập 03`, `Tổng hợp 1-4`, `Ngoại truyện`, or null. */
 export function episodeLabel(e: Episode | null | undefined, pad = false): string | null {
   if (!e) return null;
   if (e.compilation) return `Tổng hợp ${e.compilation[0]}-${e.compilation[1]}`;
-  if (e.number === null) return null;
+  if (e.number === null) return e.source === 'manual' ? 'Ngoại truyện' : null;
   return `Tập ${pad ? String(e.number).padStart(2, '0') : e.number}`;
 }
 

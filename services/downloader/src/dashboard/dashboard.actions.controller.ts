@@ -4,8 +4,10 @@ import { DashboardActionsService } from './dashboard.actions';
 import {
   actionBodySchema,
   moveCollectionBodySchema,
+  setEpisodeBodySchema,
   type ActionBody,
   type MoveCollectionBody,
+  type SetEpisodeBody,
 } from './dashboard.schemas';
 
 @Controller('api/dashboard')
@@ -23,5 +25,11 @@ export class DashboardActionsController {
   @Patch('videos/collection')
   moveCollection(@Body(new ZodValidationPipe(moveCollectionBodySchema)) body: MoveCollectionBody) {
     return this.actions.moveCollection(body);
+  }
+
+  /** Sets one video's episode by hand, or hands it back to the automatic numbering; 404 for an unknown video. */
+  @Patch('videos/episode')
+  setEpisode(@Body(new ZodValidationPipe(setEpisodeBodySchema)) body: SetEpisodeBody) {
+    return this.actions.setEpisode(body);
   }
 }

@@ -14,6 +14,7 @@ const v = (awemeId: string, day: number, desc: string | null, mixEpisode: number
   createTime: at(day),
   desc,
   mixEpisode,
+  override: null,
 });
 
 describe('chineseNumber', () => {
@@ -69,6 +70,24 @@ describe('assignEpisodes', () => {
       e7: { number: 7, source: 'order', compilation: null },
       e8: { number: 8, source: 'desc', compilation: null },
     });
+  });
+
+  it('lets a number set by hand win, and a side story set by hand take no number nor advance the count', () => {
+    const episodes = assignEpisodes([
+      v('a', 1, '第一集'),
+      { ...v('side', 2, '小剧场', 5), override: 0 },
+      v('b', 3, null),
+      { ...v('c', 4, '第九集'), override: 3 },
+      v('d', 5, null),
+    ]);
+    expect([...episodes].map(([id, e]) => [id, e.number, e.source])).toEqual([
+      ['a', 1, 'desc'],
+      ['side', null, 'manual'],
+      ['b', 2, 'order'],
+      ['c', 3, 'manual'],
+      ['d', 4, 'order'],
+    ]);
+    expect(episodeLabel(episodes.get('side'))).toBe('Ngoại truyện');
   });
 
   it('numbers a series with no numbers at all in publish order, from 1', () => {

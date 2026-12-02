@@ -292,6 +292,14 @@ export async function deleteGlossaryTerm(collectionId: string, termZh: string): 
 }
 
 /** Puts 1 to 100 videos in a collection by hand; the intake never moves them back. */
+/** Sets one video's episode by hand: a number, `extra` for a side story, or `null` for automatic numbering. */
+export async function setEpisode(awemeId: string, episode: number | 'extra' | null): Promise<ActionResult> {
+  return request<ActionResult>('/api/dashboard/videos/episode', {
+    method: 'PATCH',
+    body: JSON.stringify({ aweme_id: awemeId, episode }),
+  });
+}
+
 export async function moveCollection(awemeIds: string[], collectionId: string): Promise<ActionResult> {
   return request<ActionResult>('/api/dashboard/videos/collection', {
     method: 'PATCH',

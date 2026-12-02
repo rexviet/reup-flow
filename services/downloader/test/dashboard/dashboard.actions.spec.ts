@@ -4,7 +4,7 @@ import type { Pool } from 'pg';
 import { DashboardActionsService } from '../../src/dashboard/dashboard.actions';
 import { NotFoundException } from '@nestjs/common';
 import { DashboardRepository } from '../../src/dashboard/dashboard.repository';
-import { actionBodySchema, moveCollectionBodySchema, type ActionBody } from '../../src/dashboard/dashboard.schemas';
+import { actionBodySchema, moveCollectionBodySchema, setEpisodeBodySchema, type ActionBody } from '../../src/dashboard/dashboard.schemas';
 import * as schema from '../../src/db/schema';
 import type { DashboardTemporal, WorkflowStatus } from '../../src/workspace/workspace.dashboard-reader';
 import { createScratchDatabase, type ScratchDatabase } from '../support/localization-db';
@@ -820,6 +820,22 @@ describe('DashboardActionsService (real downloader and localization schemas)', (
       });
     });
 
+    it('names the folder save by the episode set by hand, and saves a side story under its plain id', async () => {
+      const mix = await collection('mix', 'Phim');
+      for (const id of ['510', '511']) {
+        await video(id);
+        await place(id, mix, 3);
+        await run(id, 1, 'rendered');
+        await rendered(id, 1);
+      }
+      await svc.setEpisode({ aweme_id: '510', episode: 12 });
+      await svc.setEpisode({ aweme_id: '511', episode: 'extra' });
+      await save('510', 1);
+      await save('511', 1);
+      expect((await exports('510')).map((e) => e.file_stem)).toEqual(['E12-510']);
+      expect((await exports('511')).map((e) => e.file_stem)).toEqual(['511']);
+    });
+
     it('prefixes the episode the dashboard shows in every kind of collection, padded to two digits but no further', async () => {
       const mix = await collection('mix', 'Phim');
       const manual = await collection('manual', 'Tay');
@@ -1067,6 +1083,39 @@ describe('DashboardActionsService (real downloader and localization schemas)', (
         moveCollectionBodySchema.safeParse({ aweme_ids: Array.from({ length: 101 }, (_, i) => String(i)), collection_id: id })
           .success,
       ).toBe(false);
+    });
+  });
+
+  describe('setEpisode', () => {
+    const override = async (id: string) => (await one<{ episode_override: number | null }>(`SELECT episode_override FROM videos WHERE aweme_id = $1`, [id]))?.episode_override;
+
+    it('sets a number, marks a side story, hands back to the automatic numbering, and logs each change', async () => {
+      await video('500');
+      expect(await svc.setEpisode({ aweme_id: '500', episode: 7 })).toEqual({ done: ['500'], skipped: [] });
+      expect(await override('500')).toBe(7);
+      await svc.setEpisode({ aweme_id: '500', episode: 'extra' });
+      expect(await override('500')).toBe(0);
+      await svc.setEpisode({ aweme_id: '500', episode: null });
+      expect(await override('500')).toBeNull();
+      expect(await logged('500')).toEqual(['set_episode', 'set_episode', 'set_episode']);
+      const details = (await pool.query(`SELECT detail FROM dashboard_actions WHERE aweme_id = '500' ORDER BY id`)).rows.map((r) => r.detail);
+      expect(details).toEqual([{ from: null, to: 7 }, { from: 7, to: 0 }, { from: 0, to: null }]);
+    });
+
+    it('404s for an unknown video and changes nothing', async () => {
+      await expect(svc.setEpisode({ aweme_id: '999', episode: 1 })).rejects.toBeInstanceOf(NotFoundException);
+      expect(await logged('999')).toEqual([]);
+    });
+
+    it('validates the body', () => {
+      expect(setEpisodeBodySchema.safeParse({ aweme_id: '1', episode: 1 }).success).toBe(true);
+      expect(setEpisodeBodySchema.safeParse({ aweme_id: '1', episode: 'extra' }).success).toBe(true);
+      expect(setEpisodeBodySchema.safeParse({ aweme_id: '1', episode: null }).success).toBe(true);
+      for (const episode of [0, -1, 1000, 1.5, '3', 'other', undefined]) {
+        expect(setEpisodeBodySchema.safeParse({ aweme_id: '1', episode }).success).toBe(false);
+      }
+      expect(setEpisodeBodySchema.safeParse({ aweme_id: 'x', episode: 1 }).success).toBe(false);
+      expect(setEpisodeBodySchema.safeParse({ aweme_id: '1', episode: 1, more: 1 }).success).toBe(false);
     });
   });
 

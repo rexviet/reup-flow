@@ -7,7 +7,7 @@ import { DASHBOARD_TEMPORAL } from '../workspace/workspace.tokens';
 import { DashboardRepository, episodeOfVideo, stageFactsOf, type VideoRecord } from './dashboard.repository';
 import type { Episode } from './episodes';
 import { MEDIA_READER, resolveRenderKey, type MediaReader } from './dashboard.media';
-import type { ActionBody, MoveCollectionBody } from './dashboard.schemas';
+import type { ActionBody, MoveCollectionBody, SetEpisodeBody } from './dashboard.schemas';
 import { BYPASSABLE_SKIPS, computeStage, currentGeneration, type OpenGeneration } from './dashboard.stage';
 import { localize } from './intake.repository';
 
@@ -160,6 +160,36 @@ export class DashboardActionsService {
           done: ids.filter((id) => from.has(id)),
           skipped: ids.filter((id) => !from.has(id)).map((id) => ({ aweme_id: id, reason: SKIP.notFound })),
         };
+      } catch (err) {
+        await client.query('ROLLBACK');
+        throw err;
+      }
+    } catch (err) {
+      if (!(err instanceof NotFoundException)) broken = err instanceof Error ? err : new Error('transaction failed');
+      throw err;
+    } finally {
+      client.release(broken);
+    }
+  }
+
+  /** Sets one video's episode by hand (`extra` stores 0) and logs the change in its history. */
+  async setEpisode(body: SetEpisodeBody): Promise<ActionResult> {
+    const value = body.episode === 'extra' ? 0 : body.episode;
+    const client = await this.pool.connect();
+    let broken: Error | undefined;
+    try {
+      await client.query('BEGIN');
+      try {
+        const { rows } = await client.query<{ from: number | null }>(
+          `WITH old AS (SELECT aweme_id, episode_override FROM videos WHERE aweme_id = $1 FOR UPDATE)
+           UPDATE videos v SET episode_override = $2 FROM old WHERE v.aweme_id = old.aweme_id
+           RETURNING old.episode_override AS "from"`,
+          [body.aweme_id, value],
+        );
+        if (rows.length === 0) throw new NotFoundException(`video ${body.aweme_id} not found`);
+        await this.log(client, body.aweme_id, 'set_episode', { from: rows[0].from, to: value });
+        await client.query('COMMIT');
+        return { done: [body.aweme_id], skipped: [] };
       } catch (err) {
         await client.query('ROLLBACK');
         throw err;

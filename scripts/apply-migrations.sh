@@ -31,6 +31,7 @@ MIGRATIONS=(
   services/downloader/migrations/261122-video-localize-mode.sql
   services/localization/migrations/261122-video-localize-mode-grant.sql
   services/localization/migrations/261201-review-audit.sql
+  services/downloader/migrations/261202-video-episode-override.sql
 )
 psql_() {
   docker compose exec -T -e MIGRATION_TEST_DATABASE="${MIGRATION_TEST_DATABASE:-}" postgres sh -c \

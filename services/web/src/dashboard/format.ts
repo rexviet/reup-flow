@@ -180,11 +180,11 @@ export function collectionText(collection: VideoCollectionRef, episode: Episode 
   return label === null ? collection.name : `${collection.name} · ${label}`;
 }
 
-/** `Tập 3` (`Tập 03` padded), `Tổng hợp 1-4`, or null. */
+/** `Tập 3` (`Tập 03` padded), `Tổng hợp 1-4`, `Ngoại truyện`, or null. */
 export function episodeLabel(e: Episode | null | undefined, pad = false): string | null {
   if (!e) return null;
   if (e.compilation) return `Tổng hợp ${e.compilation[0]}-${e.compilation[1]}`;
-  if (e.number === null) return null;
+  if (e.number === null) return e.source === 'manual' ? 'Ngoại truyện' : null;
   return `Tập ${pad ? String(e.number).padStart(2, '0') : e.number}`;
 }
 
@@ -192,6 +192,7 @@ export function episodeLabel(e: Episode | null | undefined, pad = false): string
 export function episodeHint(e: Episode | null | undefined): string | undefined {
   if (!e) return undefined;
   if (e.compilation) return 'Bản tổng hợp nhiều tập';
+  if (e.source === 'manual') return 'Số tập đã sửa tay';
   if (e.source === 'douyin') return 'Số tập theo 合集 trên Douyin';
   if (e.source === 'desc') return 'Số tập đọc từ mô tả video';
   if (e.source === 'order') return 'Đoán theo thứ tự đăng: mô tả không ghi số tập';

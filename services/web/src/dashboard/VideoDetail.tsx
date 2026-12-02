@@ -1,5 +1,6 @@
 import { useRef, useState } from 'react';
 import { moveCollection } from '../api/client';
+import { EpisodeEditor } from './EpisodeEditor';
 import type { AuditNote, CollectionItem, FolderExportView, MediaKind, VideoDetailResponse } from '../api/types';
 import { ActionNotice } from './ActionNotice';
 import { Icon } from '../components/Icon';
@@ -58,7 +59,7 @@ function folderExportText(f: FolderExportView): string {
   return state;
 }
 
-const HISTORY_LABELS: Record<string, string> = { ...ACTION_LABELS, move_collection: 'Chuyển collection' };
+const HISTORY_LABELS: Record<string, string> = { ...ACTION_LABELS, move_collection: 'Chuyển collection', set_episode: 'Sửa số tập' };
 
 function withDownload(url: string): string {
   return `${url}${url.includes('?') ? '&' : '?'}download=1`;
@@ -435,6 +436,7 @@ function Loaded({
             </span>
           ) : null}
         </div>
+        <EpisodeEditor awemeId={awemeId} episode={video.episode} onChanged={onChanged} />
 
         {has('open_studio') ? (
           <p data-testid="studio-status" className="mt-2 text-xs text-text-secondary">

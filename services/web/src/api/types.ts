@@ -143,14 +143,14 @@ export interface VideoListItem {
 }
 
 /**
- * Where an episode number comes from: Douyin's 合集, the description (第三集 / EP03), or the
+ * Where an episode number comes from: set by hand on the dashboard, Douyin's 合集, the description (第三集 / EP03), or the
  * count after the previous video in publish order (a guess).
  * Source of truth: services/downloader/src/dashboard/episodes.ts.
  */
-export type EpisodeSource = 'douyin' | 'desc' | 'order';
+export type EpisodeSource = 'manual' | 'douyin' | 'desc' | 'order';
 
 export interface Episode {
-  /** Null for a compilation of several episodes. */
+  /** Null for a compilation, or a side story marked by hand (`source: 'manual'`). */
   number: number | null;
   source: EpisodeSource | null;
   /** `[first, last]` for a compilation. */

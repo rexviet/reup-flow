@@ -138,3 +138,16 @@ export const moveCollectionBodySchema = z
   .object({ aweme_ids: awemeIdsSchema, collection_id: z.string().uuid() })
   .strict();
 export type MoveCollectionBody = z.infer<typeof moveCollectionBodySchema>;
+
+/**
+ * `PATCH /api/dashboard/videos/episode`: set one video's episode by hand. A number sets it,
+ * `extra` marks a side story that is not an episode, `null` hands it back to the automatic
+ * numbering.
+ */
+export const setEpisodeBodySchema = z
+  .object({
+    aweme_id: z.string().regex(AWEME_ID),
+    episode: z.union([z.number().int().min(1).max(999), z.literal('extra'), z.null()]),
+  })
+  .strict();
+export type SetEpisodeBody = z.infer<typeof setEpisodeBodySchema>;

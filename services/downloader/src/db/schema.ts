@@ -193,6 +193,8 @@ export const videos = pgTable(
       .references(() => collections.id),
     /** Episode number inside its 合集; NULL outside one. */
     mixEpisode: integer('mix_episode'),
+    /** Episode set by hand on the dashboard; 0 = not an episode, NULL = automatic numbering. */
+    episodeOverride: integer('episode_override'),
     /** A person chose the collection; enumerate never moves this video. */
     collectionManual: boolean('collection_manual').notNull().default(false),
   },
