@@ -59,6 +59,9 @@ function withTimeout<T>(promise: Promise<T>, ms: number): Promise<T> {
  * of the write (or under a row lock), so two clicks or two tabs cannot both take effect.
  * Every action targets the current generation computed the same way the read API does.
  */
+/** The review bridge's list of queued Studio revoices; a request's result sits beside it. */
+const REVOICE_QUEUE_KEY = 'review/bridge-queue.json';
+
 @Injectable()
 export class DashboardActionsService {
   constructor(
@@ -76,15 +79,37 @@ export class DashboardActionsService {
    * before: approving what it shows would approve a revision the render then refuses as changed.
    * `undefined` when HEAD cannot be read; the caller then has only the scanned status.
    */
-  private async liveRevision(projectKey: string | null): Promise<string | undefined> {
-    if (this.reader === null || projectKey === null) return undefined;
-    const object = await this.reader.open(projectKey);
+  private async readJson(key: string): Promise<unknown> {
+    if (this.reader === null) return undefined;
+    const object = await this.reader.open(key);
     if (object === null) return undefined;
     const chunks: Buffer[] = [];
     for await (const chunk of object.body) chunks.push(Buffer.from(chunk as Uint8Array));
-    const head: unknown = JSON.parse(Buffer.concat(chunks).toString('utf8'));
-    const revision = (head as { revision_id?: unknown } | null)?.revision_id;
+    return JSON.parse(Buffer.concat(chunks).toString('utf8'));
+  }
+
+  private async liveRevision(projectKey: string | null): Promise<string | undefined> {
+    if (projectKey === null) return undefined;
+    const head = await this.readJson(projectKey);
+    const revision = (head as { revision_id?: unknown } | null | undefined)?.revision_id;
     return typeof revision === 'string' ? revision : undefined;
+  }
+
+  /**
+   * Whether Studio is still making a voice for this project: a revoice it queued
+   * (`review/bridge-queue.json`, kept by the review bridge) that has no result yet. Its
+   * revision lands after it finishes, so approving now would approve the one before it.
+   */
+  private async revoicing(projectKey: string | null): Promise<boolean> {
+    if (projectKey === null || !projectKey.endsWith('/head.json')) return false;
+    const queue = await this.readJson(REVOICE_QUEUE_KEY);
+    if (!Array.isArray(queue)) return false;
+    const requests = projectKey.slice(0, -'head.json'.length) + 'requests/';
+    for (const key of queue) {
+      if (typeof key !== 'string' || !key.startsWith(requests) || !key.endsWith('.json')) continue;
+      if ((await this.reader?.open(key.slice(0, -'.json'.length) + '.result.json')) === null) return true;
+    }
+    return false;
   }
 
   async run(body: ActionBody): Promise<ActionResult> {
@@ -485,6 +510,9 @@ export class DashboardActionsService {
     if (run.revision === null) throw new Skip('Chưa có bản review để duyệt.');
     if (run.dirty === true) throw new Skip('Review còn thay đổi chưa lưu.');
     if (run.revision !== body.revision) throw new Skip('Bản review đã đổi, hãy tải lại rồi duyệt.');
+    if (await this.revoicing(run.project_key)) {
+      throw new Skip('Studio đang tạo lại giọng cho video này. Chờ xong (khoảng 1–2 phút) rồi duyệt bản mới.');
+    }
     const live = await this.liveRevision(run.project_key);
     if (live !== undefined && live !== body.revision) {
       throw new Skip('Bản review vừa đổi (vừa lưu hoặc tạo lại giọng). Chờ khoảng 1 phút để bản mới hiện lên rồi duyệt.');

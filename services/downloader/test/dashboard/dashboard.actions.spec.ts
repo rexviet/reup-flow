@@ -437,6 +437,33 @@ describe('DashboardActionsService (real downloader and localization schemas)', (
       expect(res.done).toEqual(['20']);
     });
 
+    const withObjects = (objects: Record<string, unknown>) =>
+      new DashboardActionsService(pool, drizzle(pool, { schema }), new DashboardRepository(pool), temporal, {
+        open: async (key: string) =>
+          key in objects
+            ? { status: 200 as const, body: Readable.from([Buffer.from(JSON.stringify(objects[key]))]) }
+            : null,
+      });
+
+    it('refuses while a Studio revoice of the project is still running', async () => {
+      const res = await withObjects({
+        'review/p/head.json': { revision_id: 'rev-1' },
+        'review/bridge-queue.json': ['review/other/g1/requests/a.json', 'review/p/requests/r1.json'],
+      }).run(body('approve', ['20'], { revision: 'rev-1' }));
+      expect(res.done).toEqual([]);
+      expect(res.skipped[0].reason).toContain('đang tạo lại giọng');
+      expect(await one('SELECT 1 FROM review_decisions')).toBeUndefined();
+    });
+
+    it('approves once the queued revoice has its result', async () => {
+      const res = await withObjects({
+        'review/p/head.json': { revision_id: 'rev-1' },
+        'review/bridge-queue.json': ['review/p/requests/r1.json'],
+        'review/p/requests/r1.result.json': { status: 'completed' },
+      }).run(body('approve', ['20'], { revision: 'rev-1' }));
+      expect(res.done).toEqual(['20']);
+    });
+
     it('works for needs_human runs', async () => {
       await pool.query(`UPDATE localization.runs SET status = 'needs_human'`);
       expect((await approve()).done).toEqual(['20']);
