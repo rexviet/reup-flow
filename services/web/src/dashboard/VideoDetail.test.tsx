@@ -337,6 +337,9 @@ describe('VideoDetail collection and save to folder', () => {
     render(<VideoDetail awemeId="7001" />);
     await flush();
     expect(screen.getByTestId('detail-collection')).toHaveTextContent('Phim A · Tập 4');
+    // The current collection is still listed, marked and not selectable.
+    const current = screen.getByRole('option', { name: 'Phim A (合集) (đang ở đây)' });
+    expect(current).toBeDisabled();
     await userEvent.selectOptions(screen.getByLabelText('Chuyển sang collection'), OTHER_ID);
     await userEvent.click(screen.getByRole('button', { name: 'Chuyển collection' }));
     await flush();

@@ -419,13 +419,12 @@ function Loaded({
           </label>
           <select id="move-collection" value={moveTarget} onChange={(e) => setMoveTarget(e.target.value)} className="field w-auto max-w-[16rem]">
             <option value="">Chọn collection…</option>
-            {collections
-              .filter((c) => c.id !== d.collection?.id)
-              .map((c) => (
-                <option key={c.id} value={c.id}>
-                  {c.name} ({COLLECTION_KIND_LABELS[c.kind] ?? c.kind})
-                </option>
-              ))}
+            {/* The current collection stays listed, so it is not mistaken for missing, but cannot be picked. */}
+            {collections.map((c) => (
+              <option key={c.id} value={c.id} disabled={c.id === d.collection?.id}>
+                {c.name} ({COLLECTION_KIND_LABELS[c.kind] ?? c.kind}){c.id === d.collection?.id ? ' (đang ở đây)' : ''}
+              </option>
+            ))}
           </select>
           <button type="button" disabled={moving || moveTarget === ''} onClick={() => moveTo(moveTarget)} className="btn btn-ghost">
             Chuyển collection
