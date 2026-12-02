@@ -65,6 +65,11 @@ KEEP_FADE_S = 0.06
 # Sung spans this close together are one song: the original vocals play straight through
 # the gap instead of dropping out and fading back in, unless a dubbed line starts there.
 KEEP_JOIN_MS = 1500
+# The original vocals play everywhere except under a dubbed line, from this long before it
+# starts to this long after the later of its voice's end and the line's end: between
+# lines, and over lines left blank or sung, the source sounds as it was (a song stays
+# whole, a cheer or a laugh stays), and no tail of the replaced speech is heard.
+DUBBED_CLEAR_MS = 250
 # Each dubbed line is lifted or lowered to the level of the original voice over the span
 # it is placed on, so the original under it (at `under`) sits the same distance beneath
 # every line, and a song kept at full level does not drag the dub down when the track is
@@ -114,6 +119,21 @@ def join_kept(
                 continue
         joined.append((start, end))
     return joined
+
+
+def between_dubbed(dubbed: list[tuple[int, int]], duration_ms: int) -> list[tuple[int, int]]:
+    """The spans (start and end in ms) of a `duration_ms` track outside every dubbed span
+    widened by `DUBBED_CLEAR_MS` on both sides."""
+    kept: list[tuple[int, int]] = []
+    at = 0
+    for start, end in sorted(dubbed):
+        start, end = max(0, start - DUBBED_CLEAR_MS), min(duration_ms, end + DUBBED_CLEAR_MS)
+        if start > at:
+            kept.append((at, start))
+        at = max(at, end)
+    if at < duration_ms:
+        kept.append((at, duration_ms))
+    return kept
 
 
 def _kept_vocals(source: str, kept: list[tuple[int, int]], seconds: float) -> list[str]:
@@ -496,8 +516,9 @@ def render(
     levels: MixLevels | None = None,
     ends: list[int] | None = None,
 ) -> MixLevels:
-    """`vocals` is the original vocals, laid back in over the `kept` spans and, when
-    `under` is above 0, quietly under the dubbed voice everywhere else.
+    """`vocals` is the original vocals, laid back in everywhere but under the dubbed lines
+    (`between_dubbed`; `kept` is then only checked) and, when `under` is above 0, quietly
+    under the dubbed voice.
     `music_offset_db` (the collection's setting) moves the music from where the
     balance puts it, also when nothing is spoken and the balance gives 0.
 
@@ -520,7 +541,19 @@ def render(
         if ends is not None:
             clips = fit_pauses(track, clips, placements, ends, work)
         gains = voice_gains(track, clips, placements)
-    if levels is not None and levels.voice_matched != (gains is not None):
+    if vocals is not None:
+        # The clips as placed (after any pause fitting) cover their line at least.
+        spoken = [
+            (start, max(end, start + round(probe_duration_ms(clip) / stretch)))
+            for clip, (start, stretch), end in zip(
+                clips, placements, ends or [s for s, _ in placements], strict=True
+            )
+        ]
+        kept = between_dubbed(spoken, duration_ms)
+    if levels is not None and (
+        levels.voice_matched != (gains is not None)
+        or levels.original_between_lines != (vocals is not None)
+    ):
         levels = None
     balance = (
         levels.music_balance_db
@@ -568,7 +601,12 @@ def render(
     if measured["input_i"] in ("-inf", "inf") or measured["input_thresh"] in ("-inf", "inf"):
         if allow_silence:
             run_ffmpeg(["-i", str(mixed), "-ar", str(SAMPLE_RATE), "-c:a", "pcm_s16le", str(out)])
-            return MixLevels(music_balance_db=balance, loudness_gain_db=None, voice_matched=matched)
+            return MixLevels(
+                music_balance_db=balance,
+                loudness_gain_db=None,
+                voice_matched=matched,
+                original_between_lines=vocals is not None,
+            )
         raise ApplicationError("the mixed track is silent", type="SilentAudio", non_retryable=True)
     normalise = (
         f"{_loudnorm(target, peak)}:measured_I={measured['input_i']}"
@@ -583,6 +621,7 @@ def render(
         music_balance_db=balance,
         loudness_gain_db=target - float(measured["input_i"]),
         voice_matched=matched,
+        original_between_lines=vocals is not None,
     )
 
 

@@ -45,12 +45,15 @@ class MixLevels(Contract):
     """What a full mix measured, so a remix of the same project can reuse it instead of
     measuring the whole track again: the music's balance against the voice (dB, before
     the collection's offset) and the gain that brought the mix to the target loudness
-    (None when the mix was silent), and whether each dubbed line was matched to the level
-    of the original voice under it (levels from before that do not fit a matched mix)."""
+    (None when the mix was silent), whether each dubbed line was matched to the level
+    of the original voice under it (levels from before that do not fit a matched mix),
+    and whether the original voice plays everywhere but under the dubbed lines (levels
+    from a mix that kept it only on sung lines do not fit one that keeps it throughout)."""
 
     music_balance_db: float
     loudness_gain_db: float | None
     voice_matched: bool = False
+    original_between_lines: bool = False
 
 
 class ReviewAsset(Contract):

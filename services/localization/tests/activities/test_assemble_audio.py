@@ -308,8 +308,8 @@ async def test_the_round_names_the_folder_the_track_is_written_to(store: ObjectS
 
 @pytest.mark.parametrize("background", ["music", "silent", "missing"])
 @pytest.mark.parametrize("mixed", [False, True])
-async def test_intentional_omissions_use_only_music_or_silence(store, background, mixed, tmp_path):
-    # Give the original vocal a loud tone: reading it would be audible and detected.
+async def test_a_line_left_out_keeps_the_original_sound(store, background, mixed, tmp_path):
+    # The original vocals are a loud tone: where no line is dubbed they play as they were.
     ref, key, prep = build(store, [(1000, 1.0, 1.0)] if mixed else [])
     script = read_script(store, ref.script_key)
     omitted = segment(9, "", start_ms=4000).model_copy(
@@ -346,10 +346,11 @@ async def test_intentional_omissions_use_only_music_or_silence(store, background
     store.download_file(result.audio_key, path, produced_by="test")
     check_length(path, VIDEO_MS)
     samples = decode(path)
-    # At the omitted slot there must be no vocal tone, regardless of BGM availability.
-    assert level(samples, 4000, 5000, 2100) < 0.001
-    if background != "music" and not mixed:
-        assert max(abs(v) for v in samples) == 0
+    # At the omitted slot the original sound plays, whatever the music.
+    assert level(samples, 4000, 5000, 2100) > 0.01
+    if mixed:
+        # Under the dubbed line the original voice is gone.
+        assert level(samples, 1300, 1700, 2100) < 0.001
 
 
 # --- sung segments keep the original sound ------------------------------------------------
@@ -377,6 +378,20 @@ def test_a_track_of_only_sung_segments_is_the_music_and_the_vocals() -> None:
     assert "sidechaincompress" not in graph
     final = next(line for line in graph.splitlines() if line.rstrip(";").endswith("[mix]"))
     assert final.startswith("[bgm][keep]amix=inputs=2")
+
+
+def test_the_original_plays_outside_the_dubbed_lines_widened_a_little() -> None:
+    from localization.activities.assemble_audio import DUBBED_CLEAR_MS, between_dubbed
+
+    pad = DUBBED_CLEAR_MS
+    assert between_dubbed([(1000, 2000), (5000, 6000)], 10_000) == [
+        (0, 1000 - pad),
+        (2000 + pad, 5000 - pad),
+        (6000 + pad, 10_000),
+    ]
+    # Lines closer together than the clearing leave no gap between them.
+    assert between_dubbed([(1000, 2000), (2300, 3000)], 4000) == [(0, 750), (3250, 4000)]
+    assert between_dubbed([], 4000) == [(0, 4000)]
 
 
 def test_without_kept_spans_the_graph_is_what_it_was() -> None:
@@ -410,10 +425,11 @@ async def test_a_sung_segment_keeps_the_original_vocals_and_the_music_unducked(s
     store.download_file(result.audio_key, path, produced_by="test")
     check_length(path, VIDEO_MS)
     samples = decode(path)
-    # The original vocals sound over the sung span, and only there.
-    span = tone_span_ms(samples, SINGING_HZ)
-    assert span is not None
-    assert span[0] == pytest.approx(3000, abs=80) and span[1] == pytest.approx(6000, abs=80)
+    # The original vocals sound over the sung span and everywhere else no line is dubbed,
+    # not under the dubbed line (its slot runs from 500 ms to 3.5 s, cleared 250 ms more).
+    assert level(samples, 3800, 5700, SINGING_HZ) > 0.01
+    assert level(samples, 6300, 7900, SINGING_HZ) > 0.01
+    assert level(samples, 300, 3700, SINGING_HZ) < 0.001
     # Nothing ducks the music under the singing: it is as loud as where nobody speaks.
     assert abs(db(level(samples, 3300, 5700, MUSIC_HZ) / level(samples, 6300, 7900, MUSIC_HZ))) < 2
 
