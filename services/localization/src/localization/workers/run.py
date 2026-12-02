@@ -274,7 +274,13 @@ def queue_specs(
         agent_context = AgentContextActivities(settings.localizer_mode, settings.dubber_mode)
         source_evidence = SourceEvidenceActivity(store, providers.ocr)
         complete = CompleteTranscriptActivity(store, providers.ocr)
-        singing = DetectSingingActivity(store, providers.singing)
+        singing = DetectSingingActivity(
+            store,
+            providers.singing,
+            frozenset(
+                name.strip() for name in settings.whole_song_collections.split(",") if name.strip()
+            ),
+        )
         check_voice = CheckVoiceActivity(
             store,
             SileroSpeechDetector(),

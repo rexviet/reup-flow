@@ -13,7 +13,11 @@ singing. A sung segment that is not part of a song stays speech: a lone line the
 sung is most often spoken over music or vocalised, and kept original it would go undubbed.
 A song can play under a character talking; the transcript then holds the talking, so the
 sung lines are read once more as text and the ones that are a character talking (a name
-called, a question, an order) are dubbed. Rap counts as lyrics.
+called, a question, an order) are dubbed, short lines included. Rap counts as lyrics.
+Some collections sing their songs whole, a character rarely talking over them: there the
+lines between two sung lines (`SONG_BLOCK_MAX_LINES` at most, no pause over
+`SONG_BLOCK_GAP_MS`) are sung whatever their length or the audio model's answer, unless
+their words are a character talking.
 With no model configured nothing is asked, every segment stays speech, and the result says
 the check was not made.
 """
@@ -49,6 +53,10 @@ MIN_SINGING_MS = 2000
 SUNG_NEIGHBOUR_MS = 1000
 # Sung segments in a row that make a song; fewer may be speech over music.
 SONG_MIN_LINES = 3
+# Where songs are sung whole: at most this many lines between two sung lines, none further
+# than this from the next, are part of the song.
+SONG_BLOCK_MAX_LINES = 3
+SONG_BLOCK_GAP_MS = 1500
 # Clips asked about at once.
 ASK_CONCURRENCY = 4
 DOCUMENT_NAME = "transcript.singing.json"
@@ -69,11 +77,41 @@ def song_lines(ordered, singing: set[int]) -> set[int]:
     return found
 
 
-def songs(segments, singing: set[int]) -> set[int]:
+def songs(segments, singing: set[int], *, whole_songs: bool = False) -> set[int]:
     """The segments that are sung in the end: the model's sung segments that make a song,
-    with the short lines that sit right against one."""
+    with the short lines that sit right against one. Where songs are sung whole, a line
+    between two sung lines counts as sung before the songs are found."""
     ordered = sorted(segments, key=lambda s: s.start_ms)
+    if whole_songs:
+        singing = singing | between_sung_lines(ordered, singing)
     return song_lines(ordered, singing | short_lines_of_songs(segments, singing))
+
+
+def between_sung_lines(ordered, singing: set[int]) -> set[int]:
+    """Runs of up to `SONG_BLOCK_MAX_LINES` segments with a sung line right before and right
+    after them, no pause longer than `SONG_BLOCK_GAP_MS` in between: one song the model
+    heard parts of as speech, which the splitting of its lyrics into lines makes common."""
+    found: set[int] = set()
+    i = 0
+    while i < len(ordered):
+        if ordered[i].id in singing:
+            i += 1
+            continue
+        j = i
+        while j < len(ordered) and ordered[j].id not in singing:
+            j += 1
+        if (
+            0 < i
+            and j < len(ordered)
+            and j - i <= SONG_BLOCK_MAX_LINES
+            and all(
+                b.start_ms - a.end_ms <= SONG_BLOCK_GAP_MS
+                for a, b in zip(ordered[i - 1 : j], ordered[i : j + 1], strict=True)
+            )
+        ):
+            found.update(s.id for s in ordered[i:j])
+        i = j
+    return found
 
 
 def short_lines_of_songs(segments, singing: set[int]) -> set[int]:
@@ -130,9 +168,15 @@ def audio_clip(audio: Path, start_ms: int, end_ms: int, out: Path) -> bytes:
 
 
 class DetectSingingActivity:
-    def __init__(self, store: ObjectStore, detector: SingingDetector | None) -> None:
+    def __init__(
+        self,
+        store: ObjectStore,
+        detector: SingingDetector | None,
+        whole_song_collections: frozenset[str] = frozenset(),
+    ) -> None:
         self._store = store
         self._detector = detector
+        self._whole_song_collections = whole_song_collections
 
     async def _spoken(self, detector, segments, singing: set[int], prefix: str) -> set[int]:
         """The sung segments whose words are a character talking over the song, asked once
@@ -234,10 +278,16 @@ class DetectSingingActivity:
                     if isinstance(answer, BaseException):
                         raise answer
                 singing = {s.id for s, sung in zip(asked, answers, strict=True) if sung}
-                singing = songs(doc.segments, singing)
+                whole = (
+                    spec.collection is not None
+                    and spec.collection.name in self._whole_song_collections
+                )
+                singing = songs(doc.segments, singing, whole_songs=whole)
                 if singing:
                     spoken = await self._spoken(detector, doc.segments, singing, prefix)
-                    singing = songs(doc.segments, singing - spoken)
+                    # A line whose words are talk is dubbed even when it is short and
+                    # sits against the song.
+                    singing = songs(doc.segments, singing - spoken, whole_songs=whole) - spoken
         kinds = ["singing" if s.id in singing else "speech" for s in doc.segments]
         ids = tuple(sorted(singing))
         if all(s.kind == kind for s, kind in zip(doc.segments, kinds, strict=True)):

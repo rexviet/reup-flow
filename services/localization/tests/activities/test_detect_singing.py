@@ -8,7 +8,13 @@ from temporalio.testing import ActivityEnvironment
 from localization.activities import detect_singing as module
 from localization.activities.detect_singing import DetectSingingActivity
 from localization.activities.localizer_ports import read_transcript_document
-from localization.contracts import SingingCheck, SttSegment, Transcript, TranscriptDocument
+from localization.contracts import (
+    CollectionSnapshot,
+    SingingCheck,
+    SttSegment,
+    Transcript,
+    TranscriptDocument,
+)
 from localization.providers.errors import TransientProviderError
 from localization.storage.object_store import work_key
 from tests.support.inputs import make_input
@@ -71,9 +77,13 @@ def inputs(review_store, monkeypatch):
     return review_store
 
 
-def run(store, detector) -> SingingCheck:
-    activity = DetectSingingActivity(store, detector)
-    return ActivityEnvironment().run(activity.detect_singing, SPEC, TRANSCRIPT, VOCALS_KEY)
+def run(store, detector, spec=SPEC, whole_songs=frozenset()) -> SingingCheck:
+    activity = DetectSingingActivity(store, detector, whole_songs)
+    return ActivityEnvironment().run(activity.detect_singing, spec, TRANSCRIPT, VOCALS_KEY)
+
+
+NOVA = CollectionSnapshot(id="00000000-0000-4000-8000-000000000001", name="Nova")
+WHOLE = SPEC.model_copy(update={"collection": NOVA})
 
 
 async def test_sung_segments_are_marked_in_a_new_document(inputs) -> None:
@@ -95,6 +105,41 @@ async def test_a_line_talked_over_the_song_is_dubbed(inputs) -> None:
     check = await run(inputs, detector)
     assert check == SingingCheck(transcript=TRANSCRIPT, checked=True)
     assert [sung for _, _, sung in detector.read[0]] == [True] * 4 + [False]
+
+
+async def test_a_short_line_whose_words_are_talk_is_dubbed(inputs) -> None:
+    # The short line after the song is too short to be asked and joins the song, but its
+    # words are a character talking: it keeps its dub.
+    detector = Detector(sung=SONG, spoken=frozenset({3}))
+    check = await run(inputs, detector)
+    assert check.singing_ids == (0, 1, 2)
+
+
+async def test_a_line_between_sung_lines_is_sung_where_songs_are_sung_whole(inputs) -> None:
+    detector = Detector(sung={0, 6000})
+    check = await run(inputs, detector, WHOLE, frozenset({"Nova"}))
+    assert check.singing_ids == (0, 1, 2, 3)
+    # Elsewhere the two sung lines are no song: everything is dubbed.
+    elsewhere = await run(inputs, detector, WHOLE, frozenset({"Other"}))
+    assert elsewhere == SingingCheck(transcript=TRANSCRIPT, checked=True)
+
+
+async def test_a_few_lines_between_sung_lines_are_sung_where_songs_are_sung_whole(inputs) -> None:
+    # Three lines between two sung ones, each pause at most a second and a half: one song.
+    check = await run(inputs, Detector(sung={0, 12_000}), WHOLE, frozenset({"Nova"}))
+    assert check.singing_ids == (0, 1, 2, 3, 4)
+
+
+def test_more_lines_between_sung_lines_than_a_song_holds_are_left_alone() -> None:
+    lines = [SttSegment(id=i, start_ms=i * 1000, end_ms=i * 1000 + 900, text="x") for i in range(6)]
+    assert module.between_sung_lines(lines, {0, 5}) == set()
+    assert module.between_sung_lines(lines, {0, 4}) == {1, 2, 3}
+
+
+async def test_a_line_between_sung_lines_whose_words_are_talk_is_dubbed(inputs) -> None:
+    detector = Detector(sung={0, 6000}, spoken=frozenset({1}))
+    check = await run(inputs, detector, WHOLE, frozenset({"Nova"}))
+    assert check.singing_ids == (0, 2, 3)
 
 
 async def test_the_words_are_read_once(inputs) -> None:

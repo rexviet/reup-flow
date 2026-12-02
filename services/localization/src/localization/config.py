@@ -118,6 +118,9 @@ class Settings(BaseSettings):
     # vocals are sung; a sung segment keeps its original sound and is not dubbed. Unset,
     # nothing is asked and every segment is dubbed as speech.
     singing_model: str | None = None
+    # Collections (by name, comma separated) whose songs are sung whole, a character
+    # rarely talking over them: a line between two lines of a song is sung there.
+    whole_song_collections: str = "Nova"
 
     s3_endpoint: str | None = None
     s3_region: str = "us-east-1"
