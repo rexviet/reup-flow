@@ -10,11 +10,11 @@ export interface CoverGeometryInput {
   frameHeight: number;
   /** The detected source subtitle band in pixels (only `y` and `h` matter), or null when none was found. */
   region: { y: number; h: number } | null;
-  /** Shift of the box centre, % of frame height, positive = down; null = automatic. */
+  /** Shift of the box centre, % of frame height, positive = down; null = the default 4 %. */
   offsetPct: number | null;
   /** Box width, % of frame width, centred; null = automatic. */
   widthPct: number | null;
-  /** Box height, % of frame height; null = automatic. */
+  /** Box height, % of frame height; null = the default 14 %. */
   heightPct: number | null;
 }
 
@@ -32,6 +32,9 @@ const FALLBACK_TOP = 0.8;
 const FALLBACK_HEIGHT = 0.14;
 /** The width of a box nobody sized: 60 % of the frame. */
 const BASE_WIDTH_PCT = 60;
+/** An unset offset or height takes the house default: 4 % lower, 14 % of the frame tall. */
+export const DEFAULT_OFFSET_PCT = 4;
+export const DEFAULT_HEIGHT_PCT = 14;
 
 /**
  * Python's `round`: halves go to the even neighbour. The worker places the fallback box with it,
@@ -50,16 +53,13 @@ const halfUp = (x: number): number => Math.floor(x + 0.5);
 
 /**
  * The review-path box: base from the band (or the fallback), then height, offset, clamp and width.
- * With nothing set the base box comes back untouched, as the worker leaves it.
+ * An unset offset or height takes the default, an unset width the base width, as the worker does.
  */
 export function coverBox({ frameHeight: H, region, offsetPct, widthPct, heightPct }: CoverGeometryInput): CoverBox {
   const baseTop = region ? region.y : roundHalfEven(H * FALLBACK_TOP);
   const baseHeight = region ? region.h : roundHalfEven(H * FALLBACK_HEIGHT);
-  if (offsetPct === null && widthPct === null && heightPct === null) {
-    return { top: baseTop, height: baseHeight, widthPct: BASE_WIDTH_PCT };
-  }
-  const height = heightPct === null ? baseHeight : Math.max(1, Math.min(H, halfUp((H * heightPct) / 100)));
-  const centre = baseTop + baseHeight / 2 + halfUp((H * (offsetPct ?? 0)) / 100);
+  const height = Math.max(1, Math.min(H, halfUp((H * (heightPct ?? DEFAULT_HEIGHT_PCT)) / 100)));
+  const centre = baseTop + baseHeight / 2 + halfUp((H * (offsetPct ?? DEFAULT_OFFSET_PCT)) / 100);
   const top = Math.max(0, Math.min(halfUp(centre - height / 2), H - height));
   return { top, height, widthPct: widthPct ?? BASE_WIDTH_PCT };
 }

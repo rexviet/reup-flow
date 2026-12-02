@@ -219,6 +219,19 @@ describe('attentionOf', () => {
     expect(codes(f, [])).toEqual(expect.arrayContaining(['mismatch', 'dirty']));
   });
 
+  it('points the reviewer to the places the review check asks to listen to again', () => {
+    const f = facts({
+      runs: [run(1, 'ready_for_review')],
+      reviewStatus: [{ generation: 1, mismatchCount: 0, dirty: false, checkCount: 3 }],
+    });
+    expect(codes(f, [])).toEqual(['audit_check']);
+    const quiet = facts({
+      runs: [run(1, 'ready_for_review')],
+      reviewStatus: [{ generation: 1, mismatchCount: 0, dirty: false, checkCount: 0 }],
+    });
+    expect(codes(quiet, [])).toEqual([]);
+  });
+
   it('ignores mismatches once the revision is approved', () => {
     const f = facts({
       runs: [run(1, 'ready_for_review')],

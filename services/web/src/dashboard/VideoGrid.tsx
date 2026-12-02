@@ -18,6 +18,7 @@ function Card({ item, thumb, checked, onToggle }: { item: VideoListItem; thumb: 
   const poster = links.poster?.available ? links.poster.url : undefined;
   const duration = formatDuration(item.duration_ms);
   const reasons = item.attention.map((a) => a.reason);
+  const checks = (item.audit_notes ?? []).filter((n) => n.kind === 'check');
 
   return (
     <li
@@ -76,6 +77,16 @@ function Card({ item, thumb, checked, onToggle }: { item: VideoListItem; thumb: 
           <span className="inline-flex items-center gap-1 rounded bg-surface-container/90 px-1.5 py-0.5 font-mono text-[11px] font-semibold text-status-warning-text">
             <Icon name="warning" size={12} />
             {item.mismatch_count} cue lệch
+          </span>
+        ) : null}
+        {checks.length > 0 ? (
+          <span
+            data-testid="audit-badge"
+            className="pointer-events-auto inline-flex items-center gap-1 rounded bg-surface-container/90 px-1.5 py-0.5 text-[11px] font-semibold text-status-warning-text"
+            title={checks.map((n) => n.text).join('\n')}
+          >
+            <Icon name="warning" size={12} />
+            {checks.length} lưu ý
           </span>
         ) : null}
         {reasons.length > 0 ? (

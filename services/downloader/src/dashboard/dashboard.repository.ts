@@ -51,6 +51,13 @@ export interface PublicationRow {
   updatedAt: string;
 }
 
+/** One thing the review check found: fixed by itself, to listen to again, or for information. */
+export interface AuditNote {
+  kind: 'fixed' | 'check' | 'info';
+  at_ms: number;
+  text: string;
+}
+
 export interface ReviewStatusRow {
   generation: number;
   revision: string | null;
@@ -58,6 +65,9 @@ export interface ReviewStatusRow {
   mismatchCount: number | null;
   dirty: boolean | null;
   checkedAt: string;
+  /** `null` until the review check has looked at this generation. */
+  auditNotes?: AuditNote[] | null;
+  auditedAt?: string | null;
 }
 
 /** Everything the stage function and the list/detail views read about one video. */
@@ -115,6 +125,7 @@ export function stageFactsOf(r: VideoRecord): StageFacts {
       generation: s.generation,
       mismatchCount: s.mismatchCount,
       dirty: s.dirty,
+      checkCount: s.auditNotes?.filter((n) => n.kind === 'check').length ?? 0,
     })),
   };
 }
@@ -231,7 +242,8 @@ const SELECT_VIDEOS = `
            FROM publications b WHERE b.aweme_id = v.aweme_id), '[]'::json) AS publications,
          COALESCE((SELECT json_agg(json_build_object(
              'generation', s.generation, 'revision', s.revision, 'cueCount', s.cue_count,
-             'mismatchCount', s.mismatch_count, 'dirty', s.dirty, 'checkedAt', s.checked_at)
+             'mismatchCount', s.mismatch_count, 'dirty', s.dirty, 'checkedAt', s.checked_at,
+             'auditNotes', s.audit_notes, 'auditedAt', s.audited_at)
              ORDER BY s.generation)
            FROM localization.review_status s WHERE s.aweme_id = v.aweme_id), '[]'::json) AS review_status
     FROM videos v
@@ -269,7 +281,7 @@ function toRecord(r: Record<string, any>): VideoRecord {
 export class DashboardRepository {
   constructor(@Inject(PG_POOL) private readonly pool: Pool) {}
 
-  /** Videos newest first. Every filter is a bound parameter; `q` is escaped for LIKE. */
+  /** Latest completed downloads first; unfinished videos follow by source publish time. */
   async videos(filter: VideoFilter = {}): Promise<VideoRecord[]> {
     const where: string[] = [];
     const params: unknown[] = [];
@@ -288,7 +300,7 @@ export class DashboardRepository {
     }
     const sql = `${SELECT_VIDEOS}
       ${where.length > 0 ? `WHERE ${where.join(' AND ')}` : ''}
-      ORDER BY v.create_time DESC, v.aweme_id`;
+      ORDER BY o.enqueued_at DESC NULLS LAST, v.create_time DESC, v.aweme_id`;
     const { rows } = await this.pool.query(sql, params);
     return rows.map(toRecord);
   }

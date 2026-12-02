@@ -37,7 +37,9 @@ Dòng `runs` (workflow đã kết thúc) thắng workflow mở nếu hai nguồn
 | Đã render | có MP4 và SRT của revision đã duyệt trong MinIO |
 | Đã đăng | admin đánh dấu đã đăng (kèm platform và link) |
 
-Danh sách pipeline luôn hiện dạng lưới ảnh, với mọi bộ lọc: mỗi video là một thẻ với ảnh (kèm mô tả,
+Danh sách pipeline xếp theo thời điểm tải xong, mới nhất trước; chạy lại localization không đổi
+thứ tự. Video chưa có mốc tải xong nằm sau, theo ngày đăng gốc. Bộ lọc ngày vẫn dùng ngày đăng gốc.
+Danh sách luôn hiện dạng lưới ảnh, với mọi bộ lọc: mỗi video là một thẻ với ảnh (kèm mô tả,
 collection và tập, id, generation, thời lượng), nhãn giai đoạn và cảnh báo (cue lệch, cần xử lý) ở góc
 phải trên, ô chọn ở góc trái trên dùng cho thanh thao tác hàng loạt, và ô "Chọn cả trang" phía trên
 lưới; bấm vào thẻ để mở chi tiết. Video đã render hoặc đã đăng dùng ảnh của bản render cuối, các video
@@ -73,7 +75,15 @@ Hộp "Cần xử lý" liệt kê mỗi lý do kèm việc nên làm:
 
 ## Thao tác
 
-Mọi thao tác đi qua `POST /api/dashboard/actions` (tối đa 100 video, trả `done` và `skipped` kèm lý
+Để tải hàng loạt bản MP4 cuối về máy đang mở trình duyệt, chọn video trong Pipeline
+(hoặc **Chọn cả trang**) rồi bấm **Tải về máy (N)** trên thanh thao tác phía dưới.
+Chỉ các video đã render hoặc đã đăng được tải, theo generation hiện tại trong danh sách;
+video chưa có bản cuối được bỏ qua. Dashboard tải lần lượt, báo tiến độ và lỗi từng video,
+vẫn tiếp tục các video khác nếu một video lỗi. Nếu trình duyệt hỏi quyền tải nhiều tệp,
+hãy cho phép. Nút này không cần thư mục collection; **Lưu vào thư mục** vẫn lưu trên máy
+chạy hệ thống theo cấu hình collection.
+
+Các thao tác thay đổi trạng thái đi qua `POST /api/dashboard/actions` (tối đa 100 video, trả `done` và `skipped` kèm lý
 do từng video). Mỗi video một transaction, điều kiện được kiểm lại ở server.
 
 | Thao tác | Điều kiện |

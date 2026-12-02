@@ -81,12 +81,21 @@ describe('DashboardRepository (real downloader and localization schemas)', () =>
     expect(await repo.video('999')).toBeNull();
   });
 
-  it('lists newest first and filters by channel and date range', async () => {
+  it('lists by download order while date filters still use source publish time', async () => {
     await video('1', 'chA', 'a', '2026-11-01T00:00:00Z');
     await video('2', 'chA', 'b', '2026-11-03T00:00:00Z');
     await video('3', 'chB', 'c', '2026-11-05T00:00:00Z');
-    expect((await repo.videos()).map((v) => v.awemeId)).toEqual(['3', '2', '1']);
-    expect((await repo.videos({ channel: 'chA' })).map((v) => v.awemeId)).toEqual(['2', '1']);
+    await video('4', 'chB', 'not downloaded yet', '2026-11-07T00:00:00Z', 'pending');
+    await pool.query(
+      `INSERT INTO localization_outbox (aweme_id, state, enqueued_at) VALUES
+       ('1', 'held', '2026-11-10T03:00:00Z'),
+       ('2', 'dispatched', '2026-11-10T02:00:00Z'),
+       ('3', 'pending', '2026-11-10T01:00:00Z')`,
+    );
+    expect((await repo.videos()).map((v) => v.awemeId)).toEqual(['1', '2', '3', '4']);
+    expect((await repo.videos({ channel: 'chA' })).map((v) => v.awemeId)).toEqual(['1', '2']);
+    await pool.query(`UPDATE localization_outbox SET generation = 2, state = 'pending' WHERE aweme_id = '3'`);
+    expect((await repo.videos()).map((v) => v.awemeId)).toEqual(['1', '2', '3', '4']);
     expect((await repo.videos({ from: '2026-11-02T00:00:00Z', to: '2026-11-04T00:00:00Z' })).map((v) => v.awemeId)).toEqual(['2']);
   });
 

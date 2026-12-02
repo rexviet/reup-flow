@@ -95,9 +95,11 @@ export const ACTIONS_BY_STAGE: Partial<Record<Stage, DashboardActionName[]>> = {
   skipped: ['bypass_skip'],
   awaiting_review: ['open_studio', 'approve', 'return'],
   returned: ['open_studio', 'approve', 'rerun'],
-  render_failed: ['rerender'],
-  rendered: ['rerender', 'mark_published'],
-  published: ['mark_unpublished'],
+  render_queued: ['open_studio'],
+  rendering: ['open_studio'],
+  render_failed: ['open_studio', 'rerender'],
+  rendered: ['open_studio', 'rerender', 'mark_published'],
+  published: ['open_studio', 'mark_unpublished'],
 };
 
 /**

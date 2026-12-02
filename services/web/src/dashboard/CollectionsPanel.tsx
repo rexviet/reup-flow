@@ -24,9 +24,9 @@ type SettingField = (typeof SETTING_FIELDS)[number];
 type Errors = Partial<Record<SettingField | '', string>>;
 /** The cover box geometry fields: whole percentages within the server's ranges (collections.schemas.ts). */
 const GEOMETRY = {
-  cover_offset_pct: { min: -50, max: 50, label: 'Dời hộp nền theo chiều dọc (%)', hint: 'Từ −50 đến 50, số dương dời xuống. Để trống: tự động theo phụ đề gốc.' },
+  cover_offset_pct: { min: -50, max: 50, label: 'Dời hộp nền theo chiều dọc (%)', hint: 'Từ −50 đến 50, số dương dời xuống. Để trống: mặc định dời xuống 4%.' },
   cover_width_pct: { min: 20, max: 100, label: 'Chiều rộng hộp nền (%)', hint: 'Từ 20 đến 100, tính theo chiều rộng khung. Để trống: tự động theo phụ đề gốc.' },
-  cover_height_pct: { min: 3, max: 50, label: 'Chiều cao hộp nền (%)', hint: 'Từ 3 đến 50, tính theo chiều cao khung. Để trống: tự động theo phụ đề gốc.' },
+  cover_height_pct: { min: 3, max: 50, label: 'Chiều cao hộp nền (%)', hint: 'Từ 3 đến 50, tính theo chiều cao khung. Để trống: mặc định 14%.' },
 } as const;
 type GeometryField = keyof typeof GEOMETRY;
 const GEOMETRY_FIELDS = Object.keys(GEOMETRY) as GeometryField[];

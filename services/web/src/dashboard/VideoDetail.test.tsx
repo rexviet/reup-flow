@@ -44,6 +44,16 @@ describe('VideoDetail buttons follow the stage', () => {
     expect(screen.getByText(/studio mở trên máy chạy dashboard/i)).toBeInTheDocument();
   });
 
+  it.each(['render_queued', 'rendering', 'render_failed', 'rendered', 'published'] as const)(
+    '%s: Mở Studio stays, so a project can still be opened after the approval',
+    async (stage) => {
+      vi.mocked(client.getDashboardVideo).mockResolvedValue(detail({ stage }));
+      render(<VideoDetail awemeId="7001" />);
+      await flush();
+      expect(screen.getByRole('button', { name: 'Mở Studio' })).toBeInTheDocument();
+    },
+  );
+
   it('run failed: Chạy tiếp từ bước lỗi and Chạy lại, nothing about review', async () => {
     vi.mocked(client.getDashboardVideo).mockResolvedValue(detail({ stage: 'run_failed', review_status: null }));
     render(<VideoDetail awemeId="7001" />);
@@ -254,6 +264,28 @@ describe('VideoDetail facts', () => {
     expect(screen.getByTestId('llm-cost')).toHaveTextContent('$0.0123');
     expect(screen.getByText('translate_segments')).toBeInTheDocument();
     expect(screen.getByText('Lịch sử thao tác')).toBeInTheDocument();
+  });
+
+  it('lists what the review check after dubbing fixed and what to listen to again', async () => {
+    vi.mocked(client.getDashboardVideo).mockResolvedValue(
+      detail({
+        review_status: {
+          generation: 2, revision: 'r', cueCount: 5, mismatchCount: 0, dirty: false, checkedAt: '2026-11-12T01:00:00Z',
+          auditNotes: [
+            { kind: 'fixed', at_ms: 61_000, text: 'Đã xoá 2 câu “À!” bị đọc lặp.' },
+            { kind: 'check', at_ms: 99_000, text: 'Giọng câu “Người biết đau” đè lên câu sau 0.27s.' },
+          ],
+          auditedAt: '2026-11-12T01:05:00Z',
+        },
+      }),
+    );
+    render(<VideoDetail awemeId="7001" />);
+    await flush();
+    const notes = screen.getByTestId('audit-notes');
+    expect(notes).toHaveTextContent('1:01');
+    expect(notes).toHaveTextContent('Đã tự sửa');
+    expect(notes).toHaveTextContent('1:39');
+    expect(notes).toHaveTextContent('Cần nghe lại');
   });
 
   it('says Postgres is down when the video is null', async () => {

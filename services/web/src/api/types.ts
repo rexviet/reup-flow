@@ -130,6 +130,8 @@ export interface VideoListItem {
   /** Revision of the review project being looked at; `approve` must send exactly this. */
   revision: string | null;
   mismatch_count: number | null;
+  /** What the review check after dubbing found; `null` until it has run. */
+  audit_notes?: AuditNote[] | null;
   attention: AttentionItem[];
   collection: VideoCollectionRef;
   /** Episode number inside a 合集; null outside one. */
@@ -265,6 +267,13 @@ export interface TimelineStep {
   step: LocalizingStep;
 }
 
+/** One thing the review check after dubbing found: fixed by itself, to listen to again, or for information. */
+export interface AuditNote {
+  kind: 'fixed' | 'check' | 'info';
+  at_ms: number;
+  text: string;
+}
+
 export interface ReviewStatusView {
   generation: number;
   revision: string | null;
@@ -272,6 +281,8 @@ export interface ReviewStatusView {
   mismatchCount: number | null;
   dirty: boolean | null;
   checkedAt: string;
+  auditNotes?: AuditNote[] | null;
+  auditedAt?: string | null;
 }
 
 export interface RenderView {

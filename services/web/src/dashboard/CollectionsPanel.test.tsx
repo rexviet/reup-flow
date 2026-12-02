@@ -239,9 +239,10 @@ describe('CollectionsPanel settings', () => {
     expect(video).toHaveAttribute('src', '/api/dashboard/media/tok');
     expect((video as HTMLVideoElement).muted).toBe(true);
     const box = screen.getByTestId('cover-preview-box');
-    // Automatic: the source band, 60 % wide, in the worker's default colour.
-    expect(box.style.top).toBe('78.125%');
-    expect(box.style.height).toBe('9.375%');
+    // Default: the source band moved 4 % down, 14 % of the frame tall, 60 % wide, in the
+    // worker's default colour.
+    expect(box.style.top).toBe(`${(1022 / 1280) * 100}%`);
+    expect(box.style.height).toBe(`${(179 / 1280) * 100}%`);
     expect(box.style.width).toBe('60%');
     expect(box.style.left).toBe('20%');
     expect(box).toHaveStyle({ backgroundColor: '#101010', opacity: '0.92' });
@@ -252,7 +253,7 @@ describe('CollectionsPanel settings', () => {
     await userEvent.type(screen.getByLabelText('Màu hộp nền'), '#FF0000');
     await userEvent.click(screen.getByLabelText('Dùng độ mờ chung'));
     fireEvent.change(screen.getByLabelText('Độ mờ hộp nền'), { target: { value: '50' } });
-    expect(box.style.top).toBe(`${(1038 / 1280) * 100}%`);
+    expect(box.style.top).toBe(`${(1009 / 1280) * 100}%`);
     expect(box.style.width).toBe('100%');
     expect(box.style.left).toBe('0%');
     expect(box).toHaveStyle({ backgroundColor: '#ff0000', opacity: '0.5' });

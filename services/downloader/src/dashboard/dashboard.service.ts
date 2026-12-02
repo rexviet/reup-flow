@@ -157,6 +157,7 @@ function listItem(a: Assessed) {
     ...timesOf(record, result.currentGen),
     revision: record.reviewStatus.find((r) => r.generation === result.currentGen)?.revision ?? null,
     mismatch_count: record.reviewStatus.find((r) => r.generation === result.currentGen)?.mismatchCount ?? null,
+    audit_notes: record.reviewStatus.find((r) => r.generation === result.currentGen)?.auditNotes ?? null,
     attention: a.attention,
   };
 }

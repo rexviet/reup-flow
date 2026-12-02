@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react';
 import { moveCollection } from '../api/client';
-import type { CollectionItem, FolderExportView, MediaKind, VideoDetailResponse } from '../api/types';
+import type { AuditNote, CollectionItem, FolderExportView, MediaKind, VideoDetailResponse } from '../api/types';
 import { ActionNotice } from './ActionNotice';
 import { Icon } from '../components/Icon';
 import {
@@ -518,6 +518,7 @@ function Loaded({
         ) : (
           <p className="text-text-secondary">Chưa có trạng thái review.</p>
         )}
+        {d.review_status ? <AuditNotes notes={d.review_status.auditNotes ?? null} /> : null}
         {d.verdict ? (
           <details className="mt-2">
             <summary className="cursor-pointer text-xs text-text-secondary">Verdict của Reviewer</summary>
@@ -606,5 +607,47 @@ function Loaded({
         </div>
       </div>
     </>
+  );
+}
+
+const NOTE_LABELS: Record<AuditNote['kind'], string> = {
+  fixed: 'Đã tự sửa',
+  check: 'Cần nghe lại',
+  info: 'Để biết',
+};
+
+const NOTE_STYLES: Record<AuditNote['kind'], string> = {
+  fixed: 'text-status-success-text',
+  check: 'text-status-warning-text',
+  info: 'text-text-secondary',
+};
+
+function clock(ms: number): string {
+  const s = Math.floor(ms / 1000);
+  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+}
+
+/** What the review check after dubbing found, in film order. */
+function AuditNotes({ notes }: { notes: AuditNote[] | null }) {
+  if (notes === null) {
+    return <p className="mt-2 text-xs text-text-muted">Bước kiểm tra sau lồng tiếng chưa chạy cho bản này.</p>;
+  }
+  return (
+    <div data-testid="audit-notes" className="mt-3">
+      <h3 className="mb-1 text-xs font-semibold uppercase tracking-wide text-text-secondary">Lưu ý khi duyệt</h3>
+      {notes.length === 0 ? (
+        <p className="text-text-secondary">Không có gì cần lưu ý.</p>
+      ) : (
+        <ul className="flex flex-col gap-1">
+          {notes.map((n, i) => (
+            <li key={i} className="flex gap-2">
+              <span className="w-10 shrink-0 font-mono text-xs text-text-muted">{clock(n.at_ms)}</span>
+              <span className={`w-24 shrink-0 text-xs font-semibold ${NOTE_STYLES[n.kind]}`}>{NOTE_LABELS[n.kind]}</span>
+              <span className="min-w-0 text-text-primary">{n.text}</span>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
   );
 }

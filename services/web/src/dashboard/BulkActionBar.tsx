@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import type { CollectionItem, DashboardActionName, VideoListItem } from '../api/types';
 import { Icon, type IconName } from '../components/Icon';
+import { BulkDownloadButton } from './BulkDownloadButton';
 import { ACTION_LABELS, actionsFor, COLLECTION_KIND_LABELS, FINAL_STAGES } from './format';
 
 const BULK_ACTIONS: DashboardActionName[] = ['retry_download', 'localize', 'resume', 'bypass_skip', 'rerun', 'approve', 'rerender', 'mark_published'];
@@ -81,6 +82,7 @@ export function BulkActionBar({ selected, busy, onRun, onClear, collections, onM
         <span className="text-sm font-medium text-text-primary">Đã chọn {selected.length} video</span>
       </div>
       <div className="flex flex-wrap items-center gap-1.5">
+        <BulkDownloadButton selected={selected} busy={busy} />
         {BULK_ACTIONS.filter((action) => offered(selected, action)).map((action) => {
           const needsOne = action === 'approve' && single === null;
           const noRevision = action === 'approve' && single !== null && single.revision === null;

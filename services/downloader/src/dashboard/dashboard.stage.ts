@@ -59,7 +59,13 @@ export interface StageFacts {
   /** `error` is the worker's raw reason for a failed render. */
   renders: Array<{ generation: number; state: string; error?: string | null }>;
   publications: Array<{ generation: number; state: string }>;
-  reviewStatus: Array<{ generation: number; mismatchCount: number | null; dirty: boolean | null }>;
+  /** `checkCount`: places the review check asks the reviewer to listen to again. */
+  reviewStatus: Array<{
+    generation: number;
+    mismatchCount: number | null;
+    dirty: boolean | null;
+    checkCount?: number;
+  }>;
 }
 
 export interface StageResult {
@@ -190,6 +196,7 @@ export type AttentionCode =
   | 'render_stale'
   | 'needs_human'
   | 'mismatch'
+  | 'audit_check'
   | 'dirty'
   | 'retrying'
   | 'stuck'
@@ -249,6 +256,13 @@ export function attentionOf(
         code: 'mismatch',
         reason: `Còn ${status?.mismatchCount} chỗ lời đọc lệch phụ đề.`,
         action: 'Mở Studio sửa, hoặc xác nhận lệch khi duyệt.',
+      });
+    }
+    if ((status?.checkCount ?? 0) > 0) {
+      items.push({
+        code: 'audit_check',
+        reason: `Bước kiểm tra sau lồng tiếng ghi ${status?.checkCount} chỗ cần nghe lại.`,
+        action: 'Xem mục Lưu ý rồi nghe lại các chỗ đó trong Studio.',
       });
     }
     if (status?.dirty === true) {
