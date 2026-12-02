@@ -150,6 +150,7 @@ class Repository:
                     cover_opacity_pct=base.cover_opacity_pct,
                     geometry=geometry,
                     watermarks=watermarks,
+                    localize_mode=base.localize_mode,
                 ),
                 visual,
             )

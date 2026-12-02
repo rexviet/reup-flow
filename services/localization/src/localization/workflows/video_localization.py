@@ -53,7 +53,7 @@ from localization.contracts import (
     Transcript,
     VoiceProfile,
 )
-from localization.contracts.models import PublishOutcome, VoiceCheck
+from localization.contracts.models import LocalizedLines, PublishOutcome, VoiceCheck
 from localization.contracts.voice import REVIEW_PROVIDERS
 from localization.workflows.review_routing import (
     IssueKey,
@@ -88,6 +88,10 @@ VOICE_CHECK_QUEUE = "voice_check"
 LOCALIZE_PATCH = "localize-script"
 # Marks a run that has the dubbing stage (synthesis, the Dubber, the dubbed track).
 DUB_PATCH = "dub-audio"
+# Marks a subtitles-only run that makes an empty project when the screen has no subtitle to
+# read, so a person can write them in the Studio. A run recorded before it was sent such a
+# video to a person with no project, and replays to that end.
+EMPTY_PROJECT_PATCH = "subtitles-only-empty-project"
 # Marks a run that has the layout, render, review and publish steps. A run recorded
 # before them ended after the dubbing and replays to that end.
 REVIEW_PATCH = "review-publish"
@@ -461,41 +465,58 @@ class VideoLocalizationWorkflow:
         """The burned-in subtitles read, translated and laid over the source's own picture
         and sound, into a review project. Nothing is separated, heard, classified or
         spoken, and there is no voice to check: a video of music alone has subtitles too.
-        A video with no subtitle to translate goes to a person."""
+        A video with no subtitle to translate gets a project with no cue, for a person to
+        write them in the Studio."""
         self._project = True
         snapshot = await workflow.execute_activity(
             "capture_review_source", spec, result_type=SourceSnapshot, **ASSEMBLE_SCRIPT
         )
         spec = spec.model_copy(update={"source_snapshot": snapshot})
         prep = await self._prepare_subtitles(spec)
+        empty = workflow.patched(EMPTY_PROJECT_PATCH)
+        missing = None
         if prep.subtitles.region is None:
-            return LocalizationResult(
-                prep=prep,
-                script=None,
-                publish=await self._to_person(spec, "no burned-in subtitles to translate"),
+            missing = "no burned-in subtitles to translate"
+        if missing is None:
+            transcript = await workflow.execute_activity(
+                "complete_transcript",
+                args=[spec, prep.transcript, prep.subtitles],
+                result_type=Transcript,
+                **COMPLETE_TRANSCRIPT,
             )
-        transcript = await workflow.execute_activity(
-            "complete_transcript",
-            args=[spec, prep.transcript, prep.subtitles],
-            result_type=Transcript,
-            **COMPLETE_TRANSCRIPT,
-        )
-        prep = prep.model_copy(update={"transcript": transcript})
-        if transcript.segment_count == 0:
+            prep = prep.model_copy(update={"transcript": transcript})
+            if transcript.segment_count == 0:
+                missing = "no subtitle line could be read"
+        if missing is not None and not empty:
             return LocalizationResult(
-                prep=prep,
-                script=None,
-                publish=await self._to_person(spec, "no subtitle line could be read"),
+                prep=prep, script=None, publish=await self._to_person(spec, missing)
             )
         self._rate, self._rate_measured = CAPTION_READING_RATE, True
-        script = await self._localize_once(spec, prep)
+        if missing is None:
+            script = await self._localize_once(spec, prep)
+        else:
+            # Nothing to translate: the project is made without a cue, for a person to
+            # write them in the Studio, and the run says why it waits for one.
+            script = await workflow.execute_activity(
+                "assemble_script",
+                args=[
+                    spec,
+                    prep.transcript.transcript_key,
+                    prep.subtitles.subtitle_key,
+                    LocalizedLines(lines=()),
+                    0,
+                    1,
+                ],
+                result_type=ScriptResult,
+                **ASSEMBLE_SCRIPT,
+            )
         dub = await workflow.execute_activity(
             "keep_original_dub",
             args=[spec, script.script, prep.ingest],
             result_type=DubbedAudio,
             **DUB_IO,
         )
-        published = await self._deliver_project(spec, prep, script, dub, reviewed=False)
+        published = await self._deliver_project(spec, prep, script, dub, reviewed=False, note=missing)
         return LocalizationResult(prep=prep, script=script, dub=dub, publish=published)
 
     async def _prepare_subtitles(self, spec: LocalizationInput) -> PrepResult:
@@ -959,10 +980,13 @@ class VideoLocalizationWorkflow:
             return script, dub, await self._deliver_project(spec, prep, script, dub)
         return await self._rounds(spec, prep, script, dub)
 
-    async def _deliver_project(self, spec, prep, script, dub, reviewed=True) -> PublishResult:
+    async def _deliver_project(
+        self, spec, prep, script, dub, reviewed=True, note: str | None = None
+    ) -> PublishResult:
         """`reviewed` False: a run with no voice made, whose data review (the loudness of a
         dubbed track, lines that fit their slot) has nothing to look at. A person reviews
-        its project in the Studio."""
+        its project in the Studio. `note` is why the project waits for a person though no
+        line was flagged."""
         final = LocalizedScriptRef(script_key=dub.script_key, version=dub.script_version)
         layout = await workflow.execute_activity(
             "layout_captions",
@@ -970,7 +994,7 @@ class VideoLocalizationWorkflow:
             result_type=EditSpecRef,
             **LAYOUT,
         )
-        reasons = self._flags(script)
+        reasons = ([note] if note else []) + self._flags(script)
         verdict = await self._data_review(spec, final, dub, layout, reasons) if reviewed else None
         project = await workflow.execute_activity(
             "build_review_project",

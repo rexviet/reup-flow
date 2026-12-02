@@ -13,13 +13,14 @@ from temporalio import activity
 from temporalio.exceptions import ApplicationError
 
 from localization.activities.errors import provider_errors
-from localization.activities.ffmpeg import run_blocking, run_ffmpeg
+from localization.activities.ffmpeg import probe_video, run_blocking, run_ffmpeg
 from localization.activities.localizer_ports import read_subtitle_document, read_transcript_document
 from localization.activities.synthesize import background_heartbeat
 from localization.agents.localizer import LocalizerDeps
 from localization.contracts import SubtitleDocument
 from localization.contracts.limits import ensure_payload_fits
 from localization.contracts.source_evidence import SourceEvidence, SourceEvidenceDocument
+from localization.providers.errors import PermanentProviderError
 from localization.storage.object_store import ArtifactMissingError
 
 PROMPT_VERSION = "source-subtitles-2"
@@ -55,24 +56,49 @@ def source_frame(video: Path, time_ms: int, output: Path, band=None) -> bytes:
     if band is not None:
         top, height = band
         filters = f"crop=iw:{height}:0:{top},scale=1024:-2"
-    run_ffmpeg(
-        [
-            "-ss",
-            f"{time_ms / 1000:.3f}",
-            "-i",
-            str(video),
-            "-frames:v",
-            "1",
-            "-an",
-            "-vf",
-            filters,
-            "-q:v",
-            "3",
-            str(output),
-        ],
-        timeout=60,
-    )
     try:
+        run_ffmpeg(
+            [
+                "-ss",
+                f"{time_ms / 1000:.3f}",
+                "-i",
+                str(video),
+                "-frames:v",
+                "1",
+                "-an",
+                "-vf",
+                filters,
+                "-q:v",
+                "3",
+                str(output),
+            ],
+            timeout=60,
+        )
+        if not output.exists():
+            # Audio/container duration can extend past the last video frame. ffmpeg
+            # then succeeds without writing an image. Decode the short tail and keep
+            # its final frame, rather than substituting an earlier subtitle blindly.
+            duration_ms = probe_video(video).duration_ms
+            if 0 <= duration_ms - time_ms <= 250:
+                run_ffmpeg(
+                    [
+                        "-ss",
+                        f"{max(0, time_ms - 250) / 1000:.3f}",
+                        "-i",
+                        str(video),
+                        "-an",
+                        "-vf",
+                        filters,
+                        "-q:v",
+                        "3",
+                        "-update",
+                        "1",
+                        str(output),
+                    ],
+                    timeout=60,
+                )
+        if not output.exists():
+            raise PermanentProviderError(f"source frame: no video frame at {time_ms} ms")
         return output.read_bytes()
     finally:
         output.unlink(missing_ok=True)

@@ -192,19 +192,23 @@ async def test_the_subtitles_are_translated_over_the_source_sound(temporal_clien
     assert answer.publish.outcome == "ready_for_review"
 
 
-async def test_a_video_without_burned_in_subtitles_goes_to_a_person(temporal_client: Client):
+async def test_a_video_without_burned_in_subtitles_gets_an_empty_project(temporal_client: Client):
     answer, names, seen, requests = await _run(temporal_client, SubtitlePrep(region=None))
-    assert "complete_transcript" not in names and "build_review_project" not in names
+    assert "complete_transcript" not in names
+    assert names.index("assemble_script") < names.index("keep_original_dub")
+    assert names.index("layout_captions") < names.index("build_review_project")
     (request,) = requests
     assert request.outcome == "needs_human"
-    assert request.project_key is None and request.render_key is None
+    assert request.project_key == "review/7001/g1/head.json"
+    assert request.render_key is None
     assert "no burned-in subtitles" in request.reasons[0]
-    assert answer.script is None
+    assert answer.script is not None and answer.publish.outcome == "needs_human"
 
 
-async def test_subtitles_nobody_could_read_go_to_a_person(temporal_client: Client):
+async def test_subtitles_nobody_could_read_get_an_empty_project(temporal_client: Client):
     answer, names, seen, requests = await _run(temporal_client, SubtitlePrep(read=0))
-    assert "assemble_script" not in names and "build_review_project" not in names
+    assert "build_review_project" in names
     (request,) = requests
     assert request.outcome == "needs_human"
+    assert request.project_key == "review/7001/g1/head.json"
     assert "no subtitle line could be read" in request.reasons[0]

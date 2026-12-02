@@ -1,3 +1,4 @@
+import subprocess
 from types import SimpleNamespace
 
 import pytest
@@ -8,7 +9,59 @@ from localization.activities import source_evidence as module
 from localization.activities.source_evidence import SourceEvidenceActivity, sample_times
 from localization.agents.localizer import LocalizerDeps
 from localization.contracts.source_evidence import SubtitleReading, SubtitleReadings
-from localization.providers.errors import TransientProviderError
+from localization.providers.errors import PermanentProviderError, TransientProviderError
+
+
+@pytest.fixture
+def video_with_audio_tail(tmp_path):
+    video = tmp_path / "audio-tail.mp4"
+    subprocess.run(
+        [
+            "ffmpeg",
+            "-nostdin",
+            "-v",
+            "error",
+            "-y",
+            "-f",
+            "lavfi",
+            "-i",
+            "testsrc2=size=64x48:rate=25:duration=1",
+            "-f",
+            "lavfi",
+            "-i",
+            "sine=frequency=440:duration=1.05",
+            "-c:v",
+            "libx264",
+            "-c:a",
+            "aac",
+            str(video),
+        ],
+        check=True,
+        capture_output=True,
+    )
+    return video
+
+
+@pytest.mark.parametrize("band", [None, (8, 32)])
+def test_final_sample_uses_last_decodable_frame_when_audio_outlasts_video(
+    video_with_audio_tail, tmp_path, band
+):
+    output = tmp_path / "frame.jpg"
+    # The last frame is at 960 ms; seeking to 990 ms succeeds but emits no JPEG.
+    expected = module.source_frame(video_with_audio_tail, 950, output, band)
+    actual = module.source_frame(video_with_audio_tail, 990, output, band)
+    assert actual == expected
+    assert actual.startswith(b"\xff\xd8")
+    assert not output.exists()
+
+
+def test_missing_frame_outside_video_is_not_replaced_with_an_unrelated_frame(
+    video_with_audio_tail, tmp_path
+):
+    output = tmp_path / "frame.jpg"
+    with pytest.raises(PermanentProviderError, match="no video frame at 1500 ms"):
+        module.source_frame(video_with_audio_tail, 1500, output)
+    assert not output.exists()
 
 
 @pytest.mark.parametrize("start,end", [(0, 1), (100, 122), (24442, 29642), (0, 60000)])

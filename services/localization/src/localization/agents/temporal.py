@@ -350,7 +350,13 @@ async def _localize_window(deps: LocalizerDeps, feedback: Sequence[str]) -> Loca
             # Policy comes from the recorded activity result, never worker environment
             # during replay. Older contexts decode to strict legacy semantics.
             policy = deps.model_copy(update={"contextual": context.contextual})
-            if policy.contextual and workflow.patched("localizer-source-evidence"):
+            # Evidence is read off the run's captured source; a run that captured none
+            # (it makes no review project) is localized from the transcript alone.
+            if (
+                policy.contextual
+                and policy.source_video_key is not None
+                and workflow.patched("localizer-source-evidence")
+            ):
                 source = await workflow.execute_activity(
                     "localizer_source_evidence",
                     policy,
