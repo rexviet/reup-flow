@@ -1,4 +1,5 @@
 import json
+import re
 
 import pytest
 from temporalio.exceptions import WorkflowAlreadyStartedError
@@ -138,7 +139,7 @@ def test_queue_reservations_are_bounded_across_restarts_and_release_on_result(co
 
 def test_unimported_studio_source_is_not_discarded(companion):
     path = companion.repo.folder("7001", 1) / "index.html"
-    source = path.read_text().replace("font:20px/28px", "font:72px/28px")
+    source = re.sub(r"font:\d+px/\d+px", "font:72px/28px", path.read_text(), count=1)
     assert source != path.read_text()
     path.write_text(source)
     before = companion.project("7001", 1)["revision"]

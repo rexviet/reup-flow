@@ -3,16 +3,18 @@ whether the local Studio folder holds unsaved edits. Never materializes anything
 
 import logging
 
-from localization.review_bridge.models import mismatch
+from localization.review_bridge.models import mismatch, only_overruns
 
 log = logging.getLogger("review_worker.scan")
 
 PENDING_SQL = """
-SELECT aweme_id, generation
-  FROM localization.runs
- WHERE status IN ('ready_for_review', 'needs_human')
-   AND project_key = 'review/' || aweme_id || '/g' || generation::text || '/head.json'
- ORDER BY aweme_id, generation
+SELECT r.aweme_id, r.generation, COALESCE(s.audit_cleared, '{}') AS cleared
+  FROM localization.runs r
+  LEFT JOIN localization.review_status s
+    ON s.aweme_id = r.aweme_id AND s.generation = r.generation
+ WHERE r.status IN ('ready_for_review', 'needs_human')
+   AND r.project_key = 'review/' || r.aweme_id || '/g' || r.generation::text || '/head.json'
+ ORDER BY r.aweme_id, r.generation
 """
 
 UPSERT_SQL = """
@@ -26,7 +28,9 @@ ON CONFLICT (aweme_id, generation) DO UPDATE
 """
 
 
-def scan_one(repo, aweme: str, generation: int) -> dict:
+def scan_one(repo, aweme: str, generation: int, cleared=()) -> dict:
+    """`cleared`: lines the review check heard speak within their slot, whose voice file
+    outlasts the caption only by silence; such a line alone is not out of step."""
     # Read-only and only known fields: a newer manifest field must not stop the scan.
     _, project, _ = repo.current(aweme, generation, tolerant=True)
     return {
@@ -34,7 +38,11 @@ def scan_one(repo, aweme: str, generation: int) -> dict:
         "gen": generation,
         "revision": project.revision_id,
         "cues": len(project.cues),
-        "mismatch": sum(1 for cue in project.cues if mismatch(cue)),
+        "mismatch": sum(
+            1
+            for cue in project.cues
+            if mismatch(cue) and not (cue.id in cleared and only_overruns(cue))
+        ),
         "dirty": repo.local_state(aweme, generation, project),
     }
 
@@ -44,7 +52,8 @@ def scan(conn, repo) -> int:
     recorded = 0
     for row in conn.execute(PENDING_SQL).fetchall():
         try:
-            conn.execute(UPSERT_SQL, scan_one(repo, row["aweme_id"], row["generation"]))
+            cleared = set(row.get("cleared") or ())
+            conn.execute(UPSERT_SQL, scan_one(repo, row["aweme_id"], row["generation"], cleared))
             recorded += 1
         except Exception as exc:  # noqa: BLE001
             log.warning(

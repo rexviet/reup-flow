@@ -29,6 +29,7 @@ from localization.review_worker import (
     folder_exports,
     heartbeat,
     posters,
+    review_audit,
     review_scan,
     studio_requests,
     thumbnails,
@@ -65,6 +66,7 @@ class Worker:
         self.export_thread: threading.Thread | None = None
         self.thumb_thread: threading.Thread | None = None
         self.marks_thread: threading.Thread | None = None
+        self.audit_thread: threading.Thread | None = None
         self.marks = watermark_relayout.WatermarkRelayout(
             self.repo, store, cfg.work_root / "marks", threads=cfg.watermark_threads
         )
@@ -140,6 +142,22 @@ class Worker:
             if conn is not None:
                 conn.close()
 
+    def _audit_thread(self) -> None:
+        conn = None
+        try:
+            conn = self.connector(self.cfg)
+            review_audit.audit(conn, self.repo, self._temporal, self.stopping)
+        except Exception as exc:  # noqa: BLE001
+            log.warning("review audit failed: %s", type(exc).__name__)
+        finally:
+            if conn is not None:
+                conn.close()
+
+    async def _temporal(self):
+        from localization.temporal.client import connect as connect_temporal
+
+        return await connect_temporal(self.cfg.temporal_address, self.cfg.temporal_namespace)
+
     def _progress(self, line: str) -> None:
         # Shown on the dashboard with the next heartbeat; a new dict, never a half-written one.
         current = self.current
@@ -208,7 +226,17 @@ class Worker:
             # Before the scan, so that the status it records is the new revision's.
             cover_relayout.relayout(conn, self.repo)
             review_scan.scan(conn, self.repo)
+            self._audit_work()
             self._marks_work()
+
+    def _audit_work(self) -> None:
+        # A fix waits for its revoice (a minute or more): never on the loop, one pass at a time.
+        if self.audit_thread is not None and self.audit_thread.is_alive():
+            return
+        self.audit_thread = threading.Thread(
+            target=self._audit_thread, name="review-audit", daemon=True
+        )
+        self.audit_thread.start()
 
     def _marks_work(self) -> None:
         # Finding watermarks again takes minutes of CPU: never on the loop, never beside a

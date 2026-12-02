@@ -71,15 +71,32 @@ class RevoiceCues(Contract):
     baseRevision: RevisionId
 
 
+def kept_original(cue) -> bool:
+    """A sung line: shown as a caption over the original singing, never voiced. The run
+    leaves it without a voice and with the text it was made with; a line a reviewer has
+    since typed into is not one (its text no longer is what was spoken)."""
+    return cue.clip is None and bool(cue.text_vi.strip()) and cue.text_vi == cue.spoken_text
+
+
+def overruns(cue) -> bool:
+    """The voice file runs past the caption's end (its silent tail included)."""
+    return (
+        cue.clip is not None
+        and cue.audio_start_ms + cue.audio_duration_ms / cue.stretch_ratio > cue.end_ms + 1
+    )
+
+
 def mismatch(cue) -> bool:
+    if kept_original(cue):
+        return False
     return (
         cue.text_vi != cue.spoken_text
         or bool(cue.text_vi.strip()) != (cue.clip is not None)
-        or (
-            cue.clip is not None
-            and (
-                cue.start_ms != cue.audio_start_ms
-                or cue.audio_start_ms + cue.audio_duration_ms / cue.stretch_ratio > cue.end_ms + 1
-            )
-        )
+        or (cue.clip is not None and cue.start_ms != cue.audio_start_ms)
+        or overruns(cue)
     )
+
+
+def only_overruns(cue) -> bool:
+    """The line is out of step only because its voice file is longer than the caption."""
+    return overruns(cue) and not mismatch(cue.model_copy(update={"end_ms": 10**12}))

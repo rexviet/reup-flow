@@ -66,6 +66,9 @@ class WorkerConfig:
     ffmpeg_bin: str | None = None
     # Threads a watermark search matches frames on (WATERMARK_THREADS).
     watermark_threads: int = 4
+    # Where the review check starts the revoice of the lines it fixed (TEMPORAL_ADDRESS).
+    temporal_address: str = "127.0.0.1:7233"
+    temporal_namespace: str = "default"
 
     @classmethod
     def from_environ(cls, env: Mapping[str, str] | None = None) -> "WorkerConfig":
@@ -116,4 +119,6 @@ class WorkerConfig:
             export_root=Path(export) if export else None,
             ffmpeg_bin=ffmpeg or None,
             watermark_threads=settings.watermark_threads,
+            temporal_address=settings.temporal_address,
+            temporal_namespace=settings.temporal_namespace,
         )

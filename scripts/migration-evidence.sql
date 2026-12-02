@@ -136,6 +136,10 @@ BEGIN
       RETURN false;
     WHEN '261122-video-localize-mode.sql' THEN expected := ARRAY[
       'public.videos.localize_mode:text', 'public.videos@videos_localize_mode_check'];
+    WHEN '261201-review-audit.sql' THEN expected := ARRAY[
+      'localization.review_status.audit_notes:jsonb','localization.review_status.audited_revision:text',
+      'localization.review_status.audit_cleared:integer[]',
+      'localization.review_status.audited_at:timestamp with time zone'];
     WHEN '261115-outbox-bypass-skips-grant.sql', '261122-video-localize-mode-grant.sql' THEN
       -- Idempotent grants are safe to actually apply, never infer them from tables.
       RETURN false;
