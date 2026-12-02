@@ -96,11 +96,24 @@ Native preview dùng runtime tại origin Studio cố định trong CSP. Element
 editor ID ổn định; preview, waveform, thumbnail cache và stamp metadata không
 được tính là source edits. HTML/CSS/JSON nguồn và overrides vẫn được theo dõi.
 
+Video ở chế độ **chỉ sub** mặc định dùng chữ **45px**. Video **vừa sub vừa lồng tiếng**
+mặc định dùng **42px ở khung 1080p**, tỉ lệ theo chiều cao ở độ phân giải khác.
+Khi đổi cỡ chữ, generator đo lại cách xuống dòng; lưu phụ đề hoặc tạo lại project giữ mặc định theo chế độ.
+
+Hộp nền mặc định (mọi collection) là dải phụ đề gốc **dời xuống 4%** và **cao 14%** khung
+hình; collection đặt giá trị riêng trong dashboard thì dùng giá trị đó. Phụ đề **không bao giờ
+ra khỏi hộp theo chiều dọc**: mỗi lần hiện tối đa 2 dòng (ít hơn nếu hộp thấp). Câu dài hơn được
+chia thành nhiều lượt hiện nối tiếp trong thời gian của câu, ngắt ở dấu chấm/hỏi/than (rồi dấu
+phẩy, cuối cùng mới tới ranh giới từ); mỗi dòng giữ nguyên câu khi vừa. Thời điểm chuyển lượt chia
+theo độ dài chữ trên đoạn giọng Việt của câu. Lượt đầu giữ ID `cue-<id>`, lượt sau là
+`cue-<id>-p<n>` và nhận cùng chỉnh sửa Studio của câu.
+
 Box mặc định trắng ở alpha 0.25, hiện suốt video, rộng 60% và căn giữa (20% mỗi
-bên). Font là 20px cho khung cao 576px và tỉ lệ theo chiều cao khung (khung 1080px: 38px), để chữ trông cùng độ lớn ở mọi video. Generator đo bằng font đi kèm, xuống dòng và nới box khi
+bên). Generator đo bằng font đi kèm, xuống dòng và nới box theo chiều ngang (tối đa 90%) khi
 câu dài; không tự thu nhỏ chữ. Box chỉ nới trong thời gian câu dài, rồi về 60%; các
 khoảng không có sub vẫn có box, không fade hoặc biến mất.
-Line-height là 28px và viền chữ 4px ở font 20px, cùng tỉ lệ 1,4 và 0,2 lần cỡ chữ ở khung khác (1080px: 53px và 8px).
+Line-height và viền chữ lần lượt bằng 1,4 và 0,2 lần cỡ chữ, làm tròn thành pixel nguyên
+(chữ 42px: dòng 59px, viền 8px; chữ 45px: dòng 63px, viền 9px).
 Viền chữ là `-webkit-text-stroke` (đơn vị px theo tỉ lệ trên, 4px ở font 20px) trong `.caption` ở Code → `index.html`.
 Stroke width trong panel Style của Studio là viền element, không phải viền glyph.
 
@@ -159,6 +172,40 @@ Projection chỉ có một root `index.html`. Bản HTML asset bất biến đư
 chỉ được đổi tên khi checksum khớp tên asset; file bị sửa tay được giữ và báo lỗi.
 History trong object store vẫn nguyên. Dùng launcher để mở project; không mở
 các bản HTML asset như một composition độc lập.
+
+## Kiểm tra sau lồng tiếng (`review_audit`)
+
+Mỗi bản lồng tiếng mới nhất đang chờ duyệt được `reup-review-worker` kiểm tra một lần, trước
+khi người duyệt mở (`services/localization/src/localization/review_worker/review_audit.py`).
+Cách sửa giống vẽ lại khung: ghi một revision mới lên HEAD rồi đọc lại giọng các câu đã đổi
+bằng `RevoiceBatchWorkflow`. Video có chỉnh sửa Studio chưa lưu thì chờ lượt sau.
+
+- **Tự sửa:**
+  - Một câu bị lặp liền nhau (cách dưới 0,1s): giữ giọng câu đầu, xoá các câu thừa. Lỗi này
+    xảy ra khi nhận dạng giọng nói nghe nhầm tiếng hét `啊啊啊`, hoặc khi cùng một câu được
+    lấy cả từ lời nói lẫn phụ đề.
+  - Giọng một câu (tính phần tiếng nói, không tính đuôi lặng) đè lên giọng câu sau quá
+    0,1s: dời câu sau lùi lại nếu còn chỗ.
+  - Câu ngắn bị lồng giọng nằm sát một bài hát (từ 3 câu hát liền nhau trở lên): chuyển
+    thành lời hát, giữ phụ đề và tiếng hát gốc.
+- **Ghi lại để nghe:** chồng tiếng không đủ chỗ dời; câu lặp có khoảng nghỉ; câu lồng giọng
+  nằm giữa bài hát; câu hát đứng lẻ (thường là thoại có nhạc nền bị nhận nhầm là hát); các
+  câu đã chuyển thành lời hát.
+
+Kết quả nằm trong `localization.review_status` (`audit_notes`, `audit_cleared`) và hiện ở mục
+**Lưu ý khi duyệt** của trang video. Số "cue lệch" không tính câu hát (phụ đề hiện trên tiếng
+hát gốc). Nó cũng không tính câu mà bước kiểm tra đã đo được chỉ dư đuôi lặng của file giọng.
+
+Bước `detect_singing` lúc localize quyết định câu nào giữ tiếng gốc. Quy tắc: giọng nói thì
+lồng, giọng hát (kể cả rap) thì chỉ phụ đề. Một câu chỉ giữ tiếng gốc khi đủ cả ba điều:
+model âm thanh (`SINGING_MODEL`) nghe là hát; nằm trong đoạn từ 3 câu hát liền nhau trở lên;
+và khi đọc câu chữ cùng các câu xung quanh, model văn bản (`LOCALIZER_MODEL`) thấy đó là lời
+bài hát chứ không phải nhân vật nói đè lên nhạc (gọi tên, hỏi đáp, ra lệnh). Câu hát đứng lẻ
+và câu thoại chen vào bài hát đều được lồng giọng. Đo cao độ (giữ nốt) đã thử và bỏ vì rap
+không giữ nốt và hai giọng chồng nhau làm sai kết quả.
+
+Khi trộn âm thanh, các đoạn giữ tiếng hát gốc cách nhau dưới 1,5s (không có câu lồng giọng ở
+giữa) được nối thành một, nên bài hát không bị hụt giữa các câu.
 
 ## Render bản cuối trên máy (`reup-review-worker`)
 

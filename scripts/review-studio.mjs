@@ -245,13 +245,69 @@ export async function acquireLock(path, inspect) {
   return handle;
 }
 
+// The usable area (below the menu bar, above the Dock) as "left top right bottom".
+const SCREEN_AREA = `ObjC.import('AppKit');
+const screens = $.NSScreen.screens.js, primaryHeight = screens[0].frame.size.height;
+const chrome = Application('Google Chrome');
+const wins = chrome.windows();
+const home = wins.find((w) => { try { return /:5173\\b/.test(w.activeTab.url()); } catch { return false; } }) || wins[0];
+let cx = 0, cy = 0;
+if (home) { const b = home.bounds(); cx = b.x + b.width / 2; cy = b.y + b.height / 2; }
+const rect = (s) => { const a = s.visibleFrame, f = s.frame;
+  return { l: f.origin.x, r: f.origin.x + f.size.width, t: primaryHeight - (f.origin.y + f.size.height), b: primaryHeight - f.origin.y, a }; };
+const hit = screens.find((s) => { const r = rect(s); return cx >= r.l && cx < r.r && cy >= r.t && cy < r.b; }) || screens[0];
+const area = hit.visibleFrame;
+[area.origin.x, primaryHeight - (area.origin.y + area.size.height),
+ area.origin.x + area.size.width, primaryHeight - area.origin.y].map(Math.round).join(' ')`;
+
+// AppleScript: one Chrome window per URL, stacked top to bottom in equal bands of the area
+// "left top right bottom". The four numbers are already checked to be integers and go into
+// the source (a negative one would be read by osascript as an option if sent as an argument);
+// the URLs arrive as argv, never as source.
+export const splitScript = ([l, t, r, b]) => `on run argv
+  set n to count of argv
+  set band to (${b} - (${t})) div n
+  tell application "Google Chrome"
+    activate
+    repeat with i from 1 to n
+      set w to make new window
+      set bounds of w to {${l}, ${t} + (i - 1) * band, ${r}, ${t} + i * band}
+      set URL of active tab of w to (item i of argv)
+    end repeat
+  end tell
+end run`;
+
+const asLines = (script) => script.split('\n').flatMap((line) => ['-e', line]);
+
+/**
+ * Open the pages as stacked windows, the first above the second, so the Studio and the
+ * subtitle review can be edited side by side. If Chrome cannot be driven (not installed,
+ * automation not allowed, no answer in time) they open the plain way, as tabs in the
+ * default browser.
+ */
+export async function openSplit(urls, run = exec) {
+  try {
+    // macOS asks once whether this process may control Chrome; unanswered, osascript would
+    // wait forever, so each call is cut off.
+    const { stdout } = await run('osascript', ['-l', 'JavaScript', '-e', SCREEN_AREA], {
+      timeout: 10000,
+    });
+    const area = String(stdout).trim().split(' ');
+    if (area.length !== 4 || !area.every((n) => /^-?\d+$/.test(n)))
+      throw new Error('Unreadable screen area');
+    await run('osascript', [...asLines(splitScript(area)), ...urls], { timeout: 20000 });
+  } catch {
+    await run('open', urls);
+  }
+}
+
 async function openPages(aweme, generation) {
   const { stdout } = await exec('docker', composeArgs(aweme, generation), {
     cwd: ROOT,
     maxBuffer: 8192,
   });
   const result = launchResponse(stdout, aweme, generation);
-  await exec('open', [
+  await openSplit([
     `http://127.0.0.1:${PORT}`,
     `http://127.0.0.1:3310/#${result.grant}`,
   ]);
@@ -375,7 +431,7 @@ export async function main(args) {
       }),
       { mode: 0o600 },
     );
-    await exec('open', [
+    await openSplit([
       `http://127.0.0.1:${PORT}`,
       `http://127.0.0.1:3310/#${grant}`,
     ]);

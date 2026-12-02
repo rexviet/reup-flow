@@ -139,7 +139,7 @@ class Settings(BaseSettings):
     llm_concurrency: Concurrency = 8
     io_concurrency: Concurrency = 2
     voice_check_concurrency: Concurrency = 2
-    max_open_workflows: Concurrency = 10
+    max_open_workflows: Concurrency = 5
     outbox_max_attempts: Concurrency = 5
 
     langfuse_host: str | None = None

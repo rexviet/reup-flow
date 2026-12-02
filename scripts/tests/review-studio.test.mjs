@@ -18,6 +18,8 @@ import {
   matches,
   acquireLock,
   launchResponse,
+  openSplit,
+  splitScript,
 } from '../review-studio.mjs';
 
 test('numeric identities, argv launch and path escape rejection', async () => {
@@ -114,4 +116,38 @@ test('malformed launch response never echoes its pipe contents', () => {
   assert.throws(() => launchResponse('not-json-sensitive-pipe', '7001', '1'),
     error => error.message === 'Invalid bridge launch response');
   assert.throws(() => launchResponse('null', '7001', '1'), /Invalid bridge launch response/);
+});
+
+test('the two pages open as stacked Chrome windows, the URLs passed as argv only', async () => {
+  const calls = [];
+  const urls = ['http://127.0.0.1:3002', 'http://127.0.0.1:3310/#grant'];
+  await openSplit(urls, async (cmd, args) => {
+    calls.push([cmd, args]);
+    return { stdout: '-570 -1440 2870 0\n' };
+  });
+  assert.equal(calls.length, 2);
+  assert.ok(calls.every(([cmd]) => cmd === 'osascript'));
+  const split = calls[1][1];
+  assert.deepEqual(split.slice(-2), urls);
+  assert.ok(!splitScript([0, 38, 1679, 1084]).includes('127.0.0.1'), 'the script must not embed a URL');
+});
+
+test('when Chrome cannot be driven the pages open the plain way', async () => {
+  const calls = [];
+  const urls = ['http://127.0.0.1:3002', 'http://127.0.0.1:3310/#grant'];
+  await openSplit(urls, async (cmd, args) => {
+    calls.push([cmd, args]);
+    if (cmd === 'osascript') throw new Error('not allowed');
+  });
+  assert.deepEqual(calls.map(([cmd]) => cmd), ['osascript', 'open']);
+  assert.deepEqual(calls[1][1], urls);
+});
+
+test('an unreadable screen area falls back to the plain open', async () => {
+  const calls = [];
+  await openSplit(['a', 'b'], async (cmd) => {
+    calls.push(cmd);
+    return { stdout: 'garbage' };
+  });
+  assert.deepEqual(calls, ['osascript', 'open']);
 });
