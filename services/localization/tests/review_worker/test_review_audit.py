@@ -195,3 +195,41 @@ def test_auditing_a_project_reaches_its_plan() -> None:
 
     record = asyncio.run(Auditor(Repo(), None, None).audit_one("a", 1))
     assert record == {"revision": "r1", "notes": [], "cleared": []}
+
+
+def test_a_loud_voice_with_no_line_over_it_is_found() -> None:
+    import numpy as np
+
+    from localization.review_worker.review_audit import VOICED_RATE, voiced_without_line
+
+    # Ten seconds: a voice from 1 s to 3 s under a line, and from 5 s to 8 s with none.
+    samples = np.full(10 * VOICED_RATE, 1e-4, dtype=np.float32)
+    samples[1 * VOICED_RATE : 3 * VOICED_RATE] = 0.3
+    samples[5 * VOICED_RATE : 8 * VOICED_RATE] = 0.3
+    found = voiced_without_line(samples, [cue(0, 1000, 3000, "a")])
+    assert found == [(5000, 8000)]
+    # A line over part of it leaves less than a second and a half: nothing to note.
+    assert voiced_without_line(samples, [cue(0, 1000, 3000, "a"), cue(1, 5000, 6800, "b")]) == []
+
+
+def test_only_words_count_not_cries() -> None:
+    from localization.review_worker.review_audit import words_of
+
+    assert words_of("啊啊啊啊 嗯") == ""
+    assert words_of("yeah yeah oh") == ""
+    assert words_of("妈妈若我没成为谁的偶像") == "妈妈若我没成为谁的偶像"
+    assert words_of("Black glass, low bass") == "Black glass, low bass"
+    # Made up on applause: not the video's language.
+    assert words_of("Thank you.", "zh") == ""
+    assert words_of("감사합니다.", "zh") == ""
+    assert words_of("修车\ufffd车", "zh") == ""
+    assert words_of("师兄回来了 师兄", "zh") == "师兄回来了 师兄"
+
+
+def test_the_language_is_told_from_the_letters() -> None:
+    from localization.review_worker.review_audit import written_in
+
+    assert written_in("沒人看過他日記 how to join") == "zh"
+    assert written_in("걱정 마세요 다음 달") == "ko"
+    assert written_in("ノーゲーム 今日は") == "ja"
+    assert written_in("yeah") is None

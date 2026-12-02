@@ -17,7 +17,10 @@ read and:
   no room to fix, are listed with their time;
 - two lines next to each other that share a sentence (a stretch with no speech, such as a
   sign read off the screen, filled from its neighbours) are listed for the reviewer to decide,
-  not changed.
+  not changed;
+- a stretch where the original voice is loud but no line is (speech recognition missed a
+  lyric or a line) is heard again, and listed with the words heard: with no line there the
+  mix drops the original voice, so the song sounds quieter than the source.
 
 The fixes are one new revision (like a cover relayout) and one batch revoice of the lines
 whose voice changed. The notes, and the lines whose voice file only outlasts its caption by
@@ -32,10 +35,13 @@ import io
 import json
 import logging
 import re
+import tempfile
 import uuid
 import wave
 from dataclasses import dataclass, field
 from datetime import timedelta
+
+import numpy as np
 
 from localization.activities.detect_singing import (
     MIN_SINGING_MS,
@@ -43,6 +49,9 @@ from localization.activities.detect_singing import (
     SUNG_NEIGHBOUR_MS,
     song_lines,
 )
+from localization.activities.ffmpeg import run_ffmpeg
+from localization.activities.localizer_ports import read_transcript_document
+from localization.providers.errors import ProviderError
 from localization.review_bridge.models import (
     RevoiceCues,
     kept_original,
@@ -51,6 +60,7 @@ from localization.review_bridge.models import (
 )
 from localization.review_bridge.repository import Conflict
 from localization.review_bridge.visual import capture_visual
+from localization.storage.object_store import ArtifactMissingError
 
 log = logging.getLogger("review_worker.review_audit")
 
@@ -79,6 +89,27 @@ ECHO_MIN_CHARS = 6
 WINDOW_MS = 10
 SILENT = 0.06
 REVOICE_TIMEOUT = timedelta(minutes=20)
+# The original voice with no line over it: 100 ms frames of the separated vocals within
+# 15 dB of the track's usual loud level (its 90th percentile), joined across pauses under
+# 300 ms; stretches of 1.5 s or more outside every line (and 200 ms around each) are heard
+# again. Words other than cries (啊, 嗯…) make the stretch a note.
+VOICED_FRAME_MS = 100
+VOICED_RATE = 16000
+VOICED_RANGE_DB = 15.0
+VOICED_JOIN_MS = 300
+VOICED_MIN_MS = 1500
+LINE_MARGIN_MS = 200
+CRIES = re.compile(
+    r"(?:[\s啊阿嗯哦噢呀哈嘿呃唔喔诶欸,.!?，。！？…~、-]|\b(?:ah|oh|yeah|hey|ha|yo)\b)+",
+    re.IGNORECASE,
+)
+MIN_HEARD_CHARS = 3
+# The letters a language is written in, for the words heard to count.
+SCRIPTS = {
+    "zh": r"[\u4e00-\u9fff]",
+    "ja": r"[\u3040-\u30ff\u4e00-\u9fff]",
+    "ko": r"[\uac00-\ud7af]",
+}
 
 AWAITING_SQL = """
 SELECT r.aweme_id, r.generation
@@ -348,6 +379,64 @@ def plan(cues, speech_of, duration_ms: int) -> Audit:
     return audit
 
 
+def voiced_without_line(samples: np.ndarray, cues) -> list[tuple[int, int]]:
+    """The stretches (start and end in ms) where the mono vocals `samples` at `VOICED_RATE`
+    are loud and no line is."""
+    n = VOICED_RATE * VOICED_FRAME_MS // 1000
+    if len(samples) < n:
+        return []
+    frames = samples[: len(samples) // n * n].reshape(-1, n).astype(np.float64)
+    db = 10 * np.log10((frames**2).mean(axis=1) + 1e-12)
+    loud = np.percentile(db, 90)
+    voiced: list[tuple[int, int]] = []
+    for index in np.flatnonzero(db > loud - VOICED_RANGE_DB):
+        start, end = int(index) * VOICED_FRAME_MS, (int(index) + 1) * VOICED_FRAME_MS
+        if voiced and start - voiced[-1][1] < VOICED_JOIN_MS:
+            voiced[-1] = (voiced[-1][0], end)
+        else:
+            voiced.append((start, end))
+    lines = sorted((c.start_ms - LINE_MARGIN_MS, c.end_ms + LINE_MARGIN_MS) for c in cues)
+    found = []
+    for start, end in voiced:
+        pieces = [(start, end)]
+        for line_start, line_end in lines:
+            pieces = [
+                part
+                for a, b in pieces
+                for part in (
+                    [(a, b)]
+                    if line_end <= a or line_start >= b
+                    else [(a, line_start), (line_end, b)]
+                )
+                if part[1] - part[0] > 0
+            ]
+        found += [(a, b) for a, b in pieces if b - a >= VOICED_MIN_MS]
+    return found
+
+
+def written_in(text: str) -> str | None:
+    """The language most of `text` is written in, of those in `SCRIPTS`; kana before Han,
+    which Japanese shares."""
+    counts = {
+        "ko": len(re.findall(SCRIPTS["ko"], text)),
+        "ja": len(re.findall(r"[\u3040-\u30ff]", text)) * 3,
+        "zh": len(re.findall(SCRIPTS["zh"], text)),
+    }
+    best = max(counts, key=lambda k: counts[k])
+    return best if counts[best] >= MIN_HEARD_CHARS else None
+
+
+def words_of(text: str, language: str | None = None) -> str:
+    """What was heard, empty when it is only cries or not in the video's language: on
+    applause or music the recognizer makes up stock phrases ("Thank you.", "감사합니다")."""
+    text = text.strip()
+    if "\ufffd" in text:
+        return ""
+    script = SCRIPTS.get((language or "").split("-")[0])
+    letters = re.findall(script, text) if script else CRIES.sub("", text)
+    return text if len(letters) >= MIN_HEARD_CHARS else ""
+
+
 def edited(cue, text: str, start: int, end: int):
     """The cue as a reviewer's save would leave it (see Service.save_edits)."""
     return cue.model_copy(
@@ -383,10 +472,69 @@ def needs_voice(cue) -> bool:
 
 
 class Auditor:
-    def __init__(self, repo, service, temporal):
+    def __init__(self, repo, service, temporal, stt=None):
         self.repo = repo
         self.service = service
         self.temporal = temporal
+        self.stt = stt
+
+    def source_language(self, project) -> str | None:
+        """The language the run heard the video in."""
+        prefix = f"work/{project.aweme_id}/g{project.generation}/r0/"
+        for name in ("transcript.singing.json", "transcript.json"):
+            try:
+                doc = read_transcript_document(self.repo.store, prefix + name)
+            except ArtifactMissingError:
+                continue
+            return doc.language or written_in(" ".join(s.text for s in doc.segments))
+        return None
+
+    async def missed_words(self, project) -> list[dict]:
+        """Notes for the stretches where the original voice speaks or sings with no line."""
+        if self.stt is None:
+            return []
+        data = await asyncio.to_thread(self.repo.read_asset, project.vocals)
+        with tempfile.NamedTemporaryFile(suffix=".wav") as vocals:
+            vocals.write(data)
+            vocals.flush()
+            decoded = await asyncio.to_thread(
+                run_ffmpeg,
+                ["-i", vocals.name, "-ac", "1", "-ar", str(VOICED_RATE), "-f", "f32le", "-"],
+            )
+        samples = np.frombuffer(decoded.stdout, dtype=np.float32)
+        language = await asyncio.to_thread(self.source_language, project)
+        notes = []
+        for start, end in voiced_without_line(samples, project.cues):
+            begin = start * VOICED_RATE // 1000
+            stop = end * VOICED_RATE // 1000
+            wav = io.BytesIO()
+            with wave.open(wav, "wb") as out:
+                out.setnchannels(1)
+                out.setsampwidth(2)
+                out.setframerate(VOICED_RATE)
+                out.writeframes(
+                    (np.clip(samples[begin:stop], -1, 1) * 32767).astype(np.int16).tobytes()
+                )
+            try:
+                heard = await self.stt.transcribe(
+                    wav.getvalue(), language=language, pin_language=language is not None
+                )
+            except ProviderError as exc:
+                # A cry or a breath can make the recognizer fail: that stretch has no words.
+                log.info("missed words at %s not heard: %s", mmss(start), exc)
+                continue
+            words = words_of(" ".join(seg.text for seg in heard.segments), language)
+            if words:
+                notes.append(
+                    {
+                        "kind": "check",
+                        "at_ms": start,
+                        "text": f"Từ {mmss(start)} đến {mmss(end)} bản gốc có lời “{words}” "
+                        "nhưng không có dòng nào, nên tiếng gốc ở đó bị mất (nhạc nghe nhỏ "
+                        "hơn bản gốc). Thêm dòng cho lời này.",
+                    }
+                )
+        return notes
 
     async def audit_one(self, aweme: str, generation: int) -> dict | None:
         """The record to write, or None when the project must wait for the next scan."""
@@ -403,6 +551,13 @@ class Auditor:
             return sizes[cue.id]
 
         audit = await asyncio.to_thread(plan, project.cues, speech_of, project.duration_ms)
+        try:
+            audit.notes = sorted(
+                audit.notes + await self.missed_words(project), key=lambda n: n["at_ms"]
+            )
+        except Exception as exc:  # noqa: BLE001
+            log.warning("review audit %s/g%s: missed words not checked: %s",
+                        aweme, generation, type(exc).__name__)  # fmt: skip
         revision = project.revision_id
         if audit.edits or audit.sung:
             revision = await self._fix(aweme, generation, project, etag, audit)
@@ -464,6 +619,18 @@ class Auditor:
         return result.get("revision", candidate.revision_id)
 
 
+def _stt():
+    """The speech recognizer that hears missed words again, or None when none is set."""
+    from localization.config import load_settings
+    from localization.providers.openai_stt import OpenAICompatStt
+
+    try:
+        return OpenAICompatStt.from_settings(load_settings())
+    except Exception as exc:  # noqa: BLE001
+        log.warning("review audit: missed words not checked, no speech recognizer: %s", exc)
+        return None
+
+
 async def _run(conn, repo, connect_temporal, stopping) -> int:
     from localization.review_bridge.service import Service
 
@@ -471,7 +638,7 @@ async def _run(conn, repo, connect_temporal, stopping) -> int:
     if not rows:
         return 0
     temporal = await connect_temporal()
-    auditor = Auditor(repo, Service(repo, temporal), temporal)
+    auditor = Auditor(repo, Service(repo, temporal), temporal, _stt())
     done = 0
     for row in rows:
         if stopping is not None and stopping.is_set():
