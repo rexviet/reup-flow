@@ -26,17 +26,32 @@ from localization.storage.object_store import ArtifactMissingError
 PROMPT_VERSION = "source-subtitles-2"
 
 
-def sample_times(start_ms: int, end_ms: int) -> tuple[int, ...]:
-    """Sample changing subtitles across a speech span, not just one middle frame."""
-    duration = max(1, end_ms - start_ms)
-    count = min(8, max(1, math.ceil(duration / 700)))
+# Burned-in subtitles do not follow the speech exactly: on real sources they appear
+# 0.2-0.3 s after the words start and stay up ~0.6 s after they end, so a short line's
+# middle frame often shows no subtitle at all. The window starts a little before the
+# speech, runs on past its end, and is sampled densely enough that a subtitle shown for
+# half a second is still caught.
+SUBTITLE_LEAD_MS = 200
+SUBTITLE_LINGER_MS = 600
+SAMPLE_STEP_MS = 300
+MAX_SAMPLES = 8
+
+
+def sample_times(
+    start_ms: int, end_ms: int, video_duration_ms: int | None = None
+) -> tuple[int, ...]:
+    """Frame times to read for a speech span: every ~0.3 s from just before the speech
+    to well after it (at most eight), kept inside the video when its length is known."""
+    first = max(0, start_ms - SUBTITLE_LEAD_MS)
+    last = max(end_ms, start_ms + 1) - 1 + SUBTITLE_LINGER_MS
+    if video_duration_ms:
+        last = min(last, video_duration_ms - 1)
+    last = max(first, last)
+    span = last - first
+    count = min(MAX_SAMPLES, max(1, math.ceil(span / SAMPLE_STEP_MS) + 1))
     if count == 1:
-        return (start_ms + duration // 2,)
-    padding = min(100, duration // 4)
-    first, last = start_ms + padding, end_ms - 1 - padding
-    return tuple(
-        dict.fromkeys(first + round((last - first) * index / (count - 1)) for index in range(count))
-    )
+        return (first + span // 2,)
+    return tuple(dict.fromkeys(first + round(span * index / (count - 1)) for index in range(count)))
 
 
 def subtitle_band(subtitles: SubtitleDocument) -> tuple[int, int] | None:
@@ -137,10 +152,11 @@ class SourceEvidenceActivity:
                 read_subtitle_document, self.store, deps.subtitle_key
             )
             band = subtitle_band(subtitles)
+            video_duration_ms = getattr(subtitles, "duration_ms", None)
             semaphore = asyncio.Semaphore(4)
 
             async def read(segment):
-                times = sample_times(segment.start_ms, segment.end_ms)
+                times = sample_times(segment.start_ms, segment.end_ms, video_duration_ms)
                 identity = json.dumps(
                     [
                         PROMPT_VERSION,
@@ -163,9 +179,20 @@ class SourceEvidenceActivity:
                 async with semaphore:
                     samples = []
                     for time_ms in times:
-                        frame = await run_blocking(
-                            source_frame, video, time_ms, root / f"{segment.id}-{time_ms}.jpg", band
-                        )
+                        try:
+                            frame = await run_blocking(
+                                source_frame,
+                                video,
+                                time_ms,
+                                root / f"{segment.id}-{time_ms}.jpg",
+                                band,
+                            )
+                        except PermanentProviderError:
+                            # Past the speech the frames only catch a late subtitle; when
+                            # the video ends first there is nothing there to read.
+                            if time_ms < segment.end_ms or not samples:
+                                raise
+                            break
                         samples.append((time_ms, frame))
                     result = await self.reader.read_subtitles(samples)
                     # Repeated frames supply no new words. Preserve the first timestamp

@@ -65,14 +65,74 @@ def test_missing_frame_outside_video_is_not_replaced_with_an_unrelated_frame(
 
 
 @pytest.mark.parametrize("start,end", [(0, 1), (100, 122), (24442, 29642), (0, 60000)])
-def test_samples_cover_changing_lines_and_stay_inside_segment(start, end):
+def test_samples_are_ordered_bounded_and_span_the_whole_line(start, end):
     times = sample_times(start, end)
     assert 1 <= len(times) <= 8
     assert list(times) == sorted(set(times))
-    assert all(start <= time < end for time in times)
-    if end - start > 2000:
-        assert times[0] < start + (end - start) * 0.2
-        assert times[-1] > start + (end - start) * 0.8
+    assert times[0] <= start + 200 and times[-1] >= end - 1
+    assert all(start - 200 <= time <= end + 600 for time in times)
+
+
+# Speech spans from real transcripts and when their burned-in subtitle was on screen
+# (checked frame by frame): the subtitle starts after the words and outlasts them.
+@pytest.mark.parametrize(
+    "start,end,shown_from,shown_to",
+    [
+        (32594, 32994, 32840, 33340),  # 可以: one middle frame (32794) was before it
+        (7034, 7374, 7280, 8030),  # 有鸡
+        (212314, 212634, 212810, 214060),  # 好吧 词曲人能写我名字吗
+        (30170, 31410, 30670, 31170),  # 这么认真: two end frames straddled it
+    ],
+)
+def test_a_subtitle_that_lags_the_speech_is_still_sampled(start, end, shown_from, shown_to):
+    times = sample_times(start, end)
+    assert any(shown_from <= time <= shown_to for time in times)
+
+
+def test_samples_stay_inside_a_video_of_known_length():
+    times = sample_times(9500, 9900, video_duration_ms=10000)
+    assert times[-1] == 9999 and len(times) <= 8
+
+
+async def test_a_trailing_sample_past_the_end_of_the_video_is_dropped(review_store, monkeypatch):
+    class Reader:
+        model_id = "vision-model"
+        seen = []
+
+        async def read_subtitles(self, samples):
+            self.seen = [time for time, _ in samples]
+            return SubtitleReadings(readings=(SubtitleReading(time_ms=samples[0][0], text="完"),))
+
+    def frame(_video, time_ms, *_):
+        if time_ms > 1000:
+            raise PermanentProviderError(f"source frame: no video frame at {time_ms} ms")
+        return b"frame"
+
+    deps = LocalizerDeps(
+        aweme_id="7001",
+        workflow_id="source-tail",
+        channel_id="chan_1",
+        transcript_key="work/7001/g2/r0/transcript.json",
+        subtitle_key="work/7001/g2/r0/subtitles.json",
+        source_video_key="work/7001/g2/r0/source.mp4",
+        syllables_per_sec=4,
+        segment_count=1,
+        contextual=True,
+    )
+    review_store.put_bytes(deps.source_video_key, b"source")
+    monkeypatch.setattr(
+        module,
+        "read_transcript_document",
+        lambda *_: SimpleNamespace(segments=[SimpleNamespace(id=0, start_ms=500, end_ms=1000)]),
+    )
+    monkeypatch.setattr(module, "read_subtitle_document", lambda *_: SimpleNamespace(region=None))
+    monkeypatch.setattr(module, "source_frame", frame)
+    reader = Reader()
+    result = await ActivityEnvironment().run(
+        SourceEvidenceActivity(review_store, reader).collect, deps
+    )
+    assert [r.text for r in result.evidence[0].readings] == ["完"]
+    assert reader.seen and max(reader.seen) <= 1000
 
 
 async def test_evidence_is_generation_scoped_cached_and_keeps_multiple_source_lines(
