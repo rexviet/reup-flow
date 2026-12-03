@@ -155,6 +155,29 @@ async def test_a_text_that_is_already_cached_is_not_sent_to_the_provider_again(
     assert tts.total == 1
 
 
+async def test_the_voice_never_says_an_unvoiced_word_and_the_clip_is_of_what_it_says(
+    store: ObjectStore,
+) -> None:
+    tts = FakeTts()
+    synth = Synthesizer(store, tts, model="tts-1")
+    clip = await synth.clip(VOICE, None, "Vậy mà cô ấy bày mưu giết tôi.")
+    assert dict(tts.calls) == {"Vậy mà cô ấy bày mưu, tôi.": 1}
+    assert clip.hash == synth.hash_of(VOICE, None, "Vậy mà cô ấy bày mưu giết tôi.")
+    assert clip.hash == synth.hash_of(VOICE, None, "Vậy mà cô ấy bày mưu, tôi.")
+    meta = store.metadata(clip.key)
+    assert meta is not None
+    assert base64.b64decode(meta[META_TEXT]).decode() == "Vậy mà cô ấy bày mưu, tôi."
+
+
+async def test_a_line_of_only_unvoiced_words_is_a_short_silence_and_no_provider_call(
+    store: ObjectStore,
+) -> None:
+    tts = FakeTts()
+    clip = await Synthesizer(store, tts, model="tts-1").clip(VOICE, None, "Giết!")
+    assert tts.total == 0
+    assert clip.duration_ms == pytest.approx(synthesize_module.UNVOICED_LINE_MS, abs=30)
+
+
 class SlowTts(FakeTts):
     async def synthesize(self, text, voice):
         await asyncio.sleep(0.2)

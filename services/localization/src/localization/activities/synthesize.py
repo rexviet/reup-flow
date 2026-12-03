@@ -13,8 +13,10 @@ import asyncio
 import base64
 import contextlib
 import hashlib
+import io
 import json
 import tempfile
+import wave
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
 from pathlib import Path
@@ -33,6 +35,7 @@ from localization.observability.tracing import tag_session
 from localization.providers.base import SttProvider, TtsProvider
 from localization.storage.object_store import ObjectStore, tts_cache_key
 from localization.text.pieces import CLAUSE_PIECE_CHARS, MAX_PIECE_CHARS
+from localization.text.unvoiced import voiced_text
 from localization.text.word_coverage import is_lost, lost_words
 
 # S3 keeps user metadata in one 2 KiB header; the text goes in as base64.
@@ -67,6 +70,22 @@ MIN_JUDGED_CHARS = 8
 # Requests for one line before a clip still too short fails the activity (which Temporal
 # retries); a short clip is never stored.
 SHORT_CLIP_ATTEMPTS = 3
+
+
+# A line with nothing left to say once its unvoiced words are left out is this much silence.
+UNVOICED_LINE_MS = 400
+SILENT_SAMPLE_RATE = 24000
+
+
+def silent_wav(duration_ms: int) -> bytes:
+    """A mono 16-bit WAV of silence."""
+    buffer = io.BytesIO()
+    with wave.open(buffer, "wb") as out:
+        out.setnchannels(1)
+        out.setsampwidth(2)
+        out.setframerate(SILENT_SAMPLE_RATE)
+        out.writeframes(b"\x00\x00" * (SILENT_SAMPLE_RATE * duration_ms // 1000))
+    return buffer.getvalue()
 
 
 def too_short(text_vi: str, duration_ms: int) -> bool:
@@ -203,7 +222,10 @@ class Synthesizer:
         self._in_flight: dict[str, asyncio.Future[Clip]] = {}
 
     def hash_of(self, voice: VoiceRef, engine: str | None, text_vi: str) -> str:
-        return tts_hash(self._resolve(voice), model=self._model, engine=engine, text_vi=text_vi)
+        # The clip is of the words the voice says (see `text.unvoiced`), so is its identity.
+        return tts_hash(
+            self._resolve(voice), model=self._model, engine=engine, text_vi=voiced_text(text_vi)
+        )
 
     async def cached(self, voice: VoiceRef, engine: str | None, text_vi: str) -> Clip | None:
         digest = self.hash_of(voice, engine, text_vi)
@@ -229,6 +251,8 @@ class Synthesizer:
         workers speaking one new text at once can both ask. That costs a call and
         nothing else: the clip is the same and is written whole.)"""
         voice = self._resolve(voice)
+        # The caption keeps every word; the voice leaves out the unvoiced ones.
+        text_vi = voiced_text(text_vi)
         digest = tts_hash(voice, model=self._model, engine=engine, text_vi=text_vi)
         flight = self._in_flight.get(digest)
         if flight is None:
@@ -329,6 +353,9 @@ class Synthesizer:
         line of one piece is the provider's audio as it came. The pieces are asked
         for one after another: the voice server is one GPU, already shared by the
         activities running side by side. Any piece failing fails the line."""
+        if not text_vi:
+            # A line made only of unvoiced words: a pause where it was, nothing said.
+            return silent_wav(UNVOICED_LINE_MS)
         pieces = split_line(text_vi, max_chars) or [Piece(text_vi, 0)]
         with provider_errors():
             wavs = [await self._tts.synthesize(piece.text, voice) for piece in pieces]
