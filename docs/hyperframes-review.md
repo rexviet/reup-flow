@@ -30,6 +30,12 @@ có thể tạo retry trong khi request trước chưa kết thúc. Activity syn
 heartbeat và có budget 30 phút; HTTP 4xx/5xx giữ phân loại cũ. Giá trị TTS bị chặn
 trên 1500 giây để còn thời gian xử lý/cancel trong activity, không phải chờ vô hạn.
 
+Dubber mặc định khai báo tối đa 32.768 token cho mỗi câu trả lời của model, kể cả
+chế độ tools/code. Nếu không khai báo, nhà cung cấp có thể giữ chỗ 65.536 token
+và trả HTTP 402 dù câu trả lời thực tế rất ngắn. Giới hạn nhỏ hơn theo số câu ở
+chế độ single vẫn được ưu tiên; số lượt gọi và kiểm tra đủ câu giữ nguyên. Source:
+[`llm.py`](../services/localization/src/localization/providers/llm.py).
+
 Cần chứng minh native Studio bind loopback, reject exact Host/Origin không hợp lệ,
 lưu style/SRT và đóng/mở lại không mất thay đổi; sau đó chạy dedicated fixture trong
 [kiểm tra live companion](review-companion.md#kiểm-tra). Fixture phải chứng minh câu

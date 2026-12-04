@@ -21,6 +21,11 @@ Role = Literal["localizer", "dubber", "reviewer", "judge"]
 # runaway fails and is asked again.
 REQUEST_TIMEOUT_SECONDS = 180.0
 
+# Tool/code Dubber calls have no per-line answer cap. Without a declared maximum,
+# the provider can reserve 65,536 output tokens and reject even a short response
+# for insufficient credits. A call-specific cap (used by single mode) still wins.
+DUBBER_RESPONSE_TOKEN_CAP = 32768
+
 
 def openrouter_client(
     recorder: Recorder | None = None, *, timeout: float = REQUEST_TIMEOUT_SECONDS
@@ -63,4 +68,8 @@ def model_for(
         timeout=httpx.Timeout(timeout, connect=5),
         max_retries=0,
     )
-    return OpenAIChatModel(name, provider=OpenAIProvider(openai_client=client))
+    return OpenAIChatModel(
+        name,
+        provider=OpenAIProvider(openai_client=client),
+        settings={"max_tokens": DUBBER_RESPONSE_TOKEN_CAP} if role == "dubber" else None,
+    )
