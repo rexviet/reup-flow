@@ -163,6 +163,13 @@ quả giống nhau (SNR 98 đến 100 dB khi tắt dịch ngẫu nhiên).
 
 ## Chạy tuần tự các video đang giữ
 
+Nếu cần duyệt thử một tập trước khi xử lý cả bộ, chỉ nhập tập thử vào `videos` và outbox.
+Các file còn lại giữ ngoài hệ thống cho tới khi được duyệt: `held` không phải cổng duyệt khi
+hàng đợi tự động bên dưới đang bật. Nguồn ngoài Douyin được lưu dưới `source/` và nhập với
+collection thủ công, ID nguồn cùng số tập rõ ràng; cần sao lưu database trước khi nhập.
+Khi xử lý Nhu Nhu, áp dụng [hồ sơ dịch và lồng tiếng của bộ phim](nhu-nhu-localization.md)
+trước khi nhập hoặc xử lý tập tiếp theo.
+
 Video `held` được thả vào localization từng cái một, và không có tiến trình nào polling: migration
 `261113-sequential-queue` đặt trigger trong Postgres. Khi không còn video nào do hàng đợi này thả mà
 chưa xong (`auto_queue_inflight` trống), video cũ nhất (id nhỏ nhất, tức tập đầu của một series)

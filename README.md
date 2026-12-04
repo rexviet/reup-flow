@@ -38,11 +38,14 @@ Workflow VoiceStudio chia audio đã tách giọng theo Silero VAD thành các �
 không chồng nhau, tối đa 12 giây, với 200 ms đệm ở biên. Mỗi đoạn gọi STT với
 `temperature=0` và tự nhận ngôn ngữ (cùng `multilingual=true` khi `STT_MULTILINGUAL=true`);
 timestamp được ghép về timeline gốc trước khi dịch. Không có speech thì không gọi STT.
+Vùng OCR là phụ đề lời thoại hoặc lời hát, kể cả khi nằm cao hơn đáy khung hình; bỏ qua
+logo, tên nhân vật và dòng cảnh báo nội dung hư cấu để chúng không trở thành lời lồng tiếng.
 
 ### Engine STT: MLX Whisper trên GPU Apple
 
-Mặc định VoiceStudio chạy **MLX Whisper** (`whisper-large-v3-mlx`) thay cho faster-whisper trên CPU:
-nhanh hơn khoảng 4 lần và không còn chuỗi lặp ở đoạn có tiếng ngân hoặc nhạc nền. Cấu hình gồm:
+Launcher của dự án chọn **MLX Whisper** (`whisper-large-v3-mlx`) thay cho faster-whisper trên CPU:
+nhanh hơn khoảng 4 lần và không còn chuỗi lặp ở đoạn có tiếng ngân hoặc nhạc nền. App đã mở sẵn có
+thể đang dùng engine khác; worker dùng engine đang hoạt động của app. Cấu hình gồm:
 
 - `scripts/launch-voicestudio.py` mở app với `OMNIVOICE_ASR_BACKEND=mlx-whisper` và
   `OMNIVOICE_MLX_FORCED_ALIGN=0`, qua `OMNIVOICE_BACKEND_CMD` để app không chép đè runtime.
@@ -51,14 +54,17 @@ nhanh hơn khoảng 4 lần và không còn chuỗi lặp ở đoạn có tiến
   `SILENCE_GAP_MS` cắt một câu hát thành nhiều segment và `detect_singing` bỏ sót lời bài hát.
   `--check` chỉ kiểm tra, `--reset` trả file về bản gốc. `scripts/start-all.sh up` tự gọi nó khi
   VoiceStudio chưa trả lời; app đang chạy thì thoát trước khi muốn áp thay đổi.
-- `ecosystem.config.cjs` đặt `STT_MODEL=mlx-whisper` và `STT_MULTILINGUAL=false` cho
-  `reup-voice-worker`. MLX không có `multilingual`, nên mỗi đoạn tự nhận ngôn ngữ riêng; lời pha hai
-  ngôn ngữ trong một đoạn có thể chỉ được nhận một ngôn ngữ.
+- `ecosystem.config.cjs` đặt `STT_MODEL=whisper-1` và `STT_MULTILINGUAL=false` cho
+  `reup-voice-worker`. `whisper-1` là alias API, dùng engine STT đang hoạt động trong VoiceStudio;
+  pin một engine không hoạt động sẽ nhận HTTP 400 `model_not_active`. API chuẩn không có trường
+  `multilingual`, nên mỗi đoạn tự nhận ngôn ngữ riêng; lời pha hai ngôn ngữ trong một đoạn có thể
+  chỉ được nhận một ngôn ngữ.
 - Lần đầu cần tải model (2,9 GB) vào cache Hugging Face; nếu chưa có, request đầu tiên sẽ tự tải
   và có thể quá thời gian.
 
 Muốn quay lại faster-whisper: thoát app, `scripts/launch-voicestudio.py --reset`, mở app bình thường,
-xóa khối `env` của `reup-voice-worker` trong `ecosystem.config.cjs`, rồi `scripts/start-all.sh reload`.
+rồi reload `reup-voice-worker`; alias `whisper-1` đi theo engine đang hoạt động. Chỉ bật
+`STT_MULTILINGUAL=true` khi API của runtime có expose trường đó.
 
 Phần dưới mô tả chế độ `multilingual` của faster-whisper (`STT_MULTILINGUAL=true`).
 
@@ -78,6 +84,9 @@ Không cần thêm biến môi trường. Vbee và provider `openai_compat` gi�
 
 Cách này áp dụng cho các bước STT chạy mới, không tự dựng lại output đã hoàn tất.
 Input `review_project` đã có Localizer theo ngữ cảnh; xem [runbook review](docs/hyperframes-review.md).
+
+Với **Nhu Nhu xuống núi**, đọc [quy tắc dịch và lồng tiếng đã chốt](docs/nhu-nhu-localization.md)
+trước khi xử lý tập tiếp theo: xưng hô nhân vật, âm đệm, vị trí phụ đề và cổng duyệt tập 1.
 STT vẫn có thể sai và bản dịch cần được kiểm tra.
 
 Chạy A/B với runtime đã vá, dùng thư mục kết quả mới:
