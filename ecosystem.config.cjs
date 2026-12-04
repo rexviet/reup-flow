@@ -22,11 +22,12 @@ module.exports = {
       // The worker drains running activities for up to 90 s on SIGTERM; give it longer.
       kill_timeout: 100000,
       time: true,
-      // VoiceStudio runs MLX Whisper (scripts/launch-voicestudio.py). It has no `multilingual`
-      // mode, so each speech chunk is detected on its own. These win over the same names in the
-      // dotenv file, which stay for the containers.
+      // The OpenAI alias uses VoiceStudio's active ASR engine. A concrete engine id can
+      // be rejected after VoiceStudio changes its active engine. The standard API has no
+      // `multilingual` extension, so each chunk detects its language separately. These
+      // values win over the dotenv file when the worker reads compose configuration.
       env: {
-        STT_MODEL: 'mlx-whisper',
+        STT_MODEL: 'whisper-1',
         STT_MULTILINGUAL: 'false',
       },
     },
