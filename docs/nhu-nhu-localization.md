@@ -11,9 +11,12 @@ không coi việc khởi động một session mới là lý do quay lại mặc
   [dashboard tập 1](http://localhost:5173/#/video/7711652432970779710).
 - Đã tải đủ 163 tập trong `/Users/macbook/Downloads/nhu-nhu-xuong-nui/`;
   `download-manifest.json` giữ số tập, ID nguồn, thời lượng và checksum từng file.
-- **Chỉ xử lý tập 1 cho đến khi người dùng duyệt rõ ràng.** Tập 2–163 giữ ngoài
-  localization outbox. `held` không phải cổng duyệt vì hàng đợi tự động có thể thả nó.
-  Yêu cầu ghi nhớ hoặc commit hồ sơ không phải là duyệt tập 1.
+- Tập 1 đã được người dùng duyệt. Phạm vi hiện tại: **chỉ tập 7–10** theo yêu cầu
+  ngày 2026-12-04; dừng ở tập 10, không tự tiếp tục tập 11–163. Tập 2–6 đã được xử lý
+  và soát xưng hô.
+- Cổng duyệt ban đầu yêu cầu giữ tập 2–163 ngoài outbox cho đến khi người dùng duyệt
+  tập 1. `held` không phải cổng duyệt vì hàng đợi tự động có thể thả nó. Yêu cầu ghi
+  nhớ/commit không thay cho việc duyệt; mỗi lần tiếp tục phải đúng phạm vi người dùng yêu cầu.
 - Sau khi được duyệt, áp dụng cùng các quy tắc dưới đây cho tập 2–163. Hồ sơ này là
   hướng dẫn vận hành bắt buộc; không có tính năng tự động mới nào được giả định từ
   việc lưu tài liệu. Phải kiểm tra đầu ra từng tập, không chỉ trạng thái workflow.
@@ -38,7 +41,15 @@ không coi việc khởi động một session mới là lý do quay lại mặc
 | Nhu Nhu, tên 安思柔 | Nhu Nhu / An Tư Nhu; giữ nhất quán giữa các tập |
 | Ông áo xám, đeo kính, hỏi bé ở khoảng 1:16 tập 1 | Bé gọi **chú**, xưng **cháu**; không gọi ông là cô |
 | Người phụ nữ nói chuyện với bé khoảng 1:47, trước khi nhận ra nhau | **Cô–cháu** theo lượt nói, không đảo thành “cháu phải nói tên tôi” |
+| Cảnh Hiên, người đàn ông mặc vest ngồi trong xe đầu tập 2 | Qua lời thoại về con chung và cảnh an ủi, xác định là chồng của mẹ bé; khi hai người nói với nhau dùng **anh–em**, không dùng mẹ–con |
+| Bà tóc bạc đeo kính, áo trắng và ghi trong nhà từ tập 3 | **Bà nội**: nói với bé dùng bà–cháu; mẹ nhắc bà với bé thì nói “con… bà…”, không tự xưng bà |
+| Ông tóc bạc có râu, áo gấm tối trong nhà từ tập 3 | **Ông nội**: nói với bé dùng ông–cháu |
+| Cảnh Hiên khi được bố mẹ gọi `老三` | Là con trai thứ ba của họ; không dịch bố mẹ gọi con thành “Tam thiếu gia”. Người khác gọi `三少爷` vẫn có thể là “Tam thiếu gia” |
 | Người phụ nữ ôm bé ở cuối tập 1 | **Mẹ của Nhu Nhu**, được người dùng xác nhận; sau khi nhận ra nhau dùng **mẹ–con** |
+
+Khi vợ/chồng nói với ông bà nội, dùng **con–bố/mẹ** theo người nghe; không dùng em–anh chỉ vì hai vợ chồng đang đứng cạnh nhau. `爸妈，柔柔带回来了` là “Bố mẹ, chúng con đưa Nhu Nhu về rồi”, không phải “Bố mẹ đã đưa Nhu Nhu về rồi”. Bà giới thiệu em trai với Nhu Nhu phải gọi bé là **cháu**; mẹ nói cùng câu thì gọi **con**.
+
+Quan hệ mẹ–con chỉ áp dụng khi mẹ nói với Nhu Nhu hoặc bé nói với mẹ. Khi mẹ kể với Cảnh Hiên về con, “tôi” trong lời Trung là **em**, “bạn” là **anh**; các từ “con bé/thằng bé” nói về người thứ ba không biến người nghe thành con của bà ấy. Ví dụ đầu tập 2: “Cảnh Hiên, hơn năm năm nay ngày nào em cũng gặp ác mộng”; “Nếu không nhờ anh luôn khuyên nhủ, an ủi, em đã chẳng sinh Mộ Hy”.
 
 Không suy giới tính của nhân vật từ giọng TTS chung của bản lồng. Khi chưa rõ,
 đối chiếu cảnh và âm thanh gốc, không tự thay cô/chú hoặc mẹ/con.
