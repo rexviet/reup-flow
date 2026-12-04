@@ -1,5 +1,5 @@
-"""Subtitle lines shown where no speech was heard become transcript segments: the spans a
-cue leaves uncovered are read from the frames, once, and merged in time order."""
+"""The burned-in subtitle band is read across the whole video, once, and its lines are the
+words of the segments they are spoken in; a line nobody is heard saying becomes a segment."""
 
 import pytest
 from temporalio.exceptions import ApplicationError
@@ -8,8 +8,8 @@ from temporalio.testing import ActivityEnvironment
 from localization.activities import complete_transcript as module
 from localization.activities.complete_transcript import (
     CompleteTranscriptActivity,
-    segments_from_readings,
     uncovered_spans,
+    with_screen_text,
 )
 from localization.activities.localizer_ports import read_transcript_document
 from localization.contracts import (
@@ -71,41 +71,138 @@ def test_no_cue_means_no_span() -> None:
     assert uncovered_spans([], [seg(0, 0, 1000)]) == []
 
 
-# --- the lines read in a span ------------------------------------------------------------
+# --- the lines in place of what was heard ------------------------------------------------
 
 
 def reading(time_ms: int, text: str) -> SubtitleReading:
     return SubtitleReading(time_ms=time_ms, text=text)
 
 
-def test_each_distinct_line_becomes_a_segment_until_the_next_one() -> None:
-    readings = [
-        reading(18_200, "第一句"),
-        reading(19_000, "第一句"),
-        reading(20_000, "第二句"),
-        reading(21_000, ""),
+def doc_of(*segments: SttSegment) -> TranscriptDocument:
+    return TranscriptDocument(language="zh", duration_ms=40_000, segments=segments, words=())
+
+
+def texts(doc: TranscriptDocument):
+    return [(s.id, s.start_ms, s.end_ms, s.text, s.source) for s in doc.segments]
+
+
+def test_a_misheard_segment_says_the_line_shown_while_it_is_spoken() -> None:
+    # 7713484016625079227: "有鸡" was shown for under a second, between two frames of the
+    # 4 s cue grid, and the speech-to-text heard Korean "휴지?" (tissue) under the music.
+    doc = doc_of(seg(0, 7002, 7402, "휴지?"), seg(1, 9882, 10_682, "강월래"))
+    lines = [(7250, 8250, "有鸡"), (9750, 11_250, "看我嘞")]
+    assert texts(with_screen_text(doc, lines)) == [
+        (0, 7002, 7402, "有鸡", "speech"),
+        (1, 9882, 10_682, "看我嘞", "speech"),
     ]
-    assert segments_from_readings((17_900, 21_900), readings, []) == [
-        (17_900, 20_000, "第一句"),
-        (20_000, 21_900, "第二句"),
+
+
+def test_a_line_belongs_to_the_segment_it_shares_the_most_time_with() -> None:
+    # The first line lingers 250 ms into the second segment: it is still the first's.
+    doc = doc_of(seg(0, 0, 2000, "一"), seg(1, 1750, 4000, "二"))
+    lines = [(0, 2000, "第一句"), (2000, 4000, "第二句")]
+    assert [s.text for s in with_screen_text(doc, lines).segments] == ["第一句", "第二句"]
+
+
+def test_two_lines_shown_in_one_segment_are_said_in_order() -> None:
+    doc = doc_of(seg(0, 0, 4000, "听错了"))
+    lines = [(0, 2000, "第一句"), (2000, 4000, "第二句")]
+    assert [s.text for s in with_screen_text(doc, lines).segments] == ["第一句 第二句"]
+
+
+def test_a_line_the_speech_to_text_cut_in_two_is_one_segment() -> None:
+    doc = doc_of(seg(0, 0, 1500, "前半"), seg(1, 1600, 3000, "后半"), seg(2, 5000, 6000, "三"))
+    lines = [(0, 3000, "一整句话"), (5000, 6000, "第三句")]
+    assert texts(with_screen_text(doc, lines)) == [
+        (0, 0, 3000, "一整句话", "speech"),
+        (1, 5000, 6000, "第三句", "speech"),
     ]
 
 
-def test_a_neighbours_own_subtitle_is_not_a_new_line() -> None:
-    readings = [
-        reading(18_200, "我们走吧！"),
-        reading(19_000, "新的一句"),
-        reading(21_000, "下一个人说"),
+def test_a_segment_no_line_is_shown_in_keeps_what_was_heard() -> None:
+    doc = doc_of(seg(0, 0, 1000, "画外音"), seg(1, 3000, 4000, "听错了"))
+    assert [s.text for s in with_screen_text(doc, [(3000, 4000, "对的")]).segments] == [
+        "画外音",
+        "对的",
     ]
-    lines = segments_from_readings((17_900, 21_900), readings, ["我们走吧", "下一个人说话了"])
-    assert lines == [(17_900, 21_900, "新的一句")]
 
 
-def test_a_span_with_nothing_readable_has_no_line() -> None:
-    assert segments_from_readings((0, 3000), [reading(300, ""), reading(2000, " ")], []) == []
+def test_a_line_nobody_is_heard_saying_becomes_a_subtitle_segment() -> None:
+    doc = doc_of(seg(0, 0, 1000, "一"))
+    assert texts(with_screen_text(doc, [(0, 1000, "第一句"), (2000, 3000, "没人说")])) == [
+        (0, 0, 1000, "第一句", "speech"),
+        (1, 2000, 3000, "没人说", "subtitle"),
+    ]
+
+
+def test_a_line_read_again_after_a_flicker_is_not_dubbed_twice() -> None:
+    # 7713484016625079227: "真的假的" was read, then a blank frame, then read again past
+    # the end of its spoken segment.
+    doc = doc_of(seg(0, 52_400, 53_100, "真的假的"))
+    lines = [(52_250, 52_750, "真的假的"), (53_250, 54_250, "真的假的？")]
+    assert texts(with_screen_text(doc, lines)) == [(0, 52_400, 53_100, "真的假的", "speech")]
+
+
+def test_a_new_line_sharing_a_name_is_not_discarded_as_a_repeat() -> None:
+    doc = doc_of(seg(0, 120_538, 121_158, "ロロ"))
+    lines = [(121_250, 121_750, "柔柔"), (122_750, 123_750, "我的柔柔")]
+    assert texts(with_screen_text(doc, lines)) == [
+        (0, 120_538, 121_158, "柔柔", "speech"),
+        (1, 122_750, 123_750, "我的柔柔", "subtitle"),
+    ]
+
+
+def test_a_line_shown_just_after_its_segment_is_that_segments_line() -> None:
+    # 7713484016625079227: heard as "怎麼講呢" from 52.47 s to 53.11 s; "真的假的" showed
+    # from 53.25 s, after the segment ended.
+    doc = doc_of(seg(0, 52_474, 53_114, "怎麼講呢"), seg(1, 54_674, 55_554, "賣鑽石"))
+    lines = [(53_250, 53_750, "真的假的"), (54_750, 55_750, "卖钻石")]
+    assert texts(with_screen_text(doc, lines)) == [
+        (0, 52_474, 53_114, "真的假的", "speech"),
+        (1, 54_674, 55_554, "卖钻石", "speech"),
+    ]
+
+
+def test_a_line_far_from_any_lineless_segment_is_unspoken() -> None:
+    doc = doc_of(seg(0, 0, 1000, "一"), seg(1, 5000, 6000, "听错了"))
+    lines = [(0, 1000, "第一句"), (1250, 1750, "没人说")]
+    assert [(s.text, s.source) for s in with_screen_text(doc, lines).segments] == [
+        ("第一句", "speech"),
+        ("没人说", "subtitle"),
+        ("听错了", "speech"),
+    ]
+
+
+def test_a_line_read_again_inside_one_segment_is_said_once() -> None:
+    doc = doc_of(seg(0, 40_000, 46_000, "听错了"))
+    lines = [(40_000, 41_000, "鱼饵"), (41_000, 43_000, "张太公钓鱼"), (43_000, 44_000, "鱼饵")]
+    assert [s.text for s in with_screen_text(doc, lines).segments] == ["鱼饵 张太公钓鱼"]
+
+
+def test_an_unspoken_line_shown_twice_is_kept_once() -> None:
+    doc = doc_of(seg(0, 0, 1000, "一"))
+    lines = [(0, 1000, "一"), (2000, 2500, "没人说"), (3000, 3500, "没人说")]
+    assert texts(with_screen_text(doc, lines)) == [
+        (0, 0, 1000, "一", "speech"),
+        (1, 2000, 2500, "没人说", "subtitle"),
+    ]
+
+
+def test_a_sung_segment_is_left_to_its_lyrics() -> None:
+    sung = SttSegment(id=0, start_ms=0, end_ms=3000, text="唱的", kind="singing")
+    doc = doc_of(sung)
+    assert texts(with_screen_text(doc, [(0, 3000, "歌词")])) == [
+        (0, 0, 3000, "唱的", "speech"),
+        (1, 0, 3000, "歌词", "subtitle"),
+    ]
 
 
 # --- the activity ------------------------------------------------------------------------
+
+
+def timeline(*lines: tuple[int, int, str]):
+    """The text on screen at `t`, from (start, end, text) lines; blank elsewhere."""
+    return lambda t: next((text for a, b, text in lines if a <= t < b), "")
 
 
 class Reader:
@@ -159,60 +256,53 @@ def run(store, reader):
     )
 
 
-async def test_unspoken_subtitles_are_merged_as_subtitle_segments_in_time_order(
+async def test_a_dubbed_run_reads_the_whole_band_and_speaks_the_lines_shown(
     review_store, frames
 ) -> None:
     put_inputs(
         review_store,
-        (seg(0, 500, 17_900, "一"), seg(1, 21_900, 27_400, "二"), seg(2, 31_700, 35_500, "三")),
-        (cue(500, 35_500),),
+        (seg(0, 7002, 7402, "휴지?"), seg(1, 21_900, 27_400, "二")),
+        (cue(8000, 12_000),),
     )
-    reader = Reader(text_at=lambda t: "第一个空白" if t < 25_000 else "第二个空白")
+    reader = Reader(text_at=timeline((7000, 8000, "有鸡"), (18_000, 21_000, "没人说")))
     result = await run(review_store, reader)
     assert result.transcript_key == work_key(SPEC.aweme_id, 0, "transcript.subtitles.json")
-    assert result.segment_count == 5
     doc = read_transcript_document(review_store, result.transcript_key)
     assert [(s.start_ms, s.end_ms, s.text, s.source) for s in doc.segments] == [
-        (500, 17_900, "一", "speech"),
-        (17_900, 21_900, "第一个空白", "subtitle"),
+        (7002, 7402, "有鸡", "speech"),
+        (18_250, 21_250, "没人说", "subtitle"),
         (21_900, 27_400, "二", "speech"),
-        (27_400, 31_700, "第二个空白", "subtitle"),
-        (31_700, 35_500, "三", "speech"),
     ]
-    assert [s.id for s in doc.segments] == [0, 1, 2, 3, 4]
-    # Read inside each span, away from the neighbours' lingering subtitles.
-    assert all(18_200 <= t < 21_600 or 27_700 <= t < 31_400 for t in frames)
+    assert result.segment_count == 3
+    # Every half second of the video, not only where the sparse cues are.
+    assert sorted(frames) == list(range(250, 40_000, 500))
     # The transcript as heard is kept.
-    assert len(read_transcript_document(review_store, TRANSCRIPT_KEY).segments) == 3
+    assert read_transcript_document(review_store, TRANSCRIPT_KEY).segments[0].text == "휴지?"
 
 
-async def test_each_span_is_read_once_and_a_failed_read_is_retried_alone(
+async def test_each_batch_is_read_once_and_a_failed_read_is_retried_alone(
     review_store, frames
 ) -> None:
-    put_inputs(
-        review_store,
-        (seg(0, 0, 2000), seg(1, 6000, 8000), seg(2, 12_000, 14_000)),
-        (cue(0, 14_000),),
-    )
+    put_inputs(review_store, (seg(0, 0, 2000),), (cue(0, 2000),))
     reader = Reader(fail_first=True)
     with pytest.raises(ApplicationError) as error:
         await run(review_store, reader)
     assert not error.value.non_retryable
     first = await run(review_store, reader)
+    calls = len(reader.calls)
     again = await run(review_store, reader)
     assert first == again
-    assert len(reader.calls) == 3  # one failure, then each of the two spans once
+    assert len(reader.calls) == calls == 1 + 10  # one failure, then each of 10 batches once
 
 
-async def test_a_transcript_with_nothing_unspoken_is_returned_as_it_is(
+async def test_a_transcript_the_screen_agrees_with_is_returned_as_it_is(
     review_store, frames
 ) -> None:
-    segments = (seg(0, 0, 5000), seg(1, 5000, 9000), seg(2, 9000, 9500))
-    put_inputs(review_store, segments, (cue(0, 9000),))
-    reader = Reader()
+    segments = (seg(0, 0, 5000, "屏幕上的字"),)
+    put_inputs(review_store, segments, (cue(0, 5000),))
+    reader = Reader(text_at=timeline((0, 5000, "屏幕上的字")))
     result = await run(review_store, reader)
     assert result == Transcript(transcript_key=TRANSCRIPT_KEY, segment_count=3)
-    assert reader.calls == [] and frames == []
 
 
 async def test_a_video_without_burned_in_subtitles_is_not_read(review_store, frames) -> None:
@@ -222,7 +312,7 @@ async def test_a_video_without_burned_in_subtitles_is_not_read(review_store, fra
     assert result.transcript_key == TRANSCRIPT_KEY and reader.calls == []
 
 
-async def test_spans_with_nothing_readable_leave_the_transcript_as_it_is(
+async def test_a_band_with_nothing_readable_leaves_the_transcript_as_it_is(
     review_store, frames
 ) -> None:
     put_inputs(review_store, (seg(0, 0, 1000),), (cue(0, 5000),))
@@ -230,10 +320,11 @@ async def test_spans_with_nothing_readable_leave_the_transcript_as_it_is(
     assert result.transcript_key == TRANSCRIPT_KEY
 
 
-async def test_completing_a_completed_transcript_adds_nothing(review_store, frames) -> None:
+async def test_completing_a_completed_transcript_changes_nothing(review_store, frames) -> None:
     put_inputs(review_store, (seg(0, 0, 1000), seg(1, 5000, 6000)), (cue(0, 6000),))
-    first = await run(review_store, Reader())
-    activity = CompleteTranscriptActivity(review_store, Reader())
+    reader = Reader(text_at=timeline((0, 1000, "一"), (2000, 3000, "没人说"), (5000, 6000, "二")))
+    first = await run(review_store, reader)
+    activity = CompleteTranscriptActivity(review_store, reader)
     again = await ActivityEnvironment().run(
         activity.complete_transcript,
         SPEC,
@@ -248,11 +339,6 @@ async def test_completing_a_completed_transcript_adds_nothing(review_store, fram
 SUBTITLES_ONLY = SPEC.model_copy(
     update={"delivery_mode": "review_project", "localize_mode": "subtitles_only"}
 )
-
-
-def timeline(*lines: tuple[int, int, str]):
-    """The text on screen at `t`, from (start, end, text) lines; blank elsewhere."""
-    return lambda t: next((text for a, b, text in lines if a <= t < b), "")
 
 
 def test_a_line_runs_from_the_frame_it_is_first_read_on_to_the_last() -> None:
@@ -358,9 +444,3 @@ async def test_the_whole_band_is_read_two_frames_a_second_eight_to_a_request(rev
     assert sorted(frames) == list(range(250, 20_000, 500))
     assert all(1 <= len(call) <= 8 for call in reader.calls)
     assert len(reader.calls) == 5
-
-
-async def test_a_dubbed_run_still_reads_only_where_nobody_speaks(review_store, frames) -> None:
-    put_inputs(review_store, (seg(0, 0, 1000),), (cue(0, 5000),))
-    await run(review_store, Reader())
-    assert frames and all(1000 <= t < 5000 for t in frames)

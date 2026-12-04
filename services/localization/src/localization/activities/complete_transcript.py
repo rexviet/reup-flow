@@ -1,11 +1,14 @@
-"""Burned-in subtitles shown where no speech was heard become transcript segments.
+"""Burned-in subtitles are the words of the transcript wherever the video shows them.
 
-The speech-to-text hears only what the vocals carry; a line the video shows on screen
-while nobody is heard saying it (a quiet voice, a line the provider dropped) is lost to
-the dub. Each stretch of a subtitle cue that no transcript segment covers is read from
-the frames, like the source evidence, and every distinct line read there becomes a
-segment with `source = "subtitle"`, translated, captioned and dubbed like the dialogue
-around it. The result is a new transcript document beside the first; the first is kept.
+The speech-to-text hears only what the vocals carry, and it mishears: a short line under
+music came back as another language's word, and the line was translated from that. A
+video that burns in its subtitles shows what is said, so the whole subtitle band is read,
+a frame every half second, and every line read there is the text of the segment it is
+spoken in: the segment the line shares the most time with. Lines read across two heard
+segments make them one. A segment no line is shown in keeps what was heard; a line shown
+while nobody is heard (a quiet voice, a line the provider dropped) becomes a segment with
+`source = "subtitle"`, translated, captioned and dubbed like the dialogue around it. The
+result is a new transcript document beside the first; the first is kept.
 """
 
 import asyncio
@@ -25,7 +28,7 @@ from localization.activities.ffmpeg import run_blocking
 from localization.activities.ingest import download_source
 from localization.activities.localizer_ports import read_subtitle_document, read_transcript_document
 from localization.activities.persist import put_json
-from localization.activities.source_evidence import sample_times, source_frame, subtitle_band
+from localization.activities.source_evidence import source_frame, subtitle_band
 from localization.activities.synthesize import background_heartbeat
 from localization.contracts import (
     LocalizationInput,
@@ -46,26 +49,33 @@ from localization.storage.object_store import (
 )
 
 PROMPT_VERSION = "subtitle-speech-1"
-# A stretch shorter than this between two spoken lines is the pause between them, during
-# which one of their own subtitles is still (or already) on screen.
+# Kept for the sampling evaluation (`eval/subtitle_sampling_gepa.py`), which measures the
+# earlier way of reading only where nobody speaks: a stretch shorter than MIN_GAP_MS
+# between two spoken lines is the pause between them, and frames were read EDGE_MS inside.
 MIN_GAP_MS = 1500
-# Frames are read this far inside the stretch: a neighbour's subtitle lingers at its edges.
 EDGE_MS = 300
 # Spans read at once: each is a few ffmpeg seeks and one vision request.
 READ_CONCURRENCY = 4
 DOCUMENT_NAME = "transcript.subtitles.json"
-# A subtitles-only run hears nothing, so every line comes from the frames, and the cues
-# (from a frame every 4 s) cannot say where they are. The whole band is read instead: a
-# frame every FULL_STEP_MS, at the middle of its slot, READ_BATCH frames to a request.
+# The cues (from a frame every 4 s) cannot say where the lines are: a line shown for under
+# a second lies between two of their frames. The whole band is read instead: a frame every
+# FULL_STEP_MS, at the middle of its slot, READ_BATCH frames to a request.
 FULL_STEP_MS = 500
 READ_BATCH = 8
 # Two readings are one line misread when at least this alike: one wrong character in a
 # line of five. Lines that follow each other share words far more often than that
 # (0.6 for two lines of one real dialogue), so the neighbour test's ratio would merge them.
 SAME_READING_RATIO = 0.8
-# A reading this alike to a spoken neighbour's text (ASR and OCR of one line differ by a
-# character or two) is that neighbour's subtitle.
-SAME_LINE_RATIO = 0.6
+# A heard segment with no line of its own is part of the line it shares the most time
+# with when that line covers at least this share of it: the speech-to-text cut one line
+# in two.
+SAME_LINE_COVER = 0.5
+# A subtitle often shows a little after its line is said, or a little before: a line that
+# shares no time with any spoken segment belongs to the nearest spoken segment with no line
+# of its own when they are at most one frame step apart: further, and a line nobody says
+# next to a segment the subtitle does not show would take that segment's words.
+# 7713484016625079227 showed "真的假的" 140 ms after its 640 ms segment ended.
+SUBTITLE_LAG_MS = FULL_STEP_MS
 
 _NOT_TEXT = re.compile(r"[\W_]+")
 
@@ -98,32 +108,6 @@ def _alike(a: str, b: str) -> float:
     return difflib.SequenceMatcher(None, _plain(a), _plain(b)).ratio()
 
 
-def _repeats(text: str, neighbours: Sequence[str]) -> bool:
-    """Whether a reading is the subtitle of a spoken neighbour still (or already) shown."""
-    return any(_alike(text, other) >= SAME_LINE_RATIO for other in neighbours)
-
-
-def segments_from_readings(
-    span: tuple[int, int], readings: Sequence[SubtitleReading], neighbours: Sequence[str]
-) -> list[tuple[int, int, str]]:
-    """(start, end, text) of each distinct line read in `span`, in order. A line runs from
-    the frame it was first read on (the span's start, for the first) to the next line's
-    first frame (the span's end, for the last). Empty readings and the neighbours' own
-    subtitles are not lines."""
-    runs: list[tuple[int, str]] = []
-    for reading in readings:
-        text = " ".join(reading.text.split())
-        if not text or _repeats(text, neighbours):
-            continue
-        if runs and runs[-1][1] == text:
-            continue
-        runs.append((span[0] if not runs else reading.time_ms, text))
-    return [
-        (start, runs[i + 1][0] if i + 1 < len(runs) else span[1], text)
-        for i, (start, text) in enumerate(runs)
-    ]
-
-
 def full_band_times(duration_ms: int) -> list[int]:
     """The middle of every FULL_STEP_MS slot of the video."""
     return list(range(FULL_STEP_MS // 2, max(1, duration_ms), FULL_STEP_MS))
@@ -151,26 +135,92 @@ def lines_from_readings(
     return [(first, min(duration_ms, last + FULL_STEP_MS), text) for first, last, text in lines]
 
 
-def _neighbours(span: tuple[int, int], segments: Sequence[SttSegment]) -> list[str]:
-    before = [s for s in segments if s.end_ms <= span[0]]
-    after = [s for s in segments if s.start_ms >= span[1]]
-    found = []
-    if before:
-        found.append(max(before, key=lambda s: s.end_ms).text)
-    if after:
-        found.append(min(after, key=lambda s: s.start_ms).text)
-    return found
+def _shared(a: tuple[int, int], b: tuple[int, int]) -> int:
+    return max(0, min(a[1], b[1]) - max(a[0], b[0]))
 
 
-def merge_segments(
-    doc: TranscriptDocument, added: Sequence[tuple[int, int, str]]
+def _gap(a: tuple[int, int], b: tuple[int, int]) -> int:
+    return max(0, b[0] - a[1], a[0] - b[1])
+
+
+def _read_again(lines: Sequence[tuple[int, int, str]], k: int, spoken: set[int]) -> bool:
+    """Whether line `k` is the line just before it read again, or the line just after it
+    when that one is spoken (an unspoken run keeps its first line). Only punctuation and
+    spacing may differ: added words make a new line even when it shares a name."""
+    return any(
+        0 <= j < len(lines) and _plain(lines[k][2]) == _plain(lines[j][2])
+        for j in (k - 1, k + 1)
+        if j < k or j in spoken
+    )
+
+
+def with_screen_text(
+    doc: TranscriptDocument, lines: Sequence[tuple[int, int, str]]
 ) -> TranscriptDocument:
-    """`doc` with `added` as subtitle segments, all in time order and numbered by position."""
+    """`doc` with the words of the subtitle `lines` in place of what was heard.
+
+    Each line belongs to the spoken segment it shares the most time with, or, sharing time
+    with none, to the nearest spoken segment with no line within SUBTITLE_LAG_MS; a segment with
+    lines says them, in order, in place of its heard text. A segment with none that a line
+    covers for at least SAME_LINE_COVER of its time is the rest of that line, cut off by the
+    speech-to-text, and joins the segment the line belongs to. A segment no line is shown
+    in keeps what was heard. Sung segments are left as they are: their lyrics are read on
+    their own. A line no spoken segment shares time with becomes a subtitle segment, unless
+    it is the line next to it read again (SAME_LINE_RATIO): it would be dubbed twice. A
+    segment says a line read again only once. All in time order, numbered by position."""
+    spoken = [i for i, s in enumerate(doc.segments) if s.kind != "singing"]
+    span = {i: (doc.segments[i].start_ms, doc.segments[i].end_ms) for i in spoken}
+    owned: dict[int, list[int]] = {}
+    owner: dict[int, int] = {}
+    unspoken: list[tuple[int, int, str]] = []
+    for k, line in enumerate(lines):
+        best = max(spoken, key=lambda i: _shared(span[i], line[:2]), default=None)
+        if best is not None and _shared(span[best], line[:2]) > 0:
+            owner[k] = best
+    lineless = [i for i in spoken if i not in set(owner.values())]
+    for k, line in enumerate(lines):
+        if k in owner:
+            continue
+        near = min(lineless, key=lambda i: _gap(span[i], line[:2]), default=None)
+        if near is not None and _gap(span[near], line[:2]) <= SUBTITLE_LAG_MS:
+            owner[k] = near
+            lineless.remove(near)
+    for k, line in enumerate(lines):
+        if k not in owner:
+            if not _read_again(lines, k, set(owner)):
+                unspoken.append(line)
+            continue
+        best = owner[k]
+        mine = owned.setdefault(best, [])
+        if all(_alike(line[2], lines[j][2]) < SAME_READING_RATIO for j in mine):
+            mine.append(k)
+    for i in spoken:
+        if i in owned:
+            continue
+        start, end = span[i]
+        cover = max(range(len(lines)), key=lambda k: _shared(span[i], lines[k][:2]), default=None)
+        if (
+            cover is not None
+            and cover in owner
+            and _shared(span[i], lines[cover][:2]) >= SAME_LINE_COVER * max(1, end - start)
+        ):
+            host = owner[cover]
+            span[host] = (min(span[host][0], start), max(span[host][1], end))
+            span[i] = None  # type: ignore[assignment]
+    kept: list[SttSegment] = []
+    for i, segment in enumerate(doc.segments):
+        if i not in span:
+            kept.append(segment)
+        elif span[i] is not None:
+            update: dict = {"start_ms": span[i][0], "end_ms": span[i][1]}
+            if i in owned:
+                update["text"] = " ".join(lines[k][2] for k in owned[i])
+            kept.append(segment.model_copy(update=update))
     extra = [
         SttSegment(id=0, start_ms=a, end_ms=b, text=text, language=doc.language, source="subtitle")
-        for a, b, text in added
+        for a, b, text in unspoken
     ]
-    ordered = sorted([*doc.segments, *extra], key=lambda s: (s.start_ms, s.end_ms))
+    ordered = sorted([*kept, *extra], key=lambda s: (s.start_ms, s.end_ms))
     return doc.model_copy(
         update={"segments": tuple(s.model_copy(update={"id": i}) for i, s in enumerate(ordered))}
     )
@@ -186,8 +236,8 @@ class CompleteTranscriptActivity:
     async def complete_transcript(
         self, spec: LocalizationInput, transcript: Transcript, subtitles: SubtitleTrack
     ) -> Transcript:
-        """The transcript with a segment for every subtitle line nobody was heard saying;
-        `transcript` itself when there is none."""
+        """The transcript in the words of the burned-in subtitles (see the module);
+        `transcript` itself when the video shows none."""
         tag_session(spec.aweme_id)
         require_work_key(spec, transcript.transcript_key)
         require_work_key(spec, subtitles.subtitle_key)
@@ -196,27 +246,11 @@ class CompleteTranscriptActivity:
         )
         subs = await asyncio.to_thread(read_subtitle_document, self._store, subtitles.subtitle_key)
         band = subtitle_band(subs)
-        if spec.localize_mode == "subtitles_only":
-            if band is None:
-                return transcript
-            return await self._read_whole_band(spec, transcript, doc, subs, band)
-        spans = uncovered_spans(subs.cues, doc.segments) if band is not None else []
-        if not spans:
+        if band is None:
             return transcript
-        plans = [(span, sample_times(span[0] + EDGE_MS, span[1] - EDGE_MS)) for span in spans]
-        results = await self._read(spec, transcript, band, plans)
-        added = [
-            line
-            for (span, _), result in zip(plans, results, strict=True)
-            for line in segments_from_readings(
-                span, result.readings, _neighbours(span, doc.segments)
-            )
-        ]
-        return await self._commit(spec, transcript, doc, added)
-
-    async def _read_whole_band(self, spec, transcript, doc, subs, band) -> Transcript:
-        """A subtitles-only run's transcript: every line read across the whole video."""
-        duration = subs.duration_ms or max((c.end_ms for c in subs.cues), default=0)
+        duration = (
+            subs.duration_ms or doc.duration_ms or max((c.end_ms for c in subs.cues), default=0)
+        )
         times = full_band_times(duration)
         batches = [times[i : i + READ_BATCH] for i in range(0, len(times), READ_BATCH)]
         plans = [((batch[0], batch[-1]), batch) for batch in batches]
@@ -280,15 +314,19 @@ class CompleteTranscriptActivity:
                     raise result
         return results
 
-    async def _commit(self, spec, transcript, doc, added) -> Transcript:
-        """`transcript` with the `added` subtitle lines, as a new document; `transcript`
-        itself when there is none."""
-        if not added:
+    async def _commit(self, spec, transcript, doc, lines) -> Transcript:
+        """`transcript` in the words of the subtitle `lines`, as a new document; `transcript`
+        itself when they change nothing."""
+        updated = with_screen_text(doc, lines)
+        if updated == doc:
             return transcript
+        heard = sum(s.source != "subtitle" for s in doc.segments)
+        added = sum(s.source == "subtitle" for s in updated.segments) - (len(doc.segments) - heard)
         activity.logger.info(
-            "%d subtitle line(s) shown with no speech added to the transcript", len(added)
+            "%d subtitle line(s) read; %d shown with no speech added to the transcript",
+            len(lines),
+            added,
         )
-        merged = merge_segments(doc, added)
         key = work_key_for(spec, 0, DOCUMENT_NAME)
-        await asyncio.to_thread(put_json, self._store, key, merged)
-        return Transcript(transcript_key=key, segment_count=len(merged.segments))
+        await asyncio.to_thread(put_json, self._store, key, updated)
+        return Transcript(transcript_key=key, segment_count=len(updated.segments))
