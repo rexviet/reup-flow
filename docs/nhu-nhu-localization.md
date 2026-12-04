@@ -63,6 +63,13 @@ Khi vợ/chồng nói với ông bà nội, dùng **con–bố/mẹ** theo ngư�
 
 Quan hệ mẹ–con chỉ áp dụng khi mẹ nói với Nhu Nhu hoặc bé nói với mẹ. Khi mẹ kể với Cảnh Hiên về con, “tôi” trong lời Trung là **em**, “bạn” là **anh**; các từ “con bé/thằng bé” nói về người thứ ba không biến người nghe thành con của bà ấy. Ví dụ đầu tập 2: “Cảnh Hiên, hơn năm năm nay ngày nào em cũng gặp ác mộng”; “Nếu không nhờ anh luôn khuyên nhủ, an ủi, em đã chẳng sinh Mộ Hy”.
 
+Tập 31: bố có anh Cả (bác Cả của Nhu Nhu, cùng bác gái làm việc ở thủ đô),
+hai con trai của bác học ở Anh và Mỹ. Bố còn có chị Hai (cô của Nhu Nhu); con trai
+của cô học đại học ở Trung Hải. **Anh họ con cô vẫn thuộc bên nội của Nhu Nhu**;
+không dịch máy móc `表哥` thành “anh họ bên ngoại”. Khi anh họ con cô gọi hai ông bà
+là `外公/外婆`, đó là ông bà ngoại **của anh ấy**, đồng thời là ông bà nội của Nhu Nhu.
+Xác định vai theo chính người đang nói.
+
 Không suy giới tính của nhân vật từ giọng TTS chung của bản lồng. Khi chưa rõ,
 đối chiếu cảnh và âm thanh gốc, không tự thay cô/chú hoặc mẹ/con.
 
@@ -87,6 +94,10 @@ Từ tập 23 có ngoại lệ theo cốt truyện: Nhu Nhu nói gọi **bố/m�
 hay, nên gọi bố là `轩哥` → **anh Hiên**, mẹ là `沫姐` → **chị Mạt**; cả hai đồng ý.
 Giữ cách gọi khi lời gốc dùng nó, không máy móc sửa thành bố/mẹ. Quan hệ thật vẫn
 là bố–con/mẹ–con; phân biệt câu bé gọi trực tiếp, lời người khác và độc thoại.
+
+Từ tập 26, `五味石` là **đá Ngũ Vị**: các viên đá màu trong hũ nhỏ để tạo vị món ăn,
+vật huyền ảo của phim. Không đổi thành hoa hoặc thảo dược; giữ tên khi sư phụ nhắc
+lại trong cảnh hồi tưởng tập 29–30.
 
 ## Sắc thái cảm xúc
 
