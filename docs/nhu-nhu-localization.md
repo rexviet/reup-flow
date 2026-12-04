@@ -11,8 +11,8 @@ không coi việc khởi động một session mới là lý do quay lại mặc
   [dashboard tập 1](http://localhost:5173/#/video/7711652432970779710).
 - Đã tải đủ 163 tập trong `/Users/macbook/Downloads/nhu-nhu-xuong-nui/`;
   `download-manifest.json` giữ số tập, ID nguồn, thời lượng và checksum từng file.
-- Tập 1 đã được người dùng duyệt. Phạm vi hiện tại: **chỉ tập 7–10** theo yêu cầu
-  ngày 2026-12-04; dừng ở tập 10, không tự tiếp tục tập 11–163. Tập 2–6 đã được xử lý
+- Tập 1 đã được người dùng duyệt. Phạm vi hiện tại: **chỉ tập 11–20** theo yêu cầu
+  ngày 2026-12-04; dừng ở tập 20, không tự tiếp tục tập 21–163. Tập 2–10 đã được xử lý
   và soát xưng hô.
 - Cổng duyệt ban đầu yêu cầu giữ tập 2–163 ngoài outbox cho đến khi người dùng duyệt
   tập 1. `held` không phải cổng duyệt vì hàng đợi tự động có thể thả nó. Yêu cầu ghi
@@ -29,6 +29,12 @@ không coi việc khởi động một session mới là lý do quay lại mặc
   y=1206. Đây là mẫu đối chiếu, không phải tọa độ ép cứng cho mọi tập.
 - Dùng phụ đề nhìn thấy để sửa ASR nghe nhầm; đối chiếu âm thanh và hình ảnh khi
   xác định người nói. Không tự cho rằng một đoạn ASR chỉ có một người nói.
+- Chữ giao diện điện thoại, bàn phím hoặc chữ trang trí không phải lời thoại. Tập 15
+  có chữ “Ảnh/Chân dung/Toàn cảnh” và ký tự bàn phím bị OCR nhầm: bỏ khỏi sub/giọng.
+  Lời máy thực sự được đọc (như đăng ký khóa sinh trắc tập 14) vẫn là lời cần dịch.
+- Đoạn ASR ngắn, lạc ngôn ngữ và không có phụ đề khớp cần kiểm tra lại. Tập 19 có
+  “Thank you” trên âm thanh không lời; lần nhận dạng ép tiếng Trung trả không có lời.
+  Không tự lồng “Cảm ơn”, cũng không coi mọi tiếng Anh là lỗi.
 - Tách lượt hỏi/đáp theo người nói và mốc từ. Không để câu của người lớn và bé bị
   gộp rồi dịch đại từ cùng một vai.
 - Kiểm tra cả những câu rất ngắn và đoạn cuối file. `柔柔` và `我的柔柔` là hai câu
@@ -41,10 +47,15 @@ không coi việc khởi động một session mới là lý do quay lại mặc
 | Nhu Nhu, tên 安思柔 | Nhu Nhu / An Tư Nhu; giữ nhất quán giữa các tập |
 | Ông áo xám, đeo kính, hỏi bé ở khoảng 1:16 tập 1 | Bé gọi **chú**, xưng **cháu**; không gọi ông là cô |
 | Người phụ nữ nói chuyện với bé khoảng 1:47, trước khi nhận ra nhau | **Cô–cháu** theo lượt nói, không đảo thành “cháu phải nói tên tôi” |
-| Cảnh Hiên, người đàn ông mặc vest ngồi trong xe đầu tập 2 | Qua lời thoại về con chung và cảnh an ủi, xác định là chồng của mẹ bé; khi hai người nói với nhau dùng **anh–em**, không dùng mẹ–con |
+| An Cảnh Hiên, người đàn ông mặc vest | Bố của Nhu Nhu, chồng của mẹ bé: tập 13 nói `亲爹`, mẹ gọi anh là `老公`. Vợ chồng dùng **anh–em**; bố–bé dùng **bố–con**. Không dùng mẹ–con giữa hai người lớn |
 | Bà tóc bạc đeo kính, áo trắng và ghi trong nhà từ tập 3 | **Bà nội**: nói với bé dùng bà–cháu; mẹ nhắc bà với bé thì nói “con… bà…”, không tự xưng bà |
 | Ông tóc bạc có râu, áo gấm tối trong nhà từ tập 3 | **Ông nội**: nói với bé dùng ông–cháu |
 | Cảnh Hiên khi được bố mẹ gọi `老三` | Là con trai thứ ba của họ; không dịch bố mẹ gọi con thành “Tam thiếu gia”. Người khác gọi `三少爷` vẫn có thể là “Tam thiếu gia” |
+| Trợ lý Tô (`苏助理`), nữ nhân viên trong showroom tập 11 | Nhân viên của Cảnh Hiên; không nhầm với mẹ bé hoặc bảo mẫu Vãn Hinh |
+| Đại sư/ông Trần (`陈大师`, `陈老`), thợ may tập 12–13 | Nam thợ may lớn tuổi; không phải ông nội ruột. Mẹ bé gọi ông Trần, xưng tôi; thợ may nói với bé dùng ông–cháu |
+| Vãn Hinh (`晚馨`), được giới thiệu tập 9 | Chị bảo mẫu riêng, khác trợ lý Tô |
+| Ông Từ (`老徐`), đi cùng ông nội | Người quản gia/đi theo gia đình, không phải bố bé |
+| Ông Châu (`老周`, áo đỏ), ông Triệu (`老赵`, áo xanh đậm) từ tập 19 | Bạn ông nội. Phân biệt lời nói đùa giữa người lớn và lời tôn xưng Nhu Nhu theo vai vế đạo môn |
 | Người phụ nữ ôm bé ở cuối tập 1 | **Mẹ của Nhu Nhu**, được người dùng xác nhận; sau khi nhận ra nhau dùng **mẹ–con** |
 
 Khi vợ/chồng nói với ông bà nội, dùng **con–bố/mẹ** theo người nghe; không dùng em–anh chỉ vì hai vợ chồng đang đứng cạnh nhau. `爸妈，柔柔带回来了` là “Bố mẹ, chúng con đưa Nhu Nhu về rồi”, không phải “Bố mẹ đã đưa Nhu Nhu về rồi”. Bà giới thiệu em trai với Nhu Nhu phải gọi bé là **cháu**; mẹ nói cùng câu thì gọi **con**.
@@ -66,6 +77,10 @@ Thông tin mẹ–con cũng được lưu trong ghi chú thuật ngữ `柔柔` 
 Localizer nhận được khi tên này có trong transcript. Khi tên không xuất hiện,
 người vận hành vẫn phải cung cấp ngữ cảnh từ hồ sơ này; không giả định glossary
 được đưa vào mọi request.
+
+Trong cảnh hiệu thuốc tập 17–18, `安董` là chức danh **chủ tịch An** của ông nội, không phải tên “An Đổng”. `安总` là tổng giám đốc/sếp An trong cảnh trợ lý nói với Cảnh Hiên. Giữ tên **An Cảnh Hiên** khi ASR ghi nhầm `安静轩`.
+
+Ở tập 19–20, bé không nhận cách gọi ông với hai bạn ông nội vì vai vế đạo môn; họ chuyển sang tôn xưng **tiểu đạo gia/ngài**. Không áp một cặp đại từ chỉ theo tuổi cho toàn cảnh. `坤道` chỉ nữ đạo sĩ, không phải “Khôn môn”; giữ **Tiên Tông Phiếu Miểu**, đạo nhân **Vũ Nhu** nhất quán. Quan hệ bố–con, ông–cháu trong gia đình vẫn giữ nguyên.
 
 ## Sắc thái cảm xúc
 
