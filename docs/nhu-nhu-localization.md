@@ -14,7 +14,7 @@ không coi việc khởi động một session mới là lý do quay lại mặc
 - Tập 1 đã được người dùng duyệt. Ngày 2026-12-04 lúc 18:52, người dùng cho phép
   làm tiếp và **tự duyệt để render sau khi đã soát, sửa từng tập**.
   Lúc 21:53 cùng ngày, người dùng đổi mốc hiện tại thành **tới tập 50 trước**;
-  dừng ở 50, chưa xử lý 51–163.
+  sau đó lúc 23:40 mở rộng thành **tới tập 100**; dừng ở 100, chưa xử lý 101–163.
   Quyền này thay yêu cầu dừng ở tập 20 và cổng chờ người dùng duyệt từng tập trước đó.
 - Dịch/lồng xong phải kiểm tra lại lời gốc, người nói và người nghe, xưng hô, câu sót,
   âm đệm và câu cuối. Có lỗi thì sửa và tạo lại giọng trước khi duyệt đúng revision.
@@ -69,6 +69,8 @@ của cô học đại học ở Trung Hải. **Anh họ con cô vẫn thuộc b
 không dịch máy móc `表哥` thành “anh họ bên ngoại”. Khi anh họ con cô gọi hai ông bà
 là `外公/外婆`, đó là ông bà ngoại **của anh ấy**, đồng thời là ông bà nội của Nhu Nhu.
 Xác định vai theo chính người đang nói.
+
+Tập 39: ông thầy thuốc gầy, râu dài, áo xám là **anh họ của bà nội** (`表哥` do bà gọi), khác ông nội ruột của Nhu Nhu. Bà nói với ông ấy dùng **em–anh**. Không lấy quan hệ anh họ của bà gán thành anh họ của bé.
 
 Không suy giới tính của nhân vật từ giọng TTS chung của bản lồng. Khi chưa rõ,
 đối chiếu cảnh và âm thanh gốc, không tự thay cô/chú hoặc mẹ/con.
