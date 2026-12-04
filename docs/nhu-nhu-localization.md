@@ -12,7 +12,9 @@ không coi việc khởi động một session mới là lý do quay lại mặc
 - Đã tải đủ 163 tập trong `/Users/macbook/Downloads/nhu-nhu-xuong-nui/`;
   `download-manifest.json` giữ số tập, ID nguồn, thời lượng và checksum từng file.
 - Tập 1 đã được người dùng duyệt. Ngày 2026-12-04 lúc 18:52, người dùng cho phép
-  làm tiếp **đến hết tập 163** và **tự duyệt để render sau khi đã soát, sửa từng tập**.
+  làm tiếp và **tự duyệt để render sau khi đã soát, sửa từng tập**.
+  Lúc 21:53 cùng ngày, người dùng đổi mốc hiện tại thành **tới tập 50 trước**;
+  dừng ở 50, chưa xử lý 51–163.
   Quyền này thay yêu cầu dừng ở tập 20 và cổng chờ người dùng duyệt từng tập trước đó.
 - Dịch/lồng xong phải kiểm tra lại lời gốc, người nói và người nghe, xưng hô, câu sót,
   âm đệm và câu cuối. Có lỗi thì sửa và tạo lại giọng trước khi duyệt đúng revision.
