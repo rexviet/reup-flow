@@ -67,6 +67,14 @@ Localizer nhận được khi tên này có trong transcript. Khi tên không xu
 người vận hành vẫn phải cung cấp ngữ cảnh từ hồ sơ này; không giả định glossary
 được đưa vào mọi request.
 
+## Sắc thái cảm xúc
+
+- Đối chiếu nét mặt và tình huống trước khi chọn nghĩa của câu cảm thán. Ở tập 4,
+  `哎呦我的心呦` là bà vui sướng, phấn khởi vì cưng cháu (người dùng xác nhận),
+  không phải hoảng hốt hoặc đau tim. Bản dịch dùng **“Yêu quá đi mất!”**; không lồng
+  các tiếng “ôi chao” lặp lại trước câu. Quy tắc này gắn với cảnh, không ép mọi câu
+  nhắc đến tim ở những cảnh khác thành vui sướng.
+
 ## Giọng Việt
 
 - **Không lồng tiếng cảm thán/âm đệm** như ồ, á, a, ây, ừm, hừ hoặc tiếng suỵt.
