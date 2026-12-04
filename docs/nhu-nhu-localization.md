@@ -11,15 +11,14 @@ không coi việc khởi động một session mới là lý do quay lại mặc
   [dashboard tập 1](http://localhost:5173/#/video/7711652432970779710).
 - Đã tải đủ 163 tập trong `/Users/macbook/Downloads/nhu-nhu-xuong-nui/`;
   `download-manifest.json` giữ số tập, ID nguồn, thời lượng và checksum từng file.
-- Tập 1 đã được người dùng duyệt. Phạm vi hiện tại: **chỉ tập 11–20** theo yêu cầu
-  ngày 2026-12-04; dừng ở tập 20, không tự tiếp tục tập 21–163. Tập 2–10 đã được xử lý
-  và soát xưng hô.
-- Cổng duyệt ban đầu yêu cầu giữ tập 2–163 ngoài outbox cho đến khi người dùng duyệt
-  tập 1. `held` không phải cổng duyệt vì hàng đợi tự động có thể thả nó. Yêu cầu ghi
-  nhớ/commit không thay cho việc duyệt; mỗi lần tiếp tục phải đúng phạm vi người dùng yêu cầu.
-- Sau khi được duyệt, áp dụng cùng các quy tắc dưới đây cho tập 2–163. Hồ sơ này là
-  hướng dẫn vận hành bắt buộc; không có tính năng tự động mới nào được giả định từ
-  việc lưu tài liệu. Phải kiểm tra đầu ra từng tập, không chỉ trạng thái workflow.
+- Tập 1 đã được người dùng duyệt. Ngày 2026-12-04 lúc 18:52, người dùng cho phép
+  làm tiếp **đến hết tập 163** và **tự duyệt để render sau khi đã soát, sửa từng tập**.
+  Quyền này thay yêu cầu dừng ở tập 20 và cổng chờ người dùng duyệt từng tập trước đó.
+- Dịch/lồng xong phải kiểm tra lại lời gốc, người nói và người nghe, xưng hô, câu sót,
+  âm đệm và câu cuối. Có lỗi thì sửa và tạo lại giọng trước khi duyệt đúng revision.
+  Không dùng trạng thái workflow hoàn tất thay cho kiểm tra nội dung.
+- Dùng các quy tắc dưới đây cho toàn bộ tập 1–163; kiểm tra file render cuối.
+  Quyền tự duyệt/render chỉ áp dụng cho bộ phim này, không cho phép tự đăng video.
 
 ## Xác định lời thoại
 
@@ -81,6 +80,11 @@ người vận hành vẫn phải cung cấp ngữ cảnh từ hồ sơ này; kh
 Trong cảnh hiệu thuốc tập 17–18, `安董` là chức danh **chủ tịch An** của ông nội, không phải tên “An Đổng”. `安总` là tổng giám đốc/sếp An trong cảnh trợ lý nói với Cảnh Hiên. Giữ tên **An Cảnh Hiên** khi ASR ghi nhầm `安静轩`.
 
 Ở tập 19–20, bé không nhận cách gọi ông với hai bạn ông nội vì vai vế đạo môn; họ chuyển sang tôn xưng **tiểu đạo gia/ngài**. Không áp một cặp đại từ chỉ theo tuổi cho toàn cảnh. `坤道` chỉ nữ đạo sĩ, không phải “Khôn môn”; giữ **Tiên Tông Phiếu Miểu**, đạo nhân **Vũ Nhu** nhất quán. Quan hệ bố–con, ông–cháu trong gia đình vẫn giữ nguyên.
+
+Từ tập 23 có ngoại lệ theo cốt truyện: Nhu Nhu nói gọi **bố/mẹ** sẽ có chuyện không
+hay, nên gọi bố là `轩哥` → **anh Hiên**, mẹ là `沫姐` → **chị Mạt**; cả hai đồng ý.
+Giữ cách gọi khi lời gốc dùng nó, không máy móc sửa thành bố/mẹ. Quan hệ thật vẫn
+là bố–con/mẹ–con; phân biệt câu bé gọi trực tiếp, lời người khác và độc thoại.
 
 ## Sắc thái cảm xúc
 
