@@ -1,0 +1,243 @@
+plans/261202-1414-dance-outfit-change-tool/phase-02-dashboard-and-worker-api.md
+  s_10beb6fb5aa751::t_d83b61e30c4fab 2-3,5-7,10-32,34-42,44-57,59-62,64-74,76-85,116-120,122,124-125,127,129
+  s_10beb6fb5aa751::t_627ff42d6bd40e 33,43,58,86
+  s_5945019555852b::t_ddf616bd314572 4,87-103,106-108,110-112,114-115
+  s_10beb6fb5aa751::t_b5ffbcd8103f98 1,8-9,121,123,126,128
+  s_5945019555852b::t_9b65185cd2bd59 113
+  s_5945019555852b::t_df31e5bfe5e917 63,75,104-105,109
+plans/261202-1414-dance-outfit-change-tool/plan.md
+  s_10beb6fb5aa751::t_627ff42d6bd40e 18,31-33,39,81-100
+  s_10beb6fb5aa751::t_38b2b03a3215c2 2-3,5,7-10,14,20,22,24-28,30,34-38,40-80,101,114,116-122,126,132-136,138-141,143
+  s_5945019555852b::t_5af91d353d55da 108
+  s_5945019555852b::t_beaa3ca3dfc2fa 112
+  s_5945019555852b::t_319436cde6a8da 128
+  s_10beb6fb5aa751::t_addeccd9465ec7 1,11-13,15-17,19,21,23,102-105,124-125,142,144
+  s_5945019555852b::t_88c11f939e29c5 111
+  s_5945019555852b::t_ddf616bd314572 107
+  s_5945019555852b::t_d2ce4d13930d0c 4,106
+  s_5945019555852b::t_5add7e3715d466 113,127,129-131,146
+  s_10beb6fb5aa751::t_75a1d32eaf1975 29,115,123,137
+  s_10beb6fb5aa751::t_03b12dcc76db42 6
+  s_5945019555852b::t_832be23c2d8b02 110,145,147
+  s_5945019555852b::t_02395103be76e9 109
+plans/journals/2026-12-02-outfit-tool-phase-2-dashboard-and-worker-api.md
+  s_5945019555852b::t_b414c29a813283 1-28,30-48
+  s_5945019555852b::t_9b65185cd2bd59 29
+plans/journals/2026-12-03-gen-video-dance-prompt-from-three-references.md
+  s_36b6f243a75f5d::t_ea66c738844d32 1-21
+plans/journals/2026-12-03-outfit-node-canvas-graph-schema.md
+  s_d8e96d9e5c055a::t_efbb0750bbac97 1-38
+plans/261202-1414-dance-outfit-change-tool/phase-01-data-model-and-migration.md
+  s_5945019555852b::t_df31e5bfe5e917 91
+  s_10beb6fb5aa751::t_b5ffbcd8103f98 1,8-9,97-99
+  s_10beb6fb5aa751::t_1800243db30806 2-3,5-7,10-36,39-48,50-72,92-96,100-101
+  s_5945019555852b::t_9b65185cd2bd59 49,89
+  s_5945019555852b::t_d2ce4d13930d0c 4,73-88,90
+  s_10beb6fb5aa751::t_627ff42d6bd40e 37-38
+plans/261203-1444-outfit-node-canvas/phase-03-node-canvas-tab.md
+  s_d8e96d9e5c055a::t_3cfee8cfc76bbd 4,75-86
+  s_5945019555852b::t_a971598933e603 1-3,5-74
+plans/journals/2026-12-02-outfit-tool-phase-7-outfit-dashboard-tab.md
+  s_5945019555852b::t_7ee41b98ae2b96 1-41
+plans/journals/2026-12-03-outfit-node-canvas-real-run.md
+  s_d8e96d9e5c055a::t_7bbf5e7c42d06b 1-45
+plans/journals/2026-12-02-plan-the-dance-outfit-change-video-tool.md
+  s_10beb6fb5aa751::t_715a4f6cc22381 1-28
+plans/261203-1444-outfit-node-canvas/phase-02-graph-api-rules-and-prompts.md
+  s_d8e96d9e5c055a::t_2633422c4f6c3a 4,83-107
+  s_36b6f243a75f5d::t_d6a3d8d2f04440 114
+  s_5945019555852b::t_22fce71d78d837 1-3,5-82
+  s_36b6f243a75f5d::t_f9a6a1beab14e2 108-113
+plans/261202-1414-dance-outfit-change-tool/phase-06-worker-loop-and-host-process.md
+  s_10beb6fb5aa751::t_66586a65c91b22 1-3,5-29,31-39,42-45,47-70
+  s_5945019555852b::t_88c11f939e29c5 4,40-41,71-86,89-99,101-104
+  s_5945019555852b::t_df31e5bfe5e917 87
+  s_5945019555852b::t_d82846148991c9 105-108
+  s_5945019555852b::t_e163690d7be2d4 100
+  s_10beb6fb5aa751::t_75a1d32eaf1975 30,46
+  s_5945019555852b::t_99728810a47ef1 88
+plans/journals/2026-12-02-outfit-tool-phase-6-worker-loop-and-host-process.md
+  s_5945019555852b::t_4b2b8c98d17f0e 1-30,32-44
+  s_5945019555852b::t_c7333d07346007 31
+plans/journals/2026-12-03-outfit-tool-phase-8-real-end-to-end-run.md
+  s_5945019555852b::t_2f1c13f0e91311 1-36
+plans/261202-1414-dance-outfit-change-tool/phase-08-real-end-to-end-run-and-docs.md
+  s_10beb6fb5aa751::t_75a1d32eaf1975 28
+  s_5945019555852b::t_5add7e3715d466 4,41-88
+  s_10beb6fb5aa751::t_66586a65c91b22 1-3,5-17,19-27,29-39
+  s_10beb6fb5aa751::t_627ff42d6bd40e 18
+  s_5945019555852b::t_ac76a6703902ff 40
+plans/261203-1444-outfit-node-canvas/phase-04-deploy-real-run-and-docs.md
+  s_5945019555852b::t_e32307d7b2eb70 1-3,5-53
+  s_d8e96d9e5c055a::t_452ca3dd9676cb 97-98
+  s_d8e96d9e5c055a::t_d4bed13c254d89 4,54-74,76,84,87-96,99-104,107
+  s_d8e96d9e5c055a::t_4f4db7587f703e 75,77-83,85-86
+  s_d8e96d9e5c055a::t_db07c8b5a03cfb 105-106
+plans/journals/2026-12-02-outfit-tool-phase-5-muse2api-live-spike.md
+  s_5945019555852b::t_9a0c143f674bc2 32
+  s_5945019555852b::t_aa68e3aa8a5ede 2,4,10-26,29-31,33-38,41-50,53-55
+  s_5945019555852b::t_5097898c3b665a 1,3,5-9,27-28,39-40,51-52,56-57
+plans/journals/2026-12-03-outfit-node-canvas-graph-api.md
+  s_d8e96d9e5c055a::t_e22c02043a171e 1-43
+plans/261202-1414-dance-outfit-change-tool/phase-07-outfit-dashboard-tab.md
+  s_5945019555852b::t_beaa3ca3dfc2fa 4,72-88,91-99
+  s_5945019555852b::t_df31e5bfe5e917 89-90
+  s_10beb6fb5aa751::t_66586a65c91b22 1-3,5-37,39-63,65-71,100-109
+  s_10beb6fb5aa751::t_627ff42d6bd40e 38,64
+plans/261203-1444-outfit-node-canvas/plan.md
+  s_d8e96d9e5c055a::t_4fc6cca8551395 175
+  s_d8e96d9e5c055a::t_3cfee8cfc76bbd 177
+  s_d8e96d9e5c055a::t_2633422c4f6c3a 176
+  s_36b6f243a75f5d::t_d6a3d8d2f04440 137-149
+  s_5945019555852b::t_80b9259d037ec9 22-35
+  s_36b6f243a75f5d::t_f9a6a1beab14e2 53,91,93,95,97-136
+  s_5945019555852b::t_a691d19d124abc 1-3,5-21,36-52,54-90,92,94,96,150-174,179-201,208-220
+  s_d8e96d9e5c055a::t_d4bed13c254d89 4,178,202-207
+plans/journals/2026-12-02-outfit-tool-phase-4-muse2api-in-repo.md
+  s_5945019555852b::t_c8d463a30cf7e9 1-31,34-35,47-49,52-54
+  s_5945019555852b::t_5cdd19da89e18a 32-33,36-46,50-51
+docs/admin-dashboard.md
+  s_d8e96d9e5c055a::t_006c00076b3c3a 245-247,257-261
+  s_d8e96d9e5c055a::t_4f4db7587f703e 254-256,282-284,290,371-374,376
+  s_d8e96d9e5c055a::t_6d0679c5826b24 212-217,221-224,226-227,231-244,250,253,262-281,285-289,291-298,362-363
+  s_d8e96d9e5c055a::t_ca8a05cda1c5e4 248-249
+  s_9cb23e5ef1a347::t_13a1c46628e276 130-144,157,162-209
+  s_9cb23e5ef1a347::t_13a3c8ba4791cf 145-156,158-161
+  s_5945019555852b::t_7bf2993b282810 210-211,218-220,225,228-230,251-252,299-361,364-367,390,393-395
+  s_d8e96d9e5c055a::t_4e9a71a6768d1e 368-370,375,377-389
+plans/journals/2026-12-03-outfit-tool-resume-paid-task-and-image-reset.md
+  s_5945019555852b::t_d82846148991c9 45-50
+  s_5945019555852b::t_5cac527c73759d 1-24,34-40,42-44
+  s_5945019555852b::t_cbd6d03842c9f1 51-52
+  s_5945019555852b::t_99728810a47ef1 25-33,41
+plans/reports/brainstorm-261114-1114-collections.md
+  s_7829bf871a7c19::t_6f83c38de78c57 102-103
+  s_7829bf871a7c19::t_179895462309f7 1-53,56-76,80-90,104-106
+  s_7829bf871a7c19::t_255ac64c686dcc 54-55
+  s_7829bf871a7c19::t_d8243f5a49c3df 91-101
+  s_7829bf871a7c19::t_607f2482c7a92d 77-79
+plans/journals/2026-12-02-outfit-tool-phase-3-providers-and-step-functions.md
+  s_5945019555852b::t_6d8a5016012769 1-40
+plans/261203-1444-outfit-node-canvas/phase-01-graph-schema-and-migration.md
+  s_d8e96d9e5c055a::t_4fc6cca8551395 4,75-84
+  s_5945019555852b::t_eb39a67c399321 1-3,5-51,53-74,85-88
+  s_5945019555852b::t_35ee1c20fa9c77 52
+plans/journals/2026-11-14-plan-collections-hoc-knh-setting-ring-lu-th-mc-trn-mac.md
+  s_7829bf871a7c19::t_1c4998cae62b9b 1-24
+plans/journals/2026-12-02-outfit-tool-phase-1-tables-and-migration.md
+  s_5945019555852b::t_47a12b24cf7af6 1-36
+plans/journals/2026-12-03-live-test-of-the-outfit-dance-prompt.md
+  s_36b6f243a75f5d::t_a147c0656a6f18 1-19
+README.md
+  s_92292862f9cbd1::t_d4ea3682dd501f 251
+  s_92292862f9cbd1::t_ec5a378e11658d 249-250
+  s_77548b1308c05a::t_33195de21e8aa1 225-229,234-248,254-255
+  s_92292862f9cbd1::t_7ebb5692401f5a 230-233,252-253
+  s_5945019555852b::t_80ec3bb93091b3 21-22,180-182
+  s_9cb23e5ef1a347::t_36355a23adb69c 20,177-179
+  s_5945019555852b::t_04cbc872d2e561 256
+plans/journals/2026-12-03-outfit-node-canvas-canvas-tab.md
+  s_d8e96d9e5c055a::t_d2fe15935cd75e 1-45
+plans/261202-1414-dance-outfit-change-tool/phase-04-muse2api-in-repo.md
+  s_10beb6fb5aa751::t_382a22e12eb6d6 1-3,5-69
+  s_5945019555852b::t_5cdd19da89e18a 91,94,98-99
+  s_5945019555852b::t_02395103be76e9 4,70-90,92-93,95-97,100
+plans/261202-1414-dance-outfit-change-tool/phase-05-muse2api-live-spike.md
+  s_10beb6fb5aa751::t_66586a65c91b22 1-3,5-17,19,21,25-39,42-50
+  s_10beb6fb5aa751::t_5a28c1fa2ec55e 18,20,22-24
+  s_5945019555852b::t_832be23c2d8b02 4,55-59,61-62,64,66
+  s_10beb6fb5aa751::t_5d042136266147 40-41
+  s_5945019555852b::t_28839a8a329e1a 51-54,60,63,65
+plans/261114-0442-collections/phase-08-rollout-and-real-run.md
+  s_7829bf871a7c19::t_d3611a4e6fd5fc 2,4-6,9,57,60,62-63
+  s_7829bf871a7c19::t_a76d1ec077aa80 13-14,16-23,26-50,54-56,61,65-67
+  s_7829bf871a7c19::t_e732f1b46aa270 1,3,7-8,10-12,15,24-25,51-53,58-59,64
+plans/261202-1414-dance-outfit-change-tool/phase-03-providers-and-step-functions.md
+  s_5945019555852b::t_99728810a47ef1 115
+  s_10beb6fb5aa751::t_627ff42d6bd40e 22
+  s_10beb6fb5aa751::t_65d231c5d691c6 2-3,5-7,10,12,14,16,18-21,23-26,28,30-36,38,40-44,46-90,93-94
+  s_5945019555852b::t_5af91d353d55da 4,95-112,117-131
+  s_10beb6fb5aa751::t_b5ffbcd8103f98 1,8-9,11,13,15,17,27,29,37,39,45,91-92
+  s_5945019555852b::t_df31e5bfe5e917 113-114,116
+plans/journals/2026-12-03-outfit-canvas-step-order.md
+  s_d8e96d9e5c055a::t_583087ab02fb1d 4,10,12,24-29
+  s_d8e96d9e5c055a::t_904b0bdac3779a 1-3,5-9,11,13-23
+plans/261202-1414-dance-outfit-change-tool/reports/spike-muse2api.md
+  s_5945019555852b::t_832be23c2d8b02 44
+  s_5945019555852b::t_e4dbc0a6be9df5 56,58,61
+  s_5945019555852b::t_99d485dac2bc65 3,5,7,9-14,16,18-21,23,25,27,29,31,33,35,39,41-43,45-48,50,59-60,62,65
+  s_5945019555852b::t_19f75fbf3a0324 1-2,4,6,8,15,17,22,24,26,28,30,32,34,36,40,49,51-55,57,63-64
+  s_5945019555852b::t_9a0c143f674bc2 37-38
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "1827ce1f48c9a898e6c2519027eb47e4fb565670",
+  "prompts": {},
+  "sessions": {
+    "s_10beb6fb5aa751": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "bf136b6d-780d-4bcc-8351-4d90d25c35fd",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Viet Phung <vietphung@everfit.io>"
+    },
+    "s_36b6f243a75f5d": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a23cb9-ceda-7601-b4c3-8f153b155d9e",
+        "model": "gpt-6.1-sol"
+      },
+      "human_author": "Viet Phung <vietphung@everfit.io>"
+    },
+    "s_5945019555852b": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "802f3722-38f2-4e1c-ac7f-e2d616d4cca4",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Viet Phung <vietphung@everfit.io>"
+    },
+    "s_77548b1308c05a": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "173d7e79-305d-42c3-802c-845f64eff08d",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Viet Phung <vietphung@everfit.io>"
+    },
+    "s_7829bf871a7c19": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "15b0a11b-3911-4439-b7fc-eac408046c60",
+        "model": "unknown"
+      },
+      "human_author": "Viet Phung <vietphung@everfit.io>"
+    },
+    "s_92292862f9cbd1": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "71275b82-4113-473f-b1d8-864f8c40e1a5",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Viet Phung <vietphung@everfit.io>"
+    },
+    "s_9cb23e5ef1a347": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "084dc898-1e2e-4b0d-be7e-c65a6eff126e",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Viet Phung <vietphung@everfit.io>"
+    },
+    "s_d8e96d9e5c055a": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "bb7117eb-60ac-4fe7-8497-4224d17d3d2a",
+        "model": "claude-sonnet-5-5"
+      },
+      "human_author": "Viet Phung <vietphung@everfit.io>"
+    }
+  }
+}
