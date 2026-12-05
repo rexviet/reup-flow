@@ -32,6 +32,7 @@ def providers(**vbee: object) -> SimpleNamespace:
     return SimpleNamespace(
         stt=object(),
         ocr=object(),
+        subtitles=object(),
         tts=FakeTts(),
         demucs=object(),
         vbee_stt=vbee.get("stt"),

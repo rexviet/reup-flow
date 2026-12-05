@@ -220,6 +220,7 @@ def _providers():  # noqa: ANN202
     return SimpleNamespace(
         stt=object(),
         ocr=object(),
+        subtitles=object(),
         tts=object(),
         demucs=object(),
         vbee_stt=None,

@@ -1,0 +1,134 @@
+"""Where a frame-reading prompt is sent: one question (text and images) in, the model's
+text answer out. The subtitle reader asks through this, so the service behind it
+(OpenRouter, muse2api, later another) is a setting, not code."""
+
+import asyncio
+from typing import Any, Protocol, runtime_checkable
+
+import httpx
+
+from localization.config import Settings
+from localization.providers.base import OpenAICompatClient
+from localization.providers.errors import PermanentProviderError, TransientProviderError
+
+# OpenAI chat content parts: {"type": "text", ...} and {"type": "image_url", ...} with a
+# base64 data URL. Every service here takes them as they are.
+Content = list[dict[str, Any]]
+
+
+@runtime_checkable
+class VisionChat(Protocol):
+    @property
+    def model_id(self) -> str:
+        """Names the service and model. Cached readings are keyed by it, so readings by
+        one service are never served as another's."""
+        ...
+
+    async def ask(self, content: Content, *, units: int) -> str:
+        """The answer's text. A transport failure or an answer that is not a chat
+        completion raises a provider error; the text itself is the caller's to check."""
+        ...
+
+
+def _answer_text(client: OpenAICompatClient, response: httpx.Response, name: str) -> str:
+    try:
+        content = client.json(response)["choices"][0]["message"]["content"]
+    except (KeyError, IndexError, TypeError):
+        # A fresh request can get a proper answer; the activity is retried.
+        raise TransientProviderError(f"{name}: unexpected response shape") from None
+    return content or ""
+
+
+class OpenRouterChat:
+    """OpenRouter chat completions with reasoning off: a reasoning model left to itself
+    spends many times the answer's tokens thinking first."""
+
+    def __init__(self, client: OpenAICompatClient, model: str, *, max_tokens: int = 2500):
+        self._client = client
+        self._model = model
+        self._max_tokens = max_tokens
+
+    @property
+    def model_id(self) -> str:
+        # The bare model, as before this interface existed, so earlier readings stay cached.
+        return self._model
+
+    async def ask(self, content: Content, *, units: int) -> str:
+        response = await self._client.post(
+            "/chat/completions",
+            units=units,
+            json={
+                "model": self._model,
+                "reasoning": {"enabled": False},
+                "max_tokens": self._max_tokens,
+                "messages": [{"role": "user", "content": content}],
+            },
+        )
+        return _answer_text(self._client, response, "ocr")
+
+
+class MuseChat:
+    """muse2api: an OpenAI-compatible gateway that drives the muse.ai web chat in a
+    browser, with the accounts whose cookies were imported into it.
+
+    Each account answers one request at a time and muse2api fails a request that waits
+    too long for a free one (HTTP 503). Requests therefore queue here, `concurrency` at
+    a time, and the timeout bounds one answer, not the wait in this queue.
+
+    HTTP 401/402/403 (wrong key, no credit) stop the activity; 429 (account quota),
+    502/504 (muse.ai failed or timed out) and 503 (no free account) are retried."""
+
+    def __init__(self, client: OpenAICompatClient, model: str, *, concurrency: int = 1):
+        self._client = client
+        self._model = model
+        self._slots = asyncio.Semaphore(concurrency)
+
+    @property
+    def model_id(self) -> str:
+        return f"muse2api/{self._model}"
+
+    async def ask(self, content: Content, *, units: int) -> str:
+        async with self._slots:
+            response = await self._client.post(
+                "/v1/chat/completions",
+                units=units,
+                json={
+                    "model": self._model,
+                    "stream": False,
+                    "messages": [{"role": "user", "content": content}],
+                },
+            )
+        return _answer_text(self._client, response, "muse2api")
+
+
+def subtitle_chat_from_settings(
+    settings: Settings, http: httpx.AsyncClient | None = None
+) -> VisionChat:
+    """The service that reads dialogue subtitles (`SUBTITLE_READER`)."""
+    if settings.subtitle_reader == "muse":
+        key = settings.muse2api_api_key
+        if key is None or not key.get_secret_value():
+            raise PermanentProviderError("SUBTITLE_READER=muse needs MUSE2API_API_KEY")
+        client = OpenAICompatClient(
+            "muse2api",
+            settings.muse2api_base_url,
+            key.get_secret_value(),
+            timeout_seconds=settings.muse2api_timeout_seconds,
+            http=http,
+            provider="muse2api",
+            model=settings.muse2api_model,
+        )
+        return MuseChat(client, settings.muse2api_model, concurrency=settings.muse2api_concurrency)
+    if not settings.ocr_model:
+        raise PermanentProviderError("SUBTITLE_READER=openrouter needs OCR_MODEL")
+    key = settings.openrouter_api_key
+    client = OpenAICompatClient(
+        "ocr",
+        settings.openrouter_base_url,
+        key.get_secret_value() if key else None,
+        timeout_seconds=settings.provider_timeout_seconds,
+        http=http,
+        provider="openrouter",
+        model=settings.ocr_model,
+    )
+    return OpenRouterChat(client, settings.ocr_model)

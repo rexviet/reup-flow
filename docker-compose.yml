@@ -538,6 +538,13 @@ services:
       TRACE_AGENT_CONTENT: ${TRACE_AGENT_CONTENT:-true}
       OCR_MODEL: ${OCR_MODEL:-}
       OCR_BBOX_FORMAT: ${OCR_BBOX_FORMAT:-}
+      # Who reads the dialogue subtitles in the frames: muse (the muse2api service below)
+      # or openrouter (OCR_MODEL). Finding the subtitle band and reading lyrics use OCR_MODEL.
+      SUBTITLE_READER: ${SUBTITLE_READER:-muse}
+      MUSE2API_BASE_URL: ${MUSE2API_BASE_URL:-http://muse2api:18610}
+      MUSE2API_API_KEY: ${MUSE2API_API_KEY:-}
+      MUSE2API_MODEL: ${MUSE2API_MODEL:-muse-chat}
+      MUSE2API_CONCURRENCY: ${MUSE2API_CONCURRENCY:-1}
       # Audio-capable model that tells singing from speech; empty keeps every line speech.
       SINGING_MODEL: ${SINGING_MODEL:-}
       # true: the stt and tts queues belong to the host `voice` worker (see docker-compose.override.yml).
@@ -583,6 +590,37 @@ services:
         condition: service_completed_successfully
       minio-init:
         condition: service_completed_successfully
+
+  # muse.ai's web chat behind an OpenAI-compatible API, driven in a browser with the
+  # accounts whose cookies were imported (scripts/muse2api-import-cookies.mjs). The agents
+  # worker reads dialogue subtitles through it when SUBTITLE_READER=muse.
+  muse2api:
+    build:
+      context: ./src/muse2api
+    restart: unless-stopped
+    # Loopback only, for importing cookies and the admin API from the host.
+    ports:
+      - "127.0.0.1:18610:18610"
+    environment:
+      MUSE2API_DRIVER: browser
+      # Both come from the stack's environment file. An empty API key makes muse2api
+      # generate one inside its volume, where the workers cannot read it. The admin key
+      # manages accounts (cookies).
+      MUSE2API_API_KEY: ${MUSE2API_API_KEY:-}
+      MUSE2API_ADMIN_KEY: ${MUSE2API_ADMIN_KEY:-}
+      # Renews each account's muse.ai session every 6 hours so the cookies last.
+      MUSE2API_KEEPALIVE_ENABLED: "true"
+    volumes:
+      - muse2api_data:/app/data
+    # Chromium keeps its shared memory in /dev/shm; Docker's 64 MB default crashes tabs.
+    shm_size: "1gb"
+    # The image runs Chromium as uid 1000 with its own sandbox, which needs a user
+    # namespace; Docker's default seccomp profile refuses one and the service crash-loops.
+    # No capability is kept and nothing in it can gain privileges.
+    security_opt:
+      - seccomp=unconfined
+      - no-new-privileges:true
+    cap_drop: [ALL]
 
   # Queues: media (Demucs, CPU heavy; MEDIA_CONCURRENCY bounds its memory) and render
   # (one ffmpeg encode per render; RENDER_CONCURRENCY of them at once).
@@ -653,6 +691,7 @@ services:
         condition: service_completed_successfully
 
 volumes:
+  muse2api_data:
   postgres_data:
   minio_data:
   clickhouse_data:

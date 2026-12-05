@@ -33,6 +33,7 @@ ReasoningMode = Literal["off", "default"]
 # (VoiceStudio STT and TTS, the Localizer, the Dubber, the Jev review). `vbee`:
 # VbeeDubbingWorkflow (Vbee STT that answers in Vietnamese, and Vbee's cloned voice).
 Pipeline = Literal["voicestudio", "vbee"]
+SubtitleReaderKind = Literal["openrouter", "muse"]
 
 
 def default_caption_font(module_path: Path) -> Path:
@@ -114,6 +115,20 @@ class Settings(BaseSettings):
     judge_model: str | None = None
     ocr_model: str | None = None
     ocr_bbox_format: BBoxFormat | None = None
+    # Which service reads the dialogue subtitle burned into the frames (the whole
+    # subtitle band, and again around each line for the Localizer). `openrouter` asks
+    # OCR_MODEL; `muse` asks muse2api, the muse.ai web chat behind an OpenAI-compatible
+    # API. Finding the subtitle band and reading lyrics stay on OCR_MODEL.
+    subtitle_reader: SubtitleReaderKind = "openrouter"
+    # muse2api: a Compose service name over plain http is accepted (see
+    # `check_endpoint_url`). Each muse.ai account answers one request at a time, so
+    # requests queue in the worker, MUSE2API_CONCURRENCY at once; the timeout bounds one
+    # answer (about 10 s for eight frames, measured).
+    muse2api_base_url: str = "http://muse2api:18610"
+    muse2api_api_key: SecretStr | None = None
+    muse2api_model: str = "muse-chat"
+    muse2api_concurrency: Concurrency = 1
+    muse2api_timeout_seconds: float = Field(default=300.0, gt=0.0, le=1800.0)
     # An audio-capable model (through OpenRouter) asked whether each transcript segment's
     # vocals are sung; a sung segment keeps its original sound and is not dubbed. Unset,
     # nothing is asked and every segment is dubbed as speech.
@@ -227,12 +242,21 @@ class Settings(BaseSettings):
             check_endpoint_url("VOICESTUDIO_URL", self.voicestudio_url, cidrs)
         check_endpoint_url("OPENROUTER_BASE_URL", self.openrouter_base_url, cidrs)
         check_endpoint_url("VBEE_BASE_URL", self.vbee_base_url, cidrs)
+        if self.subtitle_reader == "muse":
+            check_endpoint_url(
+                "MUSE2API_BASE_URL", self.muse2api_base_url, cidrs, allow_service_name=True
+            )
 
 
-def check_endpoint_url(name: str, url: str, allow_private_http_cidrs: str) -> None:
+def check_endpoint_url(
+    name: str, url: str, allow_private_http_cidrs: str, *, allow_service_name: bool = False
+) -> None:
     """https is always fine. Plain http is accepted only for an IP literal inside
     the operator's allow-list, because a bearer token and the payload would cross
-    the wire in the clear. Anything else refuses to start."""
+    the wire in the clear. Anything else refuses to start.
+
+    `allow_service_name` also accepts a bare one-label hostname (`muse2api`): a Compose
+    service, which resolves only on the stack's own network, never across the internet."""
     parts = urlsplit(url)
     if parts.username is not None or parts.password is not None:
         raise ConfigError(f"{name} must not embed credentials")
@@ -240,6 +264,8 @@ def check_endpoint_url(name: str, url: str, allow_private_http_cidrs: str) -> No
     if host is None or parts.scheme not in ("http", "https"):
         raise ConfigError(f"{name} must be an http(s) URL with a host")
     if parts.scheme == "https":
+        return
+    if allow_service_name and "." not in host and ":" not in host:
         return
     try:
         address = ipaddress.ip_address(host)

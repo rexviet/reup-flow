@@ -15,7 +15,7 @@ from localization.providers.errors import (
     UnusableAnswer,
 )
 from localization.providers.llm import model_for
-from localization.providers.vision_ocr import VisionOcr
+from localization.providers.vision_ocr import SubtitleReader, VisionOcr
 
 
 @pytest.mark.parametrize(
@@ -330,3 +330,94 @@ def test_environment_is_not_mutated_by_loading_settings() -> None:
     before = dict(os.environ)
     Settings()
     assert dict(os.environ) == before
+
+
+def _muse_settings(stub: StubServer, monkeypatch: pytest.MonkeyPatch) -> Settings:
+    monkeypatch.setenv("SUBTITLE_READER", "muse")
+    monkeypatch.setenv("MUSE2API_BASE_URL", stub.url)
+    monkeypatch.setenv("MUSE2API_API_KEY", "muse-key")
+    return _ocr_settings(stub, monkeypatch, "xyxy_px")
+
+
+async def test_muse_reads_subtitles_through_its_openai_compatible_endpoint(stub, monkeypatch):
+    stub.scenario = Scenario(
+        json_body=_chat('{"readings":[{"time_ms":25000,"text":"人分三六九等"}]}')
+    )
+    reader = SubtitleReader.from_settings(_muse_settings(stub, monkeypatch))
+    result = await reader.read_subtitles([(25000, b"\xff\xd8frame")])
+    assert result.readings[0].text == "人分三六九等"
+    assert reader.model_id == "muse2api/muse-chat"
+    request = stub.requests[0]
+    assert request.path == "/v1/chat/completions"
+    assert request.headers["authorization"] == "Bearer muse-key"
+    body = json.loads(request.body)
+    assert body["model"] == "muse-chat" and body["stream"] is False
+    assert "reasoning" not in body
+    content = body["messages"][0]["content"]
+    assert content[0]["text"].startswith("Read the dialogue subtitles")
+    assert content[2]["image_url"]["url"].startswith("data:image/jpeg;base64,")
+
+
+async def test_a_muse_answer_cut_off_before_its_end_is_retried(stub, monkeypatch):
+    # Measured: muse2api dropped the end of 11 answers in 378.
+    stub.scenario = Scenario(json_body=_chat('{"readings":[{"time_ms":25000,"text":"人分'))
+    reader = SubtitleReader.from_settings(_muse_settings(stub, monkeypatch))
+    with pytest.raises(TransientProviderError):
+        await reader.read_subtitles([(25000, b"frame")])
+
+
+@pytest.mark.parametrize(
+    "status, error",
+    [
+        (401, PermanentProviderError),  # wrong key
+        (402, PermanentProviderError),  # no credit
+        (429, TransientProviderError),  # account quota
+        (502, TransientProviderError),  # muse.ai failed
+        (503, TransientProviderError),  # no free account
+    ],
+)
+async def test_muse_failures_stop_or_retry_by_status(stub, monkeypatch, status, error):
+    stub.scenario = Scenario(status=status)
+    reader = SubtitleReader.from_settings(_muse_settings(stub, monkeypatch))
+    with pytest.raises(error):
+        await reader.read_subtitles([(25000, b"frame")])
+
+
+async def test_openrouter_subtitle_reader_asks_the_ocr_model_as_before(stub, monkeypatch):
+    stub.scenario = Scenario(json_body=_chat('{"readings":[{"time_ms":25,"text":"好"}]}'))
+    reader = SubtitleReader.from_settings(_ocr_settings(stub, monkeypatch, "xyxy_px"))
+    await reader.read_subtitles([(25, b"frame")])
+    # The bare model: readings cached before the reader became a setting stay valid.
+    assert reader.model_id == "vision/model"
+    body = json.loads(stub.requests[0].body)
+    assert stub.requests[0].path == "/chat/completions"
+    assert body["reasoning"] == {"enabled": False} and body["max_tokens"] == 2500
+
+
+async def test_muse_requests_queue_one_at_a_time(stub, monkeypatch):
+    import asyncio
+
+    stub.scenario = Scenario(
+        delay_seconds=0.2, json_body=_chat('{"readings":[{"time_ms":25,"text":"好"}]}')
+    )
+    reader = SubtitleReader.from_settings(_muse_settings(stub, monkeypatch))
+    loop = asyncio.get_running_loop()
+    start = loop.time()
+    await asyncio.gather(*(reader.read_subtitles([(25, b"f")]) for _ in range(3)))
+    assert loop.time() - start >= 0.6
+
+
+def test_muse_reader_without_a_key_refuses_to_start(stub, monkeypatch):
+    monkeypatch.setenv("SUBTITLE_READER", "muse")
+    monkeypatch.delenv("MUSE2API_API_KEY", raising=False)
+    with pytest.raises(PermanentProviderError):
+        SubtitleReader.from_settings(_ocr_settings(stub, monkeypatch, "xyxy_px"))
+
+
+def test_muse_base_url_may_be_a_compose_service_over_http_but_not_a_public_host(monkeypatch):
+    monkeypatch.setenv("SUBTITLE_READER", "muse")
+    monkeypatch.setenv("MUSE2API_BASE_URL", "http://muse2api:18610")
+    assert Settings().muse2api_base_url == "http://muse2api:18610"
+    monkeypatch.setenv("MUSE2API_BASE_URL", "http://muse.example.com")
+    with pytest.raises(ValueError, match="MUSE2API_BASE_URL"):
+        Settings()

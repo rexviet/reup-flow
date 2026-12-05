@@ -9,7 +9,7 @@ from localization.providers.openai_stt import OpenAICompatStt
 from localization.providers.openai_tts import OpenAICompatTts
 from localization.providers.singing import SingingDetector
 from localization.providers.vbee import VbeeStt, VbeeTts
-from localization.providers.vision_ocr import VisionOcr
+from localization.providers.vision_ocr import SubtitleReader, VisionOcr
 from localization.providers.zerotts_tts import ZeroTts
 
 
@@ -24,6 +24,8 @@ class Providers:
     hear: SttProvider | None = None
     tts: TtsProvider | None = None
     ocr: OcrProvider | None = None
+    # Reads the dialogue subtitle of frames, through the service SUBTITLE_READER names.
+    subtitles: SubtitleReader | None = None
     demucs: StemSeparator | None = None
     # Vbee's speech, for the Vbee dubbing workflow; None on a worker without its credentials.
     vbee_stt: VbeeStt | None = None
@@ -69,6 +71,7 @@ def build_providers(
         hear=OpenAICompatStt.from_settings(settings, http) if voicestudio else None,
         tts=OpenAICompatTts.from_settings(settings, http) if voicestudio else None,
         ocr=VisionOcr.from_settings(settings, llm_http or http),
+        subtitles=SubtitleReader.from_settings(settings, llm_http or http),
         demucs=DemucsSeparator(settings.demucs_bin),
         vbee_stt=VbeeStt.from_settings(settings, http) if with_vbee else None,
         vbee_tts=VbeeTts.from_settings(settings, http) if with_vbee else None,

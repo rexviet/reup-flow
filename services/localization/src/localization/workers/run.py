@@ -273,8 +273,8 @@ def queue_specs(
             )
         ]
         agent_context = AgentContextActivities(settings.localizer_mode, settings.dubber_mode)
-        source_evidence = SourceEvidenceActivity(store, providers.ocr)
-        complete = CompleteTranscriptActivity(store, providers.ocr)
+        source_evidence = SourceEvidenceActivity(store, providers.subtitles)
+        complete = CompleteTranscriptActivity(store, providers.subtitles)
         lyrics = ReadLyricsActivity(store, providers.ocr)
         singing = DetectSingingActivity(
             store,

@@ -18,6 +18,7 @@ from localization.workers.run import bind_agent_runtime, queue_specs, runnable
 PROVIDERS = SimpleNamespace(
     stt=object(),
     ocr=object(),
+    subtitles=object(),
     tts=object(),
     demucs=object(),
     vbee_stt=None,

@@ -66,6 +66,7 @@ def _specs(settings: Settings) -> dict[str, QueueSpec]:
     providers = SimpleNamespace(
         stt=object(),
         ocr=object(),
+        subtitles=object(),
         tts=object(),
         demucs=object(),
         vbee_stt=None,
