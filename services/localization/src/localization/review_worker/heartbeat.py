@@ -7,6 +7,7 @@ from pathlib import Path
 import httpx
 from psycopg.types.json import Jsonb
 
+from localization.providers.base import auth_headers
 from localization.review_worker import version
 from localization.review_worker.config import DEFAULT_NAME as WORKER_NAME
 
@@ -18,7 +19,9 @@ ON CONFLICT (name) DO UPDATE SET seen_at = now(), info = EXCLUDED.info
 """
 
 
-def probe_voicestudio(base_url: str | None, *, client: httpx.Client | None = None) -> dict:
+def probe_voicestudio(
+    base_url: str | None, *, pin: str | None = None, client: httpx.Client | None = None
+) -> dict:
     checked_at = datetime.now(UTC).isoformat()
     if not base_url:
         return {"ok": False, "latency_ms": None, "checked_at": checked_at}
@@ -27,7 +30,7 @@ def probe_voicestudio(base_url: str | None, *, client: httpx.Client | None = Non
         owned = client is None
         http = client or httpx.Client(timeout=2.0, trust_env=False)
         try:
-            response = http.get(base_url.rstrip("/") + WELL_KNOWN)
+            response = http.get(base_url.rstrip("/") + WELL_KNOWN, headers=auth_headers(None, pin))
         finally:
             if owned:
                 http.close()

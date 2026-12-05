@@ -208,6 +208,7 @@ describe("docker-compose.yml localization infra", () => {
       "VOICE_SETTINGS_JSON",
       "VOICESTUDIO_URL",
       "VOICESTUDIO_API_KEY",
+      "VOICESTUDIO_PIN",
       "VOICESTUDIO_ALLOW_PRIVATE_HTTP_CIDRS",
       "LOCALIZATION_PIPELINE",
       // Checked for presence only, in the Vbee pipeline; never sent anywhere.
@@ -237,6 +238,7 @@ describe("docker-compose.yml localization infra", () => {
       "OCR_BBOX_FORMAT",
       "VOICESTUDIO_URL",
       "VOICESTUDIO_API_KEY",
+      "VOICESTUDIO_PIN",
       "VOICESTUDIO_ALLOW_PRIVATE_HTTP_CIDRS",
       "STT_MODEL",
       "TTS_MODEL",
@@ -270,6 +272,7 @@ describe("docker-compose.yml localization infra", () => {
       "COVER_COLOR",
       "COVER_OPACITY",
     ],
+    muse2api: ["MUSE2API_DRIVER", "MUSE2API_API_KEY", "MUSE2API_ADMIN_KEY", "MUSE2API_KEEPALIVE_ENABLED"],
   };
 
   it("the table above covers every service this plan added, and nothing else is unaccounted for", () => {
@@ -278,16 +281,16 @@ describe("docker-compose.yml localization infra", () => {
     expect(added.sort()).toEqual(Object.keys(ENV_ALLOWLIST).sort());
   });
 
-  it("only the named UI, MinIO console and opt-in review bridge publish a port", () => {
+  it("only the named UI, MinIO console, opt-in review bridge and muse2api gateway publish a port", () => {
     const publishers = added.filter((n) => (services[n].ports ?? []).length > 0).sort();
-    expect(publishers).toEqual(["langfuse-web", "minio", "review-bridge", "temporal-ui"]);
+    expect(publishers).toEqual(["langfuse-web", "minio", "muse2api", "review-bridge", "temporal-ui"]);
   });
 
   it("no new service binds 0.0.0.0: every published port is pinned to 127.0.0.1", () => {
     for (const name of added) {
       for (const mapping of services[name].ports ?? []) {
         const text = String(mapping);
-        expect(`${name}: ${text}`).toMatch(/^[a-z-]+: 127\.0\.0\.1:\d+:\d+$/);
+        expect(`${name}: ${text}`).toMatch(/^[a-z0-9-]+: 127\.0\.0\.1:\d+:\d+$/);
         expect(text).not.toContain("0.0.0.0");
       }
     }
@@ -306,12 +309,11 @@ describe("docker-compose.yml localization infra", () => {
     expect(minioPorts.some((p) => /:9000$/.test(p))).toBe(false);
   });
 
-  it("each added service receives exactly its own environment and never an env_file", () => {
-    for (const name of added) {
-      expect(services[name].env_file).toBeUndefined();
-      const env = Object.keys(services[name].environment ?? {}).sort();
-      expect({ name, env }).toEqual({ name, env: [...ENV_ALLOWLIST[name]].sort() });
-    }
+  // One test per service, so one service's drift cannot hide another's.
+  it.each(added)("%s receives exactly its own environment and never an env_file", (name) => {
+    expect(services[name].env_file).toBeUndefined();
+    const env = Object.keys(services[name].environment ?? {}).sort();
+    expect({ name, env }).toEqual({ name, env: [...ENV_ALLOWLIST[name]].sort() });
   });
 
   it("no added service is handed a credential that belongs to another system", () => {
@@ -465,5 +467,84 @@ describe('review deployment stays opt-in and isolated', () => {
     expect(JSON.stringify(bridge.volumes)).not.toMatch(/docker.sock/);
     expect(bridge.env_file).toBeUndefined();
     expect(Object.keys(bridge.environment).some((key) => /^(LOC_|VBEE_|OPENROUTER_|VOICESTUDIO_|MINIO_ROOT|DATABASE)/.test(key))).toBe(false);
+  });
+});
+
+describe("muse2api gateway stays opt-in, loopback-only and keeps its cookies in a named volume", () => {
+  const compose = parse(readFileSync(path.resolve(__dirname, "../../../docker-compose.yml"), "utf8"), { merge: true });
+  const muse = compose.services.muse2api;
+
+  it("builds the submodule and starts only when asked for", () => {
+    expect(muse.build.context).toBe("./src/muse2api");
+    // An untargeted `up` must not start a browser logged into muse.ai.
+    expect(muse.profiles).toEqual(["outfit"]);
+    expect(muse.restart).toBe("unless-stopped");
+  });
+
+  it("publishes only its API, on loopback, for the host outfit worker", () => {
+    expect(muse.ports).toEqual(["127.0.0.1:18610:18610"]);
+  });
+
+  it("keeps /app/data, which holds the muse.ai cookies in plain text, in a named volume", () => {
+    // A bind mount would put live session cookies in the working tree, where a copy of the
+    // repo or a careless `git add` takes them along.
+    expect(muse.volumes).toEqual(["muse2api_data:/app/data"]);
+    expect(Object.keys(compose.volumes)).toContain("muse2api_data");
+    // scripts/state-pack.sh copies only the volumes it names; the cookies stay behind.
+    const statePack = readFileSync(path.resolve(__dirname, "../../../scripts/state-pack.sh"), "utf8");
+    expect(statePack).toMatch(/^VOLUMES=\(postgres_data minio_data clickhouse_data\)$/m);
+  });
+
+  it("drives the real browser with session keepalive and room for Chromium", () => {
+    expect(muse.environment.MUSE2API_DRIVER).toBe("browser");
+    expect(muse.environment.MUSE2API_KEEPALIVE_ENABLED).toBe("true");
+    expect(muse.shm_size).toBe("1gb");
+  });
+
+  it("lets Chromium sandbox itself, with no capability and no privilege gain", () => {
+    // Without unconfined seccomp the non-root Chromium finds "No usable sandbox" and the
+    // service crash-loops; the trade is only acceptable with these two beside it.
+    expect(muse.security_opt).toEqual(["seccomp=unconfined", "no-new-privileges:true"]);
+    expect(muse.cap_drop).toEqual(["ALL"]);
+    expect(muse.user).toBeUndefined(); // the image's uid 1000; root would add --no-sandbox
+  });
+
+  it("is the same service in the lite stack", () => {
+    const lite = parse(readFileSync(path.resolve(__dirname, "../../../docker-compose.lite.yml"), "utf8"), {
+      merge: true,
+      logLevel: "error", // its `!override` tags are Compose-only
+    });
+    expect(lite.services.muse2api).toEqual({ extends: { file: "docker-compose.yml", service: "muse2api" } });
+    expect(Object.keys(lite.volumes)).toContain("muse2api_data");
+  });
+
+  it("takes its keys by interpolation from .env, not from an env_file", () => {
+    // An empty value still makes muse2api generate its own key; `:?` cannot guard that,
+    // since interpolation covers the whole file and would break every compose command.
+    expect(muse.env_file).toBeUndefined();
+    expect(muse.environment.MUSE2API_API_KEY).toBe("${MUSE2API_API_KEY:-}");
+    expect(muse.environment.MUSE2API_ADMIN_KEY).toBe("${MUSE2API_ADMIN_KEY:-}");
+  });
+
+  it("is healthy only when Chromium is up, without needing an account", () => {
+    const probe = muse.healthcheck.test.join(" ");
+    expect(probe).toContain("http://127.0.0.1:18610/readyz");
+    expect(probe).toContain("['driver']['ok']");
+  });
+
+  it("no other service is handed a muse2api key, in either stack", () => {
+    // The key stays with muse2api and the host outfit worker; never nest or the web bundle.
+    const lite = parse(readFileSync(path.resolve(__dirname, "../../../docker-compose.lite.yml"), "utf8"), {
+      merge: true,
+      logLevel: "error", // its `!override` tags are Compose-only
+    });
+    for (const [file, stack] of [["full", compose], ["lite", lite]] as const) {
+      type Svc = { environment?: unknown; build?: { args?: unknown } };
+      for (const [name, svc] of Object.entries<Svc>(stack.services)) {
+        if (name === "muse2api") continue;
+        const text = `${JSON.stringify(svc.environment ?? {})}${JSON.stringify(svc.build?.args ?? {})}`;
+        expect(`${file}/${name}:${text}`).not.toContain("MUSE2API");
+      }
+    }
   });
 });

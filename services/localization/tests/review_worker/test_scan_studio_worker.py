@@ -300,3 +300,17 @@ def test_code_version_falls_back_to_unknown_without_git(monkeypatch):
         assert version.code_version() == "unknown"
     finally:
         version.code_version.cache_clear()
+
+
+def test_voicestudio_probe_carries_the_share_pin():
+    seen = []
+
+    def handler(request):
+        seen.append(request)
+        return httpx.Response(200)
+
+    client = httpx.Client(transport=httpx.MockTransport(handler))
+    assert heartbeat.probe_voicestudio("http://192.168.1.8:3901", pin="4821", client=client)["ok"]
+    assert seen[0].headers["x-omnivoice-pin"] == "4821"
+    heartbeat.probe_voicestudio("http://192.168.1.8:3901", client=client)
+    assert "x-omnivoice-pin" not in seen[1].headers

@@ -14,7 +14,8 @@ from typing import Any
 import httpx
 from opentelemetry import metrics
 
-from localization.config import Settings
+from localization.config import Settings, voicestudio_credentials
+from localization.providers.base import auth_headers
 
 log = logging.getLogger(__name__)
 
@@ -53,9 +54,10 @@ class VoiceStudioHealth:
         *,
         http: httpx.AsyncClient | None = None,
         timeout_seconds: float = 10.0,
+        pin: str | None = None,
     ) -> None:
         self._url = f"{base_url.rstrip('/')}{WELL_KNOWN_PATH}"
-        self._headers = {"Authorization": f"Bearer {api_key}"} if api_key else {}
+        self._headers = auth_headers(api_key, pin)
         self._http = http or httpx.AsyncClient()
         self._timeout = timeout_seconds
         self.state = HealthState()
@@ -64,8 +66,8 @@ class VoiceStudioHealth:
     def from_settings(cls, settings: Settings) -> "VoiceStudioHealth | None":
         if not settings.voicestudio_url:
             return None
-        key = settings.voicestudio_api_key
-        return cls(settings.voicestudio_url, key.get_secret_value() if key else None)
+        key, pin = voicestudio_credentials(settings)
+        return cls(settings.voicestudio_url, key, pin=pin)
 
     async def check_once(self) -> HealthState:
         try:

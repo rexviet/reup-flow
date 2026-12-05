@@ -8,7 +8,7 @@ from typing import Any
 
 import httpx
 
-from localization.config import ConfigError, Settings
+from localization.config import ConfigError, Settings, voicestudio_credentials
 from localization.providers.base import (
     LOCAL_CONNECT_TIMEOUT_SECONDS,
     OpenAICompatClient,
@@ -46,6 +46,7 @@ class VoiceCatalog:
         http: httpx.AsyncClient | None = None,
         ttl_seconds: float = 300.0,
         clock: Callable[[], float] = time.monotonic,
+        pin: str | None = None,
     ) -> None:
         self._client = OpenAICompatClient(
             "voices",
@@ -54,6 +55,7 @@ class VoiceCatalog:
             timeout_seconds=timeout_seconds,
             http=http or local_server_http(),
             connect_timeout=LOCAL_CONNECT_TIMEOUT_SECONDS,
+            pin=pin,
         )
         self._ttl = ttl_seconds
         self._clock = clock
@@ -70,14 +72,15 @@ class VoiceCatalog:
     ) -> "VoiceCatalog":
         if not settings.voicestudio_url:
             raise ConfigError("VOICESTUDIO_URL must be set to validate VOICE_ID")
-        key = settings.voicestudio_api_key
+        key, pin = voicestudio_credentials(settings)
         return cls(
             settings.voicestudio_url,
-            key.get_secret_value() if key else None,
+            key,
             timeout_seconds=settings.provider_timeout_seconds,
             http=http,
             ttl_seconds=ttl_seconds,
             clock=clock,
+            pin=pin,
         )
 
     async def voice_ids(self) -> set[str]:

@@ -27,6 +27,10 @@ dependencies = [
   "opencv-python-headless>=4.10",
 ]
 
+[project.scripts]
+# The outfit tool's host worker, run by pm2 (ecosystem.config.cjs, reup-outfit-worker).
+outfit-worker = "localization.outfit.worker:main"
+
 [dependency-groups]
 dev = [
   "pytest>=8",

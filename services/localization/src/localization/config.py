@@ -74,6 +74,8 @@ class Settings(BaseSettings):
     voicestudio_url: str | None = None
     voicestudio_allow_private_http_cidrs: str = "100.64.0.0/10"
     voicestudio_api_key: SecretStr | None = None
+    # The PIN of a VoiceStudio shared on the LAN: it refuses every request without it.
+    voicestudio_pin: SecretStr | None = None
     voice_provider: Provider = "voicestudio"
     voice_id: str | None = None
     voice_settings_json: str = "{}"
@@ -250,6 +252,12 @@ def check_endpoint_url(name: str, url: str, allow_private_http_cidrs: str) -> No
 
 def check_voicestudio_url(url: str, allow_private_http_cidrs: str) -> None:
     check_endpoint_url("VOICESTUDIO_URL", url, allow_private_http_cidrs)
+
+
+def voicestudio_credentials(settings: Settings) -> tuple[str | None, str | None]:
+    """The API key and the share PIN VoiceStudio is called with, as plain strings."""
+    key, pin = settings.voicestudio_api_key, settings.voicestudio_pin
+    return (key.get_secret_value() if key else None, pin.get_secret_value() if pin else None)
 
 
 def load_settings() -> Settings:

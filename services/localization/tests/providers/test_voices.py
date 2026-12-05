@@ -58,3 +58,11 @@ async def test_an_unreachable_provider_is_neither_a_pass_nor_a_refusal(
 def test_validation_needs_the_provider_url() -> None:
     with pytest.raises(ConfigError):
         VoiceCatalog.from_settings(Settings())
+
+
+async def test_the_voice_list_is_asked_with_the_share_pin(
+    stub: StubServer, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("VOICESTUDIO_PIN", "4821")
+    await _catalog(stub, monkeypatch).voice_ids()
+    assert stub.requests[0].headers["x-omnivoice-pin"] == "4821"

@@ -57,7 +57,9 @@ class Worker:
         self.repo = Repository(store, cfg.data_root)
         self.connector = connector
         self.render = render or final_render.render_claimed
-        self.probe = probe or (lambda: heartbeat.probe_voicestudio(cfg.voicestudio_url))
+        self.probe = probe or (
+            lambda: heartbeat.probe_voicestudio(cfg.voicestudio_url, pin=cfg.voicestudio_pin)
+        )
         self.stopping = threading.Event()
         self.cancelled = threading.Event()
         self.thread: threading.Thread | None = None

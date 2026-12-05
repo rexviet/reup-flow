@@ -3,7 +3,7 @@ from typing import Any
 import httpx
 from pydantic import ValidationError
 
-from localization.config import Settings
+from localization.config import Settings, voicestudio_credentials
 from localization.contracts.models import SttSegment, SttWord, TranscriptDocument
 from localization.observability.provider_spans import wav_seconds
 from localization.providers.base import (
@@ -89,6 +89,7 @@ class OpenAICompatStt:
         provider: str = "openai-compatible",
         multilingual: bool = False,
         temperature: float | None = None,
+        pin: str | None = None,
     ) -> None:
         self._model = model
         self._multilingual = multilingual
@@ -102,6 +103,7 @@ class OpenAICompatStt:
             connect_timeout=LOCAL_CONNECT_TIMEOUT_SECONDS,
             provider=provider,
             model=model,
+            pin=pin,
         )
 
     @classmethod
@@ -115,16 +117,17 @@ class OpenAICompatStt:
     ) -> "OpenAICompatStt":
         if not settings.voicestudio_url or not settings.stt_model:
             raise PermanentProviderError("stt: VOICESTUDIO_URL and STT_MODEL must be set")
-        key = settings.voicestudio_api_key
+        key, pin = voicestudio_credentials(settings)
         return cls(
             settings.voicestudio_url,
-            key.get_secret_value() if key else None,
+            key,
             settings.stt_model,
             timeout_seconds=settings.provider_timeout_seconds,
             http=http,
             provider=settings.voice_provider,
             multilingual=multilingual,
             temperature=temperature,
+            pin=pin,
         )
 
     async def transcribe(

@@ -1,0 +1,168 @@
+# Lightweight stack: Postgres on Supabase, objects on Cloudflare R2, Temporal as a single
+# dev-server process (SQLite on a volume), no Langfuse. Driven by scripts/lite.sh, which sets
+#   COMPOSE_FILE=docker-compose.lite.yml  COMPOSE_ENV_FILES=.env,.env.lite
+# so the application settings (OpenRouter, VoiceStudio, models...) still come from .env and
+# .env.lite adds or overrides only the Supabase and R2 values (see .env.lite.example).
+#
+# Services are taken from docker-compose.yml with `extends`, so their environment allowlists
+# stay in one place; this file overrides only what points at infrastructure. `!override`
+# replaces a list or map instead of merging it (Compose 2.24+).
+#
+# The host processes (pm2: speech, Demucs ingest, review, product match) run unchanged; they
+# read this stack through `docker compose config`, which honours COMPOSE_FILE.
+name: reup-lite
+
+x-supabase-urls: &supabase-urls
+  # Session pooler (port 5432, IPv4). The transaction pooler (6543) would break prepared
+  # statements and session settings. Passwords are put in the URL as they are, so they must
+  # be letters and digits only.
+  # node-postgres reads `require` as verify-full, and the pooler's certificate chains to
+  # Supabase's own CA, so the downloader uses `no-verify` (encrypted, not verified), which
+  # is what libpq's `require` means for the Python workers.
+  DATABASE_URL: postgresql://postgres.${SUPABASE_PROJECT_REF}:${SUPABASE_DB_PASSWORD}@${SUPABASE_POOLER_HOST}:5432/${SUPABASE_DB_NAME:-reup}?sslmode=no-verify
+
+x-loc-db: &loc-db
+  LOC_DATABASE_URL: postgresql://localization.${SUPABASE_PROJECT_REF}:${SUPABASE_LOCALIZATION_DB_PASSWORD}@${SUPABASE_POOLER_HOST}:5432/${SUPABASE_DB_NAME:-reup}?sslmode=require
+
+x-r2: &r2
+  S3_ENDPOINT: https://${R2_ACCOUNT_ID}.r2.cloudflarestorage.com
+  S3_REGION: auto
+  S3_BUCKET: ${R2_BUCKET}
+  S3_FORCE_PATH_STYLE: "true"
+
+# One R2 token (scoped to the bucket) serves every process: R2 has no per-prefix keys.
+x-r2-localization: &r2-localization
+  <<: *r2
+  LOC_S3_ACCESS_KEY_ID: ${R2_ACCESS_KEY_ID}
+  LOC_S3_SECRET_ACCESS_KEY: ${R2_SECRET_ACCESS_KEY}
+
+x-no-langfuse: &no-langfuse
+  TEMPORAL_ADDRESS: temporal:7233
+  # Empty keys turn tracing off in the workers.
+  LANGFUSE_HOST: ""
+  LANGFUSE_PUBLIC_KEY: ""
+  LANGFUSE_SECRET_KEY: ""
+
+services:
+  # Not a database: a psql/pg_dump client pointed at Supabase through libpq variables. It is
+  # named `postgres` so scripts/apply-migrations.sh (which runs `docker compose exec postgres
+  # psql -U "$POSTGRES_USER" -d "$POSTGRES_DB"`) works against Supabase unchanged. Version 17
+  # so pg_dump is never older than the server.
+  postgres:
+    image: postgres:17-alpine@sha256:f9cf3e1f0066f0eb0c48707d864f0ac5941e9ff454a072077d97a4d278d07d73
+    command: ["sleep", "infinity"]
+    init: true
+    environment:
+      PGHOST: ${SUPABASE_POOLER_HOST}
+      PGPORT: "5432"
+      PGSSLMODE: require
+      PGPASSWORD: ${SUPABASE_DB_PASSWORD}
+      POSTGRES_USER: postgres.${SUPABASE_PROJECT_REF}
+      POSTGRES_DB: ${SUPABASE_DB_NAME:-reup}
+      # Same values for a bare `psql` (the pooler needs the tenant suffix in the user name).
+      PGUSER: postgres.${SUPABASE_PROJECT_REF}
+      PGDATABASE: ${SUPABASE_DB_NAME:-reup}
+      SUPABASE_LOCALIZATION_DB_PASSWORD: ${SUPABASE_LOCALIZATION_DB_PASSWORD}
+    volumes:
+      - ./infra/supabase/init-db.sh:/init-db.sh:ro
+
+  redis:
+    image: redis:7-alpine
+    # noeviction: the Douyin cookie cache treats an evicted key as data loss. No ACL file:
+    # without Langfuse the only user is the default one.
+    command: ["redis-server", "--maxmemory-policy", "noeviction"]
+    ports:
+      # Loopback only: the host product-match worker reads the cookie here.
+      - "127.0.0.1:6379:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  parser:
+    extends: { file: docker-compose.yml, service: parser }
+
+  temporal:
+    image: temporalio/temporal:1.8.0@sha256:2c344b4a39b4489fc6944db095f628f0c30659836faf11780a4dc435599e80e3
+    command:
+      - server
+      - start-dev
+      - --ip=0.0.0.0
+      - --ui-ip=0.0.0.0
+      - --db-filename=/home/temporal/temporal.db
+      - --namespace=default
+    volumes:
+      # The image runs as uid 1000 and owns only its home; a new named volume mounted there
+      # takes that ownership, so SQLite can write.
+      - temporal_data:/home/temporal
+    ports:
+      # The host workers connect to 7233; the UI is on 8233. Loopback only.
+      - "127.0.0.1:7233:7233"
+      - "127.0.0.1:8233:8233"
+    healthcheck:
+      test: ["CMD", "temporal", "operator", "cluster", "health", "--address", "127.0.0.1:7233"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+      start_period: 5s
+
+  nest:
+    extends: { file: docker-compose.yml, service: nest }
+    environment:
+      <<: [*supabase-urls, *r2]
+      TEMPORAL_ADDRESS: temporal:7233
+      STORAGE_BACKEND: s3
+      S3_ACCESS_KEY_ID: ${R2_ACCESS_KEY_ID}
+      S3_SECRET_ACCESS_KEY: ${R2_SECRET_ACCESS_KEY}
+    depends_on: !override
+      redis:
+        condition: service_healthy
+      # Healthy, not started: the boot-time cookie probe calls the parser once, and without
+      # a local Postgres to wait for, nest would otherwise come up before the parser does.
+      parser:
+        condition: service_healthy
+
+  web:
+    extends: { file: docker-compose.yml, service: web }
+
+  localization-starter:
+    extends: { file: docker-compose.yml, service: localization-starter }
+    environment:
+      <<: [*loc-db, *no-langfuse]
+      S3_BUCKET: ${R2_BUCKET}
+      # As docker-compose.override.yml does on this Mac: new runs go to human review.
+      LOCALIZATION_DELIVERY_MODE: ${LOCALIZATION_DELIVERY_MODE:-review_project}
+      VOICE_SETTINGS_JSON: '{"speed":1.25}'
+    depends_on: !override
+      temporal:
+        condition: service_healthy
+
+  worker-agents:
+    extends: { file: docker-compose.yml, service: worker-agents }
+    environment:
+      <<: [*loc-db, *no-langfuse, *r2-localization]
+      # The speech queues (stt, tts): by default the host worker under pm2 serves them, next
+      # to a VoiceStudio on this Mac. VOICE_QUEUES_ON_HOST=false in .env.lite has the agents
+      # worker serve them and call VOICESTUDIO_URL itself (a VoiceStudio in the LAN).
+      VOICE_QUEUES_ON_HOST: ${VOICE_QUEUES_ON_HOST:-true}
+    depends_on: !override
+      temporal:
+        condition: service_healthy
+
+  worker-media:
+    extends: { file: docker-compose.yml, service: worker-media }
+    environment:
+      <<: [*no-langfuse, *r2-localization]
+    depends_on: !override
+      temporal:
+        condition: service_healthy
+
+  # The outfit tool's gateway, unchanged (opt-in profile `outfit`, loopback port, cookies in
+  # its own named volume): `scripts/lite.sh compose up -d muse2api`.
+  muse2api:
+    extends: { file: docker-compose.yml, service: muse2api }
+
+volumes:
+  temporal_data:
+  muse2api_data:

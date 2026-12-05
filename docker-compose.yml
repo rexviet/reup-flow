@@ -65,6 +65,8 @@ services:
       DATA_DIR: ${DATA_DIR:-/data}
       DASHBOARD_STUCK_MINUTES: ${DASHBOARD_STUCK_MINUTES:-30}
       DASHBOARD_MEDIA_SECRET: ${DASHBOARD_MEDIA_SECRET:-}
+      # addlivetag key for the product pages; empty turns those routes to 503.
+      ADD_LIVE_TAG_API_KEY: ${ADD_LIVE_TAG_API_KEY:-}
       DOWNLOAD_CONCURRENCY: ${DOWNLOAD_CONCURRENCY:-6}
       ENUMERATE_SLEEP_MS_MIN: ${ENUMERATE_SLEEP_MS_MIN:-3000}
       ENUMERATE_SLEEP_MS_MAX: ${ENUMERATE_SLEEP_MS_MAX:-5000}
@@ -92,6 +94,10 @@ services:
       S3_STALE_UPLOAD_MS: ${S3_STALE_UPLOAD_MS:-86400000}
       S3_ACCESS_KEY_ID: ${S3_ACCESS_KEY_ID:-}
       S3_SECRET_ACCESS_KEY: ${S3_SECRET_ACCESS_KEY:-}
+      # The providers a new outfit project uses. The host outfit worker reads the same two
+      # values from here and fails at start if it cannot build them.
+      OUTFIT_DEFAULT_IMAGE_PROVIDER: ${OUTFIT_DEFAULT_IMAGE_PROVIDER:-muse2api}
+      OUTFIT_DEFAULT_VIDEO_PROVIDER: ${OUTFIT_DEFAULT_VIDEO_PROVIDER:-muse2api}
     ports:
       # Loopback only: extension and host scripts use localhost:3300; the
       # dashboard reaches it through the web container's nginx. A LAN or tunnel
@@ -478,6 +484,7 @@ services:
       ZEROTTS_VOICE_ID: ${ZEROTTS_VOICE_ID-3k7WSOHjfuY9euT7VKCA}
       VOICESTUDIO_URL: ${VOICESTUDIO_URL:-}
       VOICESTUDIO_API_KEY: ${VOICESTUDIO_API_KEY:-}
+      VOICESTUDIO_PIN: ${VOICESTUDIO_PIN:-}
       VOICESTUDIO_ALLOW_PRIVATE_HTTP_CIDRS: ${VOICESTUDIO_ALLOW_PRIVATE_HTTP_CIDRS:-100.64.0.0/10}
       # voicestudio: VideoLocalizationWorkflow; vbee: VbeeDubbingWorkflow. In vbee mode the
       # starter only checks that the three Vbee settings are set (it calls neither Vbee nor
@@ -543,6 +550,7 @@ services:
       VOICE_QUEUES_ON_HOST: ${VOICE_QUEUES_ON_HOST:-false}
       VOICESTUDIO_URL: ${VOICESTUDIO_URL:-}
       VOICESTUDIO_API_KEY: ${VOICESTUDIO_API_KEY:-}
+      VOICESTUDIO_PIN: ${VOICESTUDIO_PIN:-}
       VOICESTUDIO_ALLOW_PRIVATE_HTTP_CIDRS: ${VOICESTUDIO_ALLOW_PRIVATE_HTTP_CIDRS:-100.64.0.0/10}
       STT_MODEL: ${STT_MODEL:-}
       STT_MULTILINGUAL: ${STT_MULTILINGUAL:-true}
@@ -651,7 +659,56 @@ services:
       temporal-namespace-init:
         condition: service_completed_successfully
 
+  # OpenAI-compatible gateway to muse.ai for the outfit tool (submodule src/muse2api, the
+  # rexviet fork; fixes go to the fork, never into this tree). Opt-in like the review
+  # bridge: `docker compose up -d muse2api` starts it, an untargeted `up` does not.
+  # Its data holds the muse.ai session cookies in plain text, so it is a named volume:
+  # out of the working tree, and out of scripts/state-pack.sh, which copies only the
+  # volumes it names. Cookies are imported with scripts/muse2api-import-cookies.mjs.
+  muse2api:
+    profiles: [outfit]
+    build:
+      context: ./src/muse2api
+    restart: unless-stopped
+    # Loopback only: the host outfit worker calls it with MUSE2API_API_KEY.
+    ports:
+      - "127.0.0.1:18610:18610"
+    environment:
+      MUSE2API_DRIVER: browser
+      # Set both in .env. An empty API key makes muse2api generate one inside its volume,
+      # where the host worker cannot read it. The admin key manages accounts (cookies);
+      # empty, the API key is the admin key too.
+      MUSE2API_API_KEY: ${MUSE2API_API_KEY:-}
+      MUSE2API_ADMIN_KEY: ${MUSE2API_ADMIN_KEY:-}
+      # Renews each account's muse.ai session every 6 hours so the cookies last.
+      MUSE2API_KEEPALIVE_ENABLED: "true"
+    volumes:
+      - muse2api_data:/app/data
+    # Chromium keeps its shared memory in /dev/shm; Docker's 64 MB default crashes tabs.
+    shm_size: "1gb"
+    # The image runs Chromium as uid 1000 with its own sandbox, which needs a user namespace.
+    # Docker's default seccomp profile refuses to create one ("No usable sandbox!") and the
+    # service crash-loops. Unconfined seccomp lets Chromium build its namespace sandbox and
+    # apply its own seccomp filter to the renderers; that is stronger than the alternatives
+    # (running as root, which makes muse2api add --no-sandbox, or CAP_SYS_ADMIN). No
+    # capability is kept and nothing in it can gain privileges.
+    security_opt:
+      - seccomp=unconfined
+      - no-new-privileges:true
+    cap_drop: [ALL]
+    healthcheck:
+      # /readyz is unauthenticated and says whether Chromium is up (driver.ok). Its
+      # `ready` also needs an account, so it stays false until cookies are imported and
+      # is not checked here. The image has python but neither curl nor wget.
+      test: ["CMD", "python", "-c",
+             "import json,sys,urllib.request; sys.exit(0 if json.load(urllib.request.urlopen('http://127.0.0.1:18610/readyz', timeout=5))['driver']['ok'] else 1)"]
+      interval: 15s
+      timeout: 10s
+      retries: 5
+      start_period: 60s
+
 volumes:
   postgres_data:
   minio_data:
   clickhouse_data:
+  muse2api_data:

@@ -276,3 +276,24 @@ def test_a_scream_heard_as_one_long_repeated_word_is_read_as_one() -> None:
     doc = OpenAICompatStt._parse(body)
     assert doc.segments[0].text == "啊 救命"
     assert [w.text for w in doc.words] == ["啊", "á"]
+
+
+async def test_a_share_pin_is_sent_to_voicestudio_beside_the_key(
+    stub: StubServer, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # A VoiceStudio shared on the LAN with a PIN refuses every request without it.
+    settings = _settings(stub, monkeypatch)
+    monkeypatch.setenv("VOICESTUDIO_PIN", "4821")
+    settings = Settings()
+    await OpenAICompatTts.from_settings(settings).synthesize("xin chao", VOICE)
+    await OpenAICompatStt.from_settings(settings).transcribe(b"RIFFxxxx", language="zh")
+    for request in stub.requests:
+        assert request.headers["x-omnivoice-pin"] == "4821"
+        assert request.headers["authorization"] == "Bearer k-test"
+
+
+async def test_no_pin_header_without_a_pin(
+    stub: StubServer, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    await OpenAICompatTts.from_settings(_settings(stub, monkeypatch)).synthesize("x", VOICE)
+    assert "x-omnivoice-pin" not in stub.requests[0].headers

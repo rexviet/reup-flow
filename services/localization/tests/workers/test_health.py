@@ -50,3 +50,16 @@ async def test_an_unreachable_voicestudio_is_a_state_too() -> None:
 
     state = await _health(handler).check_once()
     assert state.ok is False
+
+
+async def test_the_health_check_carries_the_share_pin() -> None:
+    seen: list[httpx.Request] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        seen.append(request)
+        return httpx.Response(200, json={})
+
+    http = httpx.AsyncClient(transport=httpx.MockTransport(handler))
+    await VoiceStudioHealth("https://voice.example", None, pin="4821", http=http).check_once()
+    assert seen[0].headers["x-omnivoice-pin"] == "4821"
+    assert "authorization" not in seen[0].headers

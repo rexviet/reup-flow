@@ -74,3 +74,30 @@ test('a port that is not published falls back to the default', () => {
   assert.equal(publishedPort({ services: { x: { ports: [] } } }, 'x', 7233, 7233), '7233');
   assert.equal(publishedPort(config, 'postgres', 5432, 1), '5433');
 });
+
+test('addresses outside Docker (a hosted Postgres, a cloud object store) are kept as they are', () => {
+  const external = {
+    services: {
+      'worker-agents': {
+        environment: {
+          TEMPORAL_ADDRESS: 'temporal:7233',
+          S3_ENDPOINT: 'https://acct.r2.cloudflarestorage.com',
+          LOC_DATABASE_URL:
+            'postgresql://localization.ref:s3cr3t@aws-1-ap-southeast-1.pooler.supabase.com:5432/reup?sslmode=require',
+          LANGFUSE_HOST: 'http://langfuse-web:3000',
+        },
+      },
+      temporal: { ports: [{ target: 7233, published: '7233' }] },
+    },
+  };
+  const env = hostEnv(external, '/repo');
+  assert.equal(env.S3_ENDPOINT, 'https://acct.r2.cloudflarestorage.com');
+  assert.equal(
+    env.LOC_DATABASE_URL,
+    'postgresql://localization.ref:s3cr3t@aws-1-ap-southeast-1.pooler.supabase.com:5432/reup?sslmode=require',
+  );
+  // No langfuse-web service in this stack: the address is left alone (tracing is off anyway).
+  assert.equal(env.LANGFUSE_HOST, 'http://langfuse-web:3000');
+  // Temporal is still a compose service, so it still moves to loopback.
+  assert.equal(env.TEMPORAL_ADDRESS, '127.0.0.1:7233');
+});

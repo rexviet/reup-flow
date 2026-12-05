@@ -1,6 +1,6 @@
 import httpx
 
-from localization.config import Settings
+from localization.config import Settings, voicestudio_credentials
 from localization.contracts.voice import VoiceRef
 from localization.providers.base import (
     LOCAL_CONNECT_TIMEOUT_SECONDS,
@@ -22,6 +22,7 @@ class OpenAICompatTts:
         timeout_seconds: float = 120.0,
         http: httpx.AsyncClient | None = None,
         provider: str = "openai-compatible",
+        pin: str | None = None,
     ) -> None:
         self._model = model
         self._client = OpenAICompatClient(
@@ -33,6 +34,7 @@ class OpenAICompatTts:
             connect_timeout=LOCAL_CONNECT_TIMEOUT_SECONDS,
             provider=provider,
             model=model,
+            pin=pin,
         )
 
     @classmethod
@@ -41,14 +43,15 @@ class OpenAICompatTts:
     ) -> "OpenAICompatTts":
         if not settings.voicestudio_url or not settings.tts_model:
             raise PermanentProviderError("tts: VOICESTUDIO_URL and TTS_MODEL must be set")
-        key = settings.voicestudio_api_key
+        key, pin = voicestudio_credentials(settings)
         return cls(
             settings.voicestudio_url,
-            key.get_secret_value() if key else None,
+            key,
             settings.tts_model,
             timeout_seconds=settings.tts_timeout_seconds,
             http=http,
             provider=settings.voice_provider,
+            pin=pin,
         )
 
     async def synthesize(self, text: str, voice: VoiceRef) -> bytes:

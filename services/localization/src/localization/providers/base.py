@@ -52,6 +52,17 @@ LOCAL_CONNECT_RETRIES = 5
 LOCAL_KEEPALIVE_SECONDS = 120.0
 
 
+PIN_HEADER = "X-OmniVoice-Pin"
+
+
+def auth_headers(api_key: str | None, pin: str | None = None) -> dict[str, str]:
+    """The bearer key and, for a VoiceStudio shared on the LAN, its share PIN."""
+    headers = {"Authorization": f"Bearer {api_key}"} if api_key else {}
+    if pin:
+        headers[PIN_HEADER] = pin
+    return headers
+
+
 def local_server_http() -> httpx.AsyncClient:
     """An HTTP client for a server on this machine: connection retries and a pool that
     keeps connections open between requests."""
@@ -79,12 +90,13 @@ class OpenAICompatClient:
         provider: str = "openai-compatible",
         model: str | None = None,
         connect_timeout: float | None = None,
+        pin: str | None = None,
     ) -> None:
         self._name = name
         self._provider = provider
         self._model = model
         self._base_url = base_url.rstrip("/")
-        self._api_key = api_key
+        self._headers = auth_headers(api_key, pin)
         # `timeout_seconds` bounds reading the answer; `connect_timeout`, when given, bounds
         # opening the connection on its own, so a dropped connect is retried quickly.
         self._timeout = (
@@ -103,7 +115,7 @@ class OpenAICompatClient:
     async def _send(
         self, method: str, path: str, units: float | None, **kwargs: Any
     ) -> httpx.Response:
-        headers = {"Authorization": f"Bearer {self._api_key}"} if self._api_key else {}
+        headers = self._headers
         # Never a header, a body, the path or the base URL (which may carry a private
         # address) on the span: see `provider_spans`.
         with provider_span(
