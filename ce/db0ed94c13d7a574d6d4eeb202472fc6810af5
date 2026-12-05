@@ -1,0 +1,200 @@
+.env.lite.example
+  s_77548b1308c05a::t_69ad61e790ee88 1-30
+  s_92292862f9cbd1::t_95452933a4a76d 31-33,35-38,41-42
+  s_92292862f9cbd1::t_158b87acd0e991 34
+  s_92292862f9cbd1::t_d4ea3682dd501f 39-40
+services/localization/src/localization/review_worker/main.py
+  s_92292862f9cbd1::t_a565c4a3ab180e 62
+  s_92292862f9cbd1::t_a69efe6c2aacd4 60-61
+services/downloader/src/config/env.ts
+  s_5945019555852b::t_9e6a1337fcd729 195-202
+  s_9cb23e5ef1a347::t_c886523f275d23 186-194
+  s_5945019555852b::t_de9f4a58d50f96 45-51
+scripts/tests/host-voice-worker.test.mjs
+  s_77548b1308c05a::t_7fc5da3e708951 77-103
+services/localization/tests/providers/test_voices.py
+  s_92292862f9cbd1::t_8d0d230d3d0d8f 61-68
+services/localization/src/localization/review_worker/heartbeat.py
+  s_92292862f9cbd1::t_a565c4a3ab180e 22-24,33
+  s_92292862f9cbd1::t_a69efe6c2aacd4 10
+docker-compose.lite.yml
+  s_77548b1308c05a::t_7e0fb52ad3d071 121-122,124
+  s_77548b1308c05a::t_8e78c79ebd98e1 62-64
+  s_5945019555852b::t_5f584ccc339ef6 161-165,168
+  s_77548b1308c05a::t_caee37ccd0d463 93,96-98
+  s_92292862f9cbd1::t_158b87acd0e991 146-147
+  s_92292862f9cbd1::t_b3aa3b9a5568b4 145,148
+  s_77548b1308c05a::t_435f3e3d062c8b 136
+  s_77548b1308c05a::t_33496d3aff1627 1-61,65-92,94-95,99-120,123,125-135,137-144,149-160,166-167
+services/localization/src/localization/review_worker/config.py
+  s_92292862f9cbd1::t_a565c4a3ab180e 56,117
+scripts/host-localization-worker.mjs
+  s_92292862f9cbd1::t_36e46ab090ac96 1-48
+docker-compose.yml
+  s_9cb23e5ef1a347::t_c886523f275d23 68-69
+  s_92292862f9cbd1::t_9f4cbd53abefe6 487,553
+  s_5945019555852b::t_88b34c4ad2fbee 97-100
+  s_5945019555852b::t_1f4b5519d74b8b 662-688,699-709,714
+  s_5945019555852b::t_6f6dc29d9176da 689-698
+services/downloader/test/dashboard/dashboard.health.spec.ts
+  s_77548b1308c05a::t_756cab59cdafad 14,62,68,78-82,91
+scripts/lite.sh
+  s_92292862f9cbd1::t_773b943a6d9ba6 13-14,24-27
+  s_77548b1308c05a::t_3114349bac56e5 1-12,15-23,28-96
+services/localization/tests/providers/test_openai_compat.py
+  s_92292862f9cbd1::t_8d0d230d3d0d8f 279-299
+services/downloader/test/storage/s3.ping.spec.ts
+  s_77548b1308c05a::t_756cab59cdafad 1-13,15-16,18-28
+  s_77548b1308c05a::t_46d68f2262b882 14
+  s_77548b1308c05a::t_ced11904bb18eb 17
+services/localization/src/localization/workers/health.py
+  s_92292862f9cbd1::t_a69efe6c2aacd4 17-18
+  s_92292862f9cbd1::t_a565c4a3ab180e 57,60,69-70
+infra/supabase/init-db.sh
+  s_77548b1308c05a::t_ec453bfd321545 25-28
+  s_77548b1308c05a::t_c7a3998b83485d 1-24,29-47
+scripts/tests/host-localization-worker.test.mjs
+  s_92292862f9cbd1::t_89b859422e1c0c 1-59
+ecosystem.config.cjs
+  s_9cb23e5ef1a347::t_92a92a6433ec5c 91-107,111-114
+  s_9cb23e5ef1a347::t_c00b62d72efa11 108-110
+  s_5945019555852b::t_88b34c4ad2fbee 115-138
+  s_92292862f9cbd1::t_ad3d182c6d6b4b 139-155
+services/downloader/test/env.spec.ts
+  s_9cb23e5ef1a347::t_14f140f683f056 372,388-406
+  s_5945019555852b::t_1dda30edb1b543 373-387
+services/localization/pyproject.toml
+  s_5945019555852b::t_e31d84585176c7 30-33
+scripts/lib/muse2api-cookies.mjs
+  s_5945019555852b::t_34217fef6d1cbb 1,4-10,14-20,26-27,57-59,62-65,67-69,72,94-96,102,104,107,109-112,116-127,130-155,160-167,169-171
+  s_5945019555852b::t_6d00546f9c4253 2-3,11-13,21-25,28-56,60-61,66,70-71,73-93,97-101,103,105-106,108,113-115,128-129,156-159,168
+services/localization/src/localization/providers/base.py
+  s_92292862f9cbd1::t_b51aae9e25e0fc 55-65,93,99,118
+services/localization/tests/review_worker/test_scan_studio_worker.py
+  s_92292862f9cbd1::t_8d0d230d3d0d8f 303-316
+services/downloader/src/dashboard/dashboard.health.ts
+  s_77548b1308c05a::t_46d68f2262b882 79-80,212,214
+scripts/lib/host-voice-env.mjs
+  s_77548b1308c05a::t_0d81dbb5b8ac6b 30-41,45-50
+  s_92292862f9cbd1::t_ff629128abf6f8 54-60,66
+  s_92292862f9cbd1::t_ee76ee0117c06f 15-17,19-21
+services/localization/src/localization/providers/voices.py
+  s_92292862f9cbd1::t_a69efe6c2aacd4 11
+  s_92292862f9cbd1::t_a565c4a3ab180e 49,58,75,78,83
+services/downloader/test/support/fixed-env.ts
+  s_5945019555852b::t_a2bb2b31a3ed0d 20-22
+.env.example
+  s_5945019555852b::t_697117f5adb284 280-288
+  s_92292862f9cbd1::t_5dda2f6ea9aeb2 215-216
+  s_9cb23e5ef1a347::t_c886523f275d23 32-33,36
+  s_9cb23e5ef1a347::t_36355a23adb69c 34-35
+  s_5945019555852b::t_88b34c4ad2fbee 289-293
+services/localization/src/localization/config.py
+  s_92292862f9cbd1::t_b51aae9e25e0fc 77-78,257-260
+  s_92292862f9cbd1::t_d7719cf43555d5 261-262
+services/localization/src/localization/providers/openai_stt.py
+  s_92292862f9cbd1::t_a565c4a3ab180e 92,106,120,123,130
+  s_92292862f9cbd1::t_a69efe6c2aacd4 6
+.gitmodules
+  s_5945019555852b::t_a16d622155d307 7-9
+  s_9cb23e5ef1a347::t_2aa9c2a240774b 4-6
+services/localization/scripts/outfit_spike.py
+  s_5945019555852b::t_87dfd6f286d2f9 145
+  s_5945019555852b::t_296cd6fb23edb4 1-34,36-81,83,90-91,94,96-100,116-118,136,139-144,146-164,166,171,173,176,179-180,182-184,187-188,190-195,198-199,201-203,205-206,208-221,239-240,242-250,252-264,275-288
+  s_5945019555852b::t_47331a864dde76 137-138
+  s_5945019555852b::t_556fbb7a60e193 35,82,84-89,92-93,95,101-115,119-135,165,167-170,172,174-175,177-178,181,185-186,189,196-197,200,204,207,222-238,241,251,265-274
+services/web/src/dashboard/HealthBar.tsx
+  s_77548b1308c05a::t_9c25009c343000 27
+scripts/tests/muse2api-import-cookies.test.mjs
+  s_5945019555852b::t_c0562423246d08 114
+  s_5945019555852b::t_be7fcc91812647 32,77-84,86-113,115-122,133,177-178
+  s_5945019555852b::t_037e76df935b15 1-31,33-76,85,123-132,134-176,179-311
+scripts/muse2api-import-cookies.mjs
+  s_5945019555852b::t_0e18d5ba8de6c9 8-9,86-91,99-100
+  s_5945019555852b::t_24d0f372330a1d 1-7,10-85,92-98,101-112
+scripts/start-all.sh
+  s_9cb23e5ef1a347::t_c00b62d72efa11 25-26
+  s_92292862f9cbd1::t_e0060ce7870f96 111-119,124,127,132-133,138
+  s_92292862f9cbd1::t_773b943a6d9ba6 21-23
+  s_92292862f9cbd1::t_e3eddbe0276227 73-76,121-123,125,143-145,147,161-172,194-195,210-216,218-220,222-229,231-238,240,262-266,282,303,309-311
+  s_9cb23e5ef1a347::t_a2907b58455187 24,72
+  s_5945019555852b::t_e6b3e3ccef13df 27-31,58,77-78,146,150-160,287,302
+  s_92292862f9cbd1::t_709aa4518a203f 135
+  s_77548b1308c05a::t_64a47d6732c12a 68-70,200,253-261,267
+  s_92292862f9cbd1::t_59b153e4f013d1 230
+  s_92292862f9cbd1::t_ded0c150962168 12-15,79,126,128-131,134,136-137,139-142,148-149,186-193,196-198,280-281,308,312-314
+  s_5945019555852b::t_52cfb4058362e2 120
+services/localization/tests/workers/test_health.py
+  s_92292862f9cbd1::t_8d0d230d3d0d8f 53-65
+services/downloader/src/storage/s3.storage.ts
+  s_77548b1308c05a::t_46d68f2262b882 226-234
+scripts/lib/host-worker-env.mjs
+  s_92292862f9cbd1::t_50da686e073544 1-20
+services/downloader/src/dashboard/dashboard.health.service.ts
+  s_77548b1308c05a::t_46d68f2262b882 5-7,24,38
+services/localization/src/localization/providers/openai_tts.py
+  s_92292862f9cbd1::t_a69efe6c2aacd4 3
+  s_92292862f9cbd1::t_a565c4a3ab180e 25,37,46,49,54
+services/downloader/test/compose-constraints.spec.ts
+  s_92292862f9cbd1::t_9f4cbd53abefe6 211,241
+  s_5945019555852b::t_0adb385b15e77e 275,284,286,472-503,524-534,536,548-549
+  s_5945019555852b::t_2f6ee83121198d 312-316,521-523,535,537-547
+  s_5945019555852b::t_f25f01cc3444ef 293
+  s_5945019555852b::t_0b5756eccef97b 504-512,517-520
+  s_5945019555852b::t_be2023f6377dbd 513-516
+  s_5945019555852b::t_a3f7f700f0500c 550
+scripts/tests/start-all-voice.test.sh
+  s_92292862f9cbd1::t_59b153e4f013d1 63,158-163
+  s_92292862f9cbd1::t_7f271d6ef6b17a 29-30,74-81,112-121
+  s_5945019555852b::t_74202fcd80060e 141
+  s_92292862f9cbd1::t_6c26aec2b79016 1-14,16-24,28,31,33-43,45-57,66-73,82-109,122-134,164
+  s_92292862f9cbd1::t_bf10134b3fd999 32,44,58-62,64-65,110-111,135-138,147-157
+  s_5945019555852b::t_2814ada0b22787 25-27,139-140,142-146,165
+  s_92292862f9cbd1::t_922a183faf4923 15
+.gitignore
+  s_77548b1308c05a::t_77ef5d6d96290e 7
+src/Douyin_Spider
+  s_9cb23e5ef1a347::t_685238ba4ce436 1
+src/muse2api
+  s_5945019555852b::t_19a7ebf79d79f4 1
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "cedb0ed94c13d7a574d6d4eeb202472fc6810af5",
+  "prompts": {},
+  "sessions": {
+    "s_5945019555852b": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "802f3722-38f2-4e1c-ac7f-e2d616d4cca4",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Viet Phung <vietphung@everfit.io>"
+    },
+    "s_77548b1308c05a": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "173d7e79-305d-42c3-802c-845f64eff08d",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Viet Phung <vietphung@everfit.io>"
+    },
+    "s_92292862f9cbd1": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "71275b82-4113-473f-b1d8-864f8c40e1a5",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Viet Phung <vietphung@everfit.io>"
+    },
+    "s_9cb23e5ef1a347": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "084dc898-1e2e-4b0d-be7e-c65a6eff126e",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Viet Phung <vietphung@everfit.io>"
+    }
+  }
+}
