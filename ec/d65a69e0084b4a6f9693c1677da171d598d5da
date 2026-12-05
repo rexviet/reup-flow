@@ -1,0 +1,19 @@
+src/muse2api
+  s_5945019555852b::t_b74ae71b9fee0b 1
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "ecd65a69e0084b4a6f9693c1677da171d598d5da",
+  "prompts": {},
+  "sessions": {
+    "s_5945019555852b": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "802f3722-38f2-4e1c-ac7f-e2d616d4cca4",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Viet Phung <vietphung@everfit.io>"
+    }
+  }
+}
