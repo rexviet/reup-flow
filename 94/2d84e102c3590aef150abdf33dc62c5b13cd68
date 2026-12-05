@@ -1,0 +1,349 @@
+services/downloader/test/products/cover-fetch.spec.ts
+  s_9cb23e5ef1a347::t_e3a26994cb7a73 82-83,87
+  s_9cb23e5ef1a347::t_70cd01fec7d69e 1-81,84-86,88-112
+scripts/spike-addlivetag-market.py
+  s_72d8f324bb8ecd::t_6ecbdc25f61703 1-150
+scripts/spike-clip-match.py
+  s_72d8f324bb8ecd::t_8be25a2a218885 24
+  s_72d8f324bb8ecd::t_60f98b1c4f4d38 40
+  s_72d8f324bb8ecd::t_f3c8ce38dbc68a 1-23,25-39,41-116
+scripts/spike-douyin-detail.py
+  s_9cb23e5ef1a347::t_aaafad9a1d14f6 1-110
+services/downloader/src/products/products.module.ts
+  s_9cb23e5ef1a347::t_f1c2247ad542d1 1-33
+services/product-match/tests/fixtures/llm-keywords-response.json
+  s_9cb23e5ef1a347::t_f2624f00dad457 3,14
+  s_9cb23e5ef1a347::t_2dc12e9f96d58a 1-2,4-13,15-20
+services/downloader/test/products/addlivetag.client.spec.ts
+  s_9cb23e5ef1a347::t_f998049f6203a1 1-134
+plans/journals/2026-11-27-phase-4-worker-ghp-trn-host-claim-chy-b-ghp-trong-tin-trnh-g.md
+  s_9cb23e5ef1a347::t_b8e71c8b6ede64 1-74
+services/downloader/src/products/addlivetag.client.ts
+  s_9cb23e5ef1a347::t_89e7c2b4865cf7 1-132
+services/product-match/tests/test_keywords.py
+  s_9cb23e5ef1a347::t_1d5d0750b65769 1-121
+  s_9cb23e5ef1a347::t_c72d87dd5dba40 140-147
+  s_9cb23e5ef1a347::t_50f3bbfe50d81f 128-139
+  s_9cb23e5ef1a347::t_16eb77beb9d6a0 122-127
+services/downloader/migrations/261126-product-matches.sql
+  s_9cb23e5ef1a347::t_32eb4a6a58e4df 1-38,41-48,53-66,69-84
+  s_9cb23e5ef1a347::t_58222d50ec047f 49-52
+  s_9cb23e5ef1a347::t_833abffeb28e85 39-40,67-68
+services/product-match/src/product_match/cli.py
+  s_9cb23e5ef1a347::t_86d781ca278dce 61-66,145
+  s_9cb23e5ef1a347::t_db5b750eb6c2a0 7,10,15,31-43,50-52,54-59,68-85,130-141,157,168,172-187
+  s_9cb23e5ef1a347::t_659270ef95c067 1-6,8-9,11-14,16-30,44-49,53,60,67,86-102,104-124,142-144,146-156,159-167,169,188-192
+  s_9cb23e5ef1a347::t_aa6c51bb8e4926 103,171
+  s_9cb23e5ef1a347::t_1a62d33b0429a6 125-129,158,170
+services/product-match/tests/fixtures/xiaomi-page2.json
+  s_9cb23e5ef1a347::t_f604ecee3f9b7d 22,44,69,94,119,141,163,185,210,232,254,276,298,323,345,367
+  s_9cb23e5ef1a347::t_7fc64046aa16c9 1-21,23-43,45-68,70-93,95-118,120-140,142-162,164-184,186-209,211-231,233-253,255-275,277-297,299-322,324-344,346-366,368-374
+services/product-match/tests/test_crop.py
+  s_9cb23e5ef1a347::t_ca9702e241235a 83
+  s_9cb23e5ef1a347::t_e8f218721469b5 53
+  s_9cb23e5ef1a347::t_db5b750eb6c2a0 89-91
+  s_9cb23e5ef1a347::t_c72d87dd5dba40 31-33,59-61,75-79,81-82,84-88,92-93
+  s_9cb23e5ef1a347::t_6f627d3cbabcb4 1-30,34-52,54-58,62-74,80
+plans/261126-1454-product-to-douyin-reup/phase-03-downloader-products.md
+  s_9cb23e5ef1a347::t_226293b9399e1b 91-108,120-141,145-146,150-153
+  s_9cb23e5ef1a347::t_9db308f40eec46 4,109-119,142-144,147-149,154-173
+  s_72d8f324bb8ecd::t_ba9d9570a0d83f 83-84
+  s_72d8f324bb8ecd::t_4d477781b01c67 61-63
+  s_72d8f324bb8ecd::t_0dac9632edcfca 1-3,5-60,64-82,85-90
+services/product-match/tests/fixtures/deli-page1.json
+  s_9cb23e5ef1a347::t_7fc64046aa16c9 1-21,23-43,45-65,67-87,89-109,111-131,133-153,155-175,177-197,199-219,221-241,243-263,265-285,287-307,309-329,331-351,353-376
+  s_9cb23e5ef1a347::t_f604ecee3f9b7d 22,44,66,88,110,132,154,176,198,220,242,264,286,308,330,352
+plans/261126-1454-product-to-douyin-reup/phase-06-e2e-and-docs.md
+  s_9cb23e5ef1a347::t_efe8b4d8030771 47,49-176,198-199,209
+  s_9cb23e5ef1a347::t_8528ad48852360 177-197,200-208,210-230
+  s_9cb23e5ef1a347::t_bb2c4e0c43f8d8 4,231-240
+  s_72d8f324bb8ecd::t_ca5ad9ac48f60f 1-3,5-46,48
+plans/261126-1454-product-to-douyin-reup/phase-02-python-matcher.md
+  s_9cb23e5ef1a347::t_9bbbd8dd9a4d86 4
+  s_9cb23e5ef1a347::t_7ba4bccb8ea7eb 15-16,18-20,23-27,30-31,42-48,65-76,81-87,93-102,107-111
+  s_9cb23e5ef1a347::t_01cd3aa1dd88eb 49,60-64,77-80,88-92,113-116,118-170
+  s_9cb23e5ef1a347::t_939f5eba209c39 50-52,54-55,58-59
+  s_72d8f324bb8ecd::t_1d895dafe181e3 1-3,5-14,17,21-22,28-29,32-41,53,56-57,103-106,112
+  s_9cb23e5ef1a347::t_3f3a7db77783d2 117
+services/downloader/test/products/products.e2e-spec.ts
+  s_9cb23e5ef1a347::t_b830e2d160fc9b 392-394
+  s_9cb23e5ef1a347::t_53a49f561c4877 1-45,47-99,101-127,132-138,141-184,186-299,310-351,362-377,388,467-556
+  s_9cb23e5ef1a347::t_ca4a537977afd7 437-444
+  s_9cb23e5ef1a347::t_853145290d302d 46,139-140,300-309,358-359,361,398-423,451-462,464-466
+  s_9cb23e5ef1a347::t_cea7be939a9fa8 463
+  s_9cb23e5ef1a347::t_0f6194a05f793b 100,128-131,185,378-387,389-391,395-397
+  s_9cb23e5ef1a347::t_ab5cdeaec852f2 424-436,445-450
+  s_9cb23e5ef1a347::t_6756893d68a268 352-357,360
+scripts/spike-douyin-keyword-search.py
+  s_72d8f324bb8ecd::t_d93a2540c048f9 141
+  s_72d8f324bb8ecd::t_dd19a77c8dc925 72-96
+  s_72d8f324bb8ecd::t_5786e025db9ed1 154-155
+  s_72d8f324bb8ecd::t_2cf6c1a17fbd0b 139-140,142
+  s_72d8f324bb8ecd::t_4f278ae8282bdf 1-71,97-138,143-153,156-196
+services/downloader/src/db/product-matches.repository.ts
+  s_9cb23e5ef1a347::t_20b3cbb7429955 1-241
+plans/261126-1454-product-to-douyin-reup/phase-01-clip-gate.md
+  s_9cb23e5ef1a347::t_01f40d809f5af2 73-105,108-109,112-121
+  s_9cb23e5ef1a347::t_bed0282e1b6568 47-72
+  s_9cb23e5ef1a347::t_d400b17fade5ee 122,125
+  s_9cb23e5ef1a347::t_d4f34804171c5c 156-160,176-181,189-192
+  s_9cb23e5ef1a347::t_c5440dc4673c9c 4,126-155,161-175,182-188,193-200
+  s_72d8f324bb8ecd::t_13e0821bebf0c7 1-3,5-46
+  s_9cb23e5ef1a347::t_109929f0e51f70 106-107,110-111,123-124
+  s_9cb23e5ef1a347::t_eb99ac5bc89df5 201-202
+plans/journals/2026-11-27-spike-video-douyin-sang-link-shopee.md
+  s_9cb23e5ef1a347::t_e8ebe16356c57e 1-40
+plans/journals/2026-11-26-cong-siglip-khong-dat-tren-3-san-pham.md
+  s_9cb23e5ef1a347::t_109929f0e51f70 20,22-23
+  s_9cb23e5ef1a347::t_2021f6a138e78f 1-19,21,24-37
+services/product-match/src/product_match/text_match.py
+  s_9cb23e5ef1a347::t_e3c5c56a3f8f44 12,16-17,28-32,44-45,47
+  s_9cb23e5ef1a347::t_3b3f2f48873bed 1-11,13-15,18-27,33-43,46,48-62
+services/web/src/products/MatchReview.test.tsx
+  s_9cb23e5ef1a347::t_35582e9e1fcf9a 81-82
+  s_9cb23e5ef1a347::t_61f15f25937a4c 2-5,7-80,83-112,169-255,337-344,358-390
+  s_9cb23e5ef1a347::t_cf808b2c3def62 266,268,271-273,285,287,289-301,304,307-312
+  s_9cb23e5ef1a347::t_2b088605b218ef 1,6,113-140,142-168,345-357
+  s_9cb23e5ef1a347::t_5ed42958da1fde 141
+  s_9cb23e5ef1a347::t_89e6bb3290bdc8 256-265,267,269-270,274-284,286,288,302-303,305-306,313-336
+services/product-match/src/product_match/pipeline.py
+  s_9cb23e5ef1a347::t_9aadf13e44a340 1-9,11-23,26-33,37-63,68,75-78,82-86,95-106
+  s_9cb23e5ef1a347::t_070dfc7abf5012 79-81,87-94
+  s_9cb23e5ef1a347::t_86d781ca278dce 10,24-25,34-36,64-67,69-74
+scripts/spike-product-crop.py
+  s_9cb23e5ef1a347::t_449372d2b07944 1-65
+services/web/src/products/SuggestionTable.tsx
+  s_9cb23e5ef1a347::t_fd1e22a79de50f 21,92,104,110-114,124
+  s_9cb23e5ef1a347::t_a49f912be03821 1-20,22-91,93-103,105-109,115-123,125-138
+services/product-match/src/product_match/keywords.py
+  s_9cb23e5ef1a347::t_8dda5dbe2e7b98 1-6,8-26,28,33,42-43,45-62,72-129
+  s_9cb23e5ef1a347::t_db280fd6c25064 7,27,29-32,34-38,44,64-71
+  s_9cb23e5ef1a347::t_e3c5c56a3f8f44 63
+  s_9cb23e5ef1a347::t_f2624f00dad457 39-41
+services/product-match/tests/test_rank.py
+  s_9cb23e5ef1a347::t_738dce96b23da3 86-94
+  s_9cb23e5ef1a347::t_c72d87dd5dba40 41-42,68-85
+  s_9cb23e5ef1a347::t_9da4b69d436682 1-40,43-62
+  s_9cb23e5ef1a347::t_e3f855f5bd29df 63-67
+plans/journals/2026-11-26-spike-shopee-douyin-reup-v-plan-bn-gn.md
+  s_72d8f324bb8ecd::t_f03d63327b5ad2 1-26
+plans/journals/2026-11-27-them-video-viral-vao-ung-vien-ghep-san-pham.md
+  s_9cb23e5ef1a347::t_382b1fb943a956 1-79
+services/web/src/products/MatchReview.tsx
+  s_9cb23e5ef1a347::t_ed483ede7bc69a 1-21,26,55-75,83-141,144-153,161-184,189-201,203,205-233,238-260,262-300,302,304-305,307-319,321,353-355,364-377,381-392
+  s_9cb23e5ef1a347::t_b27bc9780e6357 185-188
+  s_9cb23e5ef1a347::t_fd1e22a79de50f 22-25,27-35,154-160,202,204,261,301,303,306,347-352,361-363
+  s_9cb23e5ef1a347::t_32a3dc9c598e35 36-54,76-82,142-143,234-237,320,322-324,326-342,344-346,356-360,378-380
+  s_9cb23e5ef1a347::t_f0a76fc5094696 325,343
+services/product-match/tests/test_worker.py
+  s_9cb23e5ef1a347::t_f4def5ff3c4a12 51-52,289
+  s_9cb23e5ef1a347::t_8fbeca0474fa7d 313-317,328-332,337-343,348-354
+  s_9cb23e5ef1a347::t_c50b547bfdfa85 85,165-194,205-212,406,414-416,419-446,449-453,508-515
+  s_9cb23e5ef1a347::t_4df6bcda31f65e 417-418,447-448
+  s_9cb23e5ef1a347::t_60fa24792d8665 1-50,53-84,86-164,195-204,213-288,290-312,318-327,333-336,344-347,355-405,407-413,454-507,516-526
+services/product-match/tests/test_text_match.py
+  s_9cb23e5ef1a347::t_937ef6bb9d22ee 1-57
+  s_9cb23e5ef1a347::t_80485a0f661e2a 78
+  s_9cb23e5ef1a347::t_c72d87dd5dba40 58-77
+services/downloader/src/products/suggestions.ts
+  s_9cb23e5ef1a347::t_9766926f20969c 1-171
+services/downloader/test/fixtures/products/market-may-xay-an-dam.json
+  s_9cb23e5ef1a347::t_f5719b72ce617d 1-540
+services/web/src/products/ProductsPage.test.tsx
+  s_9cb23e5ef1a347::t_2dbb61a6a08d4e 1-142,155-188,203-243,260-271
+  s_9cb23e5ef1a347::t_fbf7ce0c8f9937 189-202
+  s_9cb23e5ef1a347::t_2b088605b218ef 143-154,244-259
+services/web/src/products/format.ts
+  s_9cb23e5ef1a347::t_f48d872d59a6b2 1-62
+services/product-match/tests/test_pipeline.py
+  s_9cb23e5ef1a347::t_7e21c8e94190b7 5,30,35-37,99-105,107-124,137-168
+  s_9cb23e5ef1a347::t_eb74005c48e440 1-3,6-29,31-34,38-53,57-66,77-79,94-98,106,169-172,174-193,195-218
+  s_9cb23e5ef1a347::t_1ba3b20c2d637c 125-136
+  s_9cb23e5ef1a347::t_c72d87dd5dba40 54-56,67-76,80-93,173,194
+  s_9cb23e5ef1a347::t_f5dbfe0f32b3b2 226-229
+  s_9cb23e5ef1a347::t_54fc9ae697981b 4
+  s_9cb23e5ef1a347::t_8ede14d020280b 250-252
+  s_9cb23e5ef1a347::t_a7f5b8f3eed256 237-249
+  s_9cb23e5ef1a347::t_738dce96b23da3 219-225,230-236
+plans/reports/spike-261127-0615-douyin-video-to-shopee.md
+  s_9cb23e5ef1a347::t_7845c5fc6c0985 1-106,108-181
+  s_9cb23e5ef1a347::t_551f9ce8a9ecf9 107
+services/downloader/src/products/cover-fetch.ts
+  s_9cb23e5ef1a347::t_dc0eee0adca82c 1-64
+services/web/src/products/ProductsPage.tsx
+  s_9cb23e5ef1a347::t_af05134f2445ec 1-46,58,60-79,81-85,96-117,120-168,170-175,177-194,196-198,200-209,211,213-227,229-253,262-265
+  s_9cb23e5ef1a347::t_fd1e22a79de50f 47-57,59,80,86-95,118-119,169,176,195,199,210,212,228,254-261
+services/downloader/src/dashboard/stored-file-reader.ts
+  s_5945019555852b::t_e8794dace0a012 1-77
+services/downloader/src/products/shopee-link.ts
+  s_9cb23e5ef1a347::t_e983fb16b4504d 1-39,46-83
+  s_9cb23e5ef1a347::t_58222d50ec047f 40-45
+plans/261126-1454-product-to-douyin-reup/plan.md
+  s_9cb23e5ef1a347::t_c68ae0a273d6d6 20
+  s_9cb23e5ef1a347::t_8d18ebd6a8be50 68
+  s_9cb23e5ef1a347::t_9368367f011997 21-23
+  s_9cb23e5ef1a347::t_9db308f40eec46 66
+  s_9cb23e5ef1a347::t_0a5e0f68f7b6c3 100-101,103-104,106-112
+  s_9cb23e5ef1a347::t_0819aa7deb4964 44-47,89
+  s_9cb23e5ef1a347::t_a2163623706255 65
+  s_9cb23e5ef1a347::t_bb2c4e0c43f8d8 4,69
+  s_9cb23e5ef1a347::t_4cdd984b6b0466 67
+  s_72d8f324bb8ecd::t_4a992acc100c98 71-74
+  s_72d8f324bb8ecd::t_722139572c0d4d 1,5,11-13,15-17,59-61,97-99
+  s_9cb23e5ef1a347::t_c5440dc4673c9c 64
+  s_72d8f324bb8ecd::t_b0a0b97ad48efe 2-3,6-10,14,18-19,24-43,48-58,62-63,70,75-88,90-96,102,105,113-122
+services/downloader/src/products/products.controller.ts
+  s_9cb23e5ef1a347::t_51573d99cd915c 1-108
+services/product-match/src/product_match/worker.py
+  s_9cb23e5ef1a347::t_8fbeca0474fa7d 79-82,134,154-156,175-177,192-194,203-205,269-271,281,286,344,391-394,397-399
+  s_9cb23e5ef1a347::t_901c4b2f8a34eb 26,299
+  s_9cb23e5ef1a347::t_432e8d1d26487a 20,48-50,63,83-86,140-143,218-219,290-295,307,311-317,359-365,371-374,382-384
+  s_9cb23e5ef1a347::t_d2b567d0605594 1-19,21-25,27-47,51-58,64-78,87-133,135-139,144-153,157-174,178-191,195-202,206-217,220-268,272-280,282-285,287-289,296-298,300-306,308-310,318-343,345-358,366-370,375-381,385-390,395-396,400-463
+  s_9cb23e5ef1a347::t_820df5afa7c901 59-62
+services/product-match/tests/test_douyin_search.py
+  s_9cb23e5ef1a347::t_7e21c8e94190b7 7-8,163-171
+  s_9cb23e5ef1a347::t_e3f855f5bd29df 207-212,214-221
+  s_9cb23e5ef1a347::t_59d972ebf3a60b 198-206,260,268
+  s_9cb23e5ef1a347::t_b74dfdd7930866 156-157
+  s_9cb23e5ef1a347::t_f1ced8b8265bd7 213
+  s_9cb23e5ef1a347::t_34ebd275d5aaa7 1-6,9-155,158-162,172-197,272
+  s_9cb23e5ef1a347::t_c72d87dd5dba40 222-255,263,265,273-274
+  s_9cb23e5ef1a347::t_2ed066ed91fbab 256-259,261-262,264,266-267,269-271,275
+services/downloader/test/db/product-matches-migration.spec.ts
+  s_9cb23e5ef1a347::t_853145290d302d 91-103
+  s_9cb23e5ef1a347::t_d6a3cf704354cc 1-90,104-145
+services/downloader/test/products/shopee-link.spec.ts
+  s_9cb23e5ef1a347::t_42157aada38bf2 1-84,88-96
+  s_9cb23e5ef1a347::t_e3a26994cb7a73 85-87
+services/downloader/migrations/261126-product-matches.down.sql
+  s_9cb23e5ef1a347::t_fde8b5916aeb01 1-26
+plans/journals/2026-11-26-phase-3-downloader-san-pham-yeu-cau-ghep-duyet.md
+  s_9cb23e5ef1a347::t_8ae978cd130cab 1-66
+services/product-match/tests/test_cli.py
+  s_9cb23e5ef1a347::t_b9315912a108de 1-14,25-39,41,43-65,69-73,83-92,96-122,126-134
+  s_9cb23e5ef1a347::t_db5b750eb6c2a0 15-24,66-68,93-95,123-125
+  s_9cb23e5ef1a347::t_1ba3b20c2d637c 40,42,74-82
+plans/journals/2026-11-27-phase-6-chy-tht-trang-sn-phm-migration-vo-db-tht-localizatio.md
+  s_9cb23e5ef1a347::t_85bce029a036f2 1-2,4-46
+  s_9cb23e5ef1a347::t_da81554993ba44 3
+plans/journals/2026-11-27-phase-5-web-trang-sn-phm-v-trang-duyt-video-douyin.md
+  s_9cb23e5ef1a347::t_86716a49db2cd4 1-61
+services/downloader/src/products/matches.service.ts
+  s_9cb23e5ef1a347::t_833abffeb28e85 36,40,265-266
+  s_9cb23e5ef1a347::t_e506b2e30c8ac5 20,269-272
+  s_9cb23e5ef1a347::t_c9a42044552b6b 1-10,12-19,21-35,43-180,183-204,206-211,213-221,223-232,234-235,237-264,267-268,273-277
+  s_9cb23e5ef1a347::t_209d27b438d347 11,37-39,41-42,181-182,205,212,222,233,236
+services/product-match/pyproject.toml
+  s_9cb23e5ef1a347::t_780acf1e3a3f90 1-37,39-66
+  s_9cb23e5ef1a347::t_ed6c42f17abf11 38
+scripts/spike-video-highlight-beat-sync.py
+  s_aad09b3e7fe67f::t_d1fbb361b68f36 54-55,59,191,195-197,292-332,338-373,376-385,390-393,396,422-426,542-545,559,569,592,604,625,628-629,632-633
+  s_aad09b3e7fe67f::t_be40c25bd9ccde 389,394-395,397-421
+  s_aad09b3e7fe67f::t_4580a6cbec0c7c 518
+  s_aad09b3e7fe67f::t_d7cf28f4e1ae22 116-120
+  s_aad09b3e7fe67f::t_b1467cbc42c52b 589-590
+  s_aad09b3e7fe67f::t_4afd44b8e38236 554-555
+  s_aad09b3e7fe67f::t_71a939c13d89d2 1-16,18,21,25-52,56-58,60-67,69-115,121-190,192-194,198-291,427-447,449-470,475-508,510,512-517,519-525,530-541,546-553,556-558,560-566,568,570-588,591,593-603,605-623,627,630-631,660-665,667-668,672-674
+  s_aad09b3e7fe67f::t_7bb984953687fe 17,19-20,22-24,53,68,624,634-659,666,669-671
+  s_aad09b3e7fe67f::t_980ada42e3b35d 448,471-474,567,626
+  s_aad09b3e7fe67f::t_adda05a3cab608 333-337,374-375,386-388
+  s_aad09b3e7fe67f::t_f11dafb35fd613 509,511
+  s_aad09b3e7fe67f::t_d5fb6b6654143f 526-529
+services/product-match/src/product_match/crop.py
+  s_9cb23e5ef1a347::t_db5b750eb6c2a0 62-67
+  s_9cb23e5ef1a347::t_e3c5c56a3f8f44 24-25,59-61,68-70,107-108
+  s_9cb23e5ef1a347::t_2a542885894832 1-23,26-58,71-106,109-112
+plans/journals/2026-11-26-do-lai-cong-chu-va-anh-cat-dat.md
+  s_9cb23e5ef1a347::t_d4f34804171c5c 25-29
+  s_9cb23e5ef1a347::t_9c35c2d60cb2ba 1-24,30-44
+services/product-match/tests/fixtures/xiaomi-page1.json
+  s_9cb23e5ef1a347::t_f604ecee3f9b7d 22,44,66,88,110,132,154,176,198,220,242,264,286,308,330,352
+  s_9cb23e5ef1a347::t_7fc64046aa16c9 1-21,23-43,45-65,67-87,89-109,111-131,133-153,155-175,177-197,199-219,221-241,243-263,265-285,287-307,309-329,331-351,353-359
+services/downloader/test/products/suggestions.spec.ts
+  s_9cb23e5ef1a347::t_60fc35e82bf20e 38-57
+  s_9cb23e5ef1a347::t_4dfe5e964a082b 1-37,58-129
+services/downloader/src/products/products.schemas.ts
+  s_9cb23e5ef1a347::t_c7e96a9a8db6ac 1-34,47-53,56-88,91-127
+  s_9cb23e5ef1a347::t_833abffeb28e85 35-46,54-55,89-90
+services/downloader/test/fixtures/products/match-result-bfm-045kn.json
+  s_9cb23e5ef1a347::t_feaca37630f499 1-85
+services/downloader/test/db/product-matches.repository.spec.ts
+  s_9cb23e5ef1a347::t_dd0ee6d2670298 1-248
+services/product-match/src/product_match/douyin_search.py
+  s_9cb23e5ef1a347::t_2db5a5af46cf6a 1-23,28-54,58-62,64,69-155,163,170-175,178,199-200,202,207,209-216,227-254,257-264
+  s_9cb23e5ef1a347::t_86d781ca278dce 24-27,164-167,188
+  s_9cb23e5ef1a347::t_e3c5c56a3f8f44 55-57,63,65,157-159,168,180-182,193-198,201,208,217-226,255-256
+  s_9cb23e5ef1a347::t_db5b750eb6c2a0 183-187,189-192
+  s_9cb23e5ef1a347::t_afe24afcd2a456 66-68,156,176-177,179,203-205
+  s_9cb23e5ef1a347::t_f6913b10f4009a 160-162,169,206
+services/downloader/src/products/matches.controller.ts
+  s_9cb23e5ef1a347::t_13a82c4e7a27e1 1-45
+plans/261126-1454-product-to-douyin-reup/phase-04-host-match-worker.md
+  s_72d8f324bb8ecd::t_34d5235ce184e7 1-3,5-43
+  s_9cb23e5ef1a347::t_4cdd984b6b0466 4,44-138
+services/product-match/tests/support.py
+  s_9cb23e5ef1a347::t_0149bd95e29112 1-21
+scripts/spike-reverse-shopee.py
+  s_9cb23e5ef1a347::t_d36a5788fea641 58-59,62-71,81,88
+  s_9cb23e5ef1a347::t_aa6ba6817c43f2 36-37,117-121,131,133,142,202,216-217,263-264,305
+  s_9cb23e5ef1a347::t_e4d40f27aed620 1-35,38-57,60-61,72-80,82-87,89-116,122-130,132,134-141,143-201,203-215,218-262,265-304,306-316
+services/product-match/src/product_match/rank.py
+  s_9cb23e5ef1a347::t_e3c5c56a3f8f44 3-5,40-44,50-51
+  s_9cb23e5ef1a347::t_f5dbfe0f32b3b2 13,45-46,49,52-54,62,77-80
+  s_9cb23e5ef1a347::t_8ede14d020280b 12,26,28,68-76
+  s_9cb23e5ef1a347::t_3760570329ddad 1-2,6-11,14-25,27,29-39,47-48,55-61,63-67,81-109
+services/product-match/src/product_match/config.py
+  s_9cb23e5ef1a347::t_16eb77beb9d6a0 8,10,30-38
+  s_9cb23e5ef1a347::t_37c85801700c4e 1-7,9,11-29
+plans/261126-1454-product-to-douyin-reup/phase-05-web-products.md
+  s_9cb23e5ef1a347::t_8d18ebd6a8be50 4,54-112
+  s_72d8f324bb8ecd::t_f2682a2a95c18a 1-3,5-53
+services/downloader/src/products/matches.internal.controller.ts
+  s_9cb23e5ef1a347::t_380fa16daac154 1-30
+services/downloader/test/fixtures/products/product-data-24711088926.json
+  s_9cb23e5ef1a347::t_f5719b72ce617d 1-100
+plans/journals/2026-11-26-phase-2-bo-ghep-python-chu-truoc-anh-cat-sau.md
+  s_9cb23e5ef1a347::t_dabff4dc258750 1-60
+services/product-match/uv.lock
+  s_9cb23e5ef1a347::t_f1550f4675bf36 1-1497
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "942d84e102c3590aef150abdf33dc62c5b13cd68",
+  "prompts": {},
+  "sessions": {
+    "s_5945019555852b": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "802f3722-38f2-4e1c-ac7f-e2d616d4cca4",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Viet Phung <vietphung@everfit.io>"
+    },
+    "s_72d8f324bb8ecd": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "ee377fb8-b425-4e32-957c-25eb0c156b3e",
+        "model": "unknown"
+      },
+      "human_author": "Viet Phung <vietphung@everfit.io>"
+    },
+    "s_9cb23e5ef1a347": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "084dc898-1e2e-4b0d-be7e-c65a6eff126e",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Viet Phung <vietphung@everfit.io>"
+    },
+    "s_aad09b3e7fe67f": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "49e5f046-a557-4f5d-8163-37c2c0fbc09e",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Viet Phung <vietphung@everfit.io>"
+    }
+  }
+}
