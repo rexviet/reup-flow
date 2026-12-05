@@ -19,7 +19,7 @@ export function ConfirmDialog({ message, confirmLabel = 'Xác nhận', onConfirm
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4">
       <div role="alertdialog" aria-modal="true" aria-label="Xác nhận" aria-describedby="confirm-message" className="w-full max-w-md rounded-xl bg-surface-container-high p-5 shadow-xl ring-1 ring-border-prominent">
-        <p id="confirm-message" className="text-sm text-text-primary">{message}</p>
+        <p id="confirm-message" className="whitespace-pre-line text-sm text-text-primary">{message}</p>
         <div className="mt-4 flex justify-end gap-2">
           <button type="button" autoFocus onClick={onCancel} className="btn btn-ghost text-sm">
             Hủy

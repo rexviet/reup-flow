@@ -5,7 +5,16 @@ import { useEffect, useRef, useState } from 'react';
  * playing fine: it waits for a pause, the end, or an error, then resumes from the same second
  * (and keeps playing if it was playing). A player that already failed takes the new URL at once.
  */
-export function VideoPlayer({ url, label }: { url: string | undefined; label: string }) {
+export function VideoPlayer({
+  url,
+  label,
+  className = 'aspect-video w-full rounded bg-black',
+}: {
+  url: string | undefined;
+  label: string;
+  /** The frame's shape; 16:9 by default. */
+  className?: string;
+}) {
   const ref = useRef<HTMLVideoElement>(null);
   const pending = useRef<string | undefined>(undefined);
   const resumeAt = useRef(0);
@@ -48,7 +57,7 @@ export function VideoPlayer({ url, label }: { url: string | undefined; label: st
       controls
       preload="metadata"
       aria-label={label}
-      className="aspect-video w-full rounded bg-black"
+      className={className}
       onPause={applyPending}
       onEnded={applyPending}
       onError={applyPending}

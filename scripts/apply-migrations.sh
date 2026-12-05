@@ -28,6 +28,9 @@ MIGRATIONS=(
   services/localization/migrations/261115-final-renders-state-idx.sql
   services/downloader/migrations/261115-collection-watermarks.sql
   services/downloader/migrations/261115-collection-watermark-uploads.sql
+  services/downloader/migrations/261126-product-matches.sql
+  services/downloader/migrations/261202-outfit-projects.sql
+  services/downloader/migrations/261203-outfit-node-canvas.sql
 )
 psql_() {
   docker compose exec -T -e MIGRATION_TEST_DATABASE="${MIGRATION_TEST_DATABASE:-}" postgres sh -c \
@@ -56,7 +59,7 @@ shasum -a 256 "$backup" > "$backup.sha256"
 clone="reup_migration_restore_$(date +%s)_$$"
 cleanup() {
   docker compose exec -T postgres sh -c \
-    'dropdb -U "$POSTGRES_USER" --if-exists "$1"' sh "$clone" >/dev/null
+    'dropdb -U "$POSTGRES_USER" --if-exists --force "$1"' sh "$clone" >/dev/null
 }
 trap cleanup EXIT
 docker compose exec -T postgres sh -c 'createdb -U "$POSTGRES_USER" "$1"' sh "$clone"

@@ -37,6 +37,25 @@ describe('routeFromHash', () => {
     expect(routeFromHash('#workspace')).toEqual({ page: 'dashboard' });
     expect(routeFromHash('')).toEqual({ page: 'dashboard' });
   });
+
+  it('opens the products page and the review page of one match request', () => {
+    expect(routeFromHash('#/products')).toEqual({ page: 'products' });
+    expect(routeFromHash('#/products/match/0b6f1a52-6c1e-4d5e-9a7b-3c2d1e0f9a8b')).toEqual({
+      page: 'match',
+      matchId: '0b6f1a52-6c1e-4d5e-9a7b-3c2d1e0f9a8b',
+    });
+    expect(routeFromHash('#/products/match/not-a-uuid')).toEqual({ page: 'dashboard' });
+    expect(routeFromHash('#/products/x')).toEqual({ page: 'dashboard' });
+  });
+
+  it('opens the outfit list and one outfit project by uuid (lowercased, as the API answers ids)', () => {
+    expect(routeFromHash('#/outfit')).toEqual({ page: 'outfit' });
+    expect(routeFromHash('#/outfit/0B6F1A52-6C1E-4D5E-9A7B-3C2D1E0F9A8B')).toEqual({
+      page: 'outfit',
+      projectId: '0b6f1a52-6c1e-4d5e-9a7b-3c2d1e0f9a8b',
+    });
+    expect(routeFromHash('#/outfit/not-a-uuid')).toEqual({ page: 'dashboard' });
+  });
 });
 
 describe('App', () => {
@@ -50,6 +69,14 @@ describe('App', () => {
     expect(screen.queryByRole('button', { name: 'Workspace' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Review' })).toBeNull();
     expect(client.getDashboardVideo).not.toHaveBeenCalled();
+  });
+
+  it('shows the products page for #/products', async () => {
+    window.location.hash = '#/products';
+    render(<App />);
+    await flush();
+    expect(screen.getByRole('heading', { name: 'Gợi ý sản phẩm' })).toBeInTheDocument();
+    expect(client.getDashboardVideos).not.toHaveBeenCalled();
   });
 
   it('shows the detail page for #/video/<aweme> and goes back on hashchange', async () => {

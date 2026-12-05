@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { STAGES } from './dashboard.stage';
-import { GENERATION_MEDIA_KINDS } from './media-token';
+import { GENERATION_MEDIA_KINDS, OUTFIT_MEDIA_KINDS } from './media-token';
 
 /** A TikTok/Douyin video id: digits only, as the workspace validates it. */
 export const AWEME_ID = /^\d{1,32}$/;
@@ -79,6 +79,23 @@ export const mediaLinksBatchSchema = z
   })
   .strict();
 export type MediaLinksBatchBody = z.infer<typeof mediaLinksBatchSchema>;
+
+// Lowercased: a signed outfit token carries the id in lowercase.
+const UUID_ID = z
+  .string()
+  .uuid()
+  .transform((s) => s.toLowerCase());
+
+/** Links for the outfit tab: job outputs (`id` = job) and uploaded images (`id` = input node). */
+export const outfitMediaLinksSchema = z
+  .object({
+    items: z
+      .array(z.object({ kind: z.enum(OUTFIT_MEDIA_KINDS), id: UUID_ID }).strict())
+      .min(1)
+      .max(200),
+  })
+  .strict();
+export type OutfitMediaLinksBody = z.infer<typeof outfitMediaLinksSchema>;
 
 export const mediaQuerySchema = z.object({ download: booleanFlag.optional() }).strict();
 

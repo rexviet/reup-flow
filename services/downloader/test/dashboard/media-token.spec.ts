@@ -1,4 +1,5 @@
 import {
+  isOutfitMediaKind,
   MEDIA_KINDS,
   MEDIA_TOKEN_TTL_MS,
   MEDIA_TOKEN_WINDOW_MS,
@@ -9,6 +10,7 @@ import {
 
 const SECRET = 's'.repeat(40);
 const NOW = 1_800_000_000_000;
+const ROW_ID = '0b7c6f2e-3d4a-4f5b-8c9d-1e2f3a4b5c6d';
 const claims = { awemeId: '123', generation: 7, kind: 'final' as const, expiresAtMs: NOW + MEDIA_TOKEN_TTL_MS };
 
 describe('media token', () => {
@@ -18,8 +20,17 @@ describe('media token', () => {
   });
 
   it.each(MEDIA_KINDS)('round-trips a %s token: every kind that can be signed can be verified', (kind) => {
-    const given = { ...claims, kind };
+    const given = { ...claims, kind, ...(isOutfitMediaKind(kind) ? { awemeId: ROW_ID } : {}) };
     expect(verifyMediaToken(SECRET, signMediaToken(SECRET, given), NOW)).toEqual(given);
+  });
+
+  it('pairs a video id with the video kinds and a row id with the outfit kinds, never across', () => {
+    const sign = (awemeId: string, kind: (typeof MEDIA_KINDS)[number]) =>
+      verifyMediaToken(SECRET, signMediaToken(SECRET, { ...claims, awemeId, kind }), NOW);
+    expect(sign(ROW_ID, 'final')).toBeNull();
+    expect(sign(ROW_ID, 'thumb')).toBeNull();
+    expect(sign('123', 'outfit_job')).toBeNull();
+    expect(sign('123', 'outfit_upload')).toBeNull();
   });
 
   it('rejects an expired token', () => {

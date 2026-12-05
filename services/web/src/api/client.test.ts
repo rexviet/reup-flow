@@ -19,6 +19,10 @@ import {
   deleteGlossaryTerm,
   moveCollection,
   getCoverPreview,
+  getProductSuggestions,
+  getProductMatch,
+  approveProductMatch,
+  createProductMatch,
 } from './client';
 
 const originalFetch = global.fetch;
@@ -240,5 +244,51 @@ describe('collections client', () => {
     expect(err).toBeInstanceOf(ApiError);
     expect((err as ApiError).messages).toEqual(['term_vi: term_vi is empty', 'note: too long']);
     expect((err as ApiError).message).toBe('term_vi: term_vi is empty; note: too long');
+  });
+});
+
+describe('product routes', () => {
+  it('sends the suggestion query, leaving out a blank price', async () => {
+    const fetchMock = mockFetchOnce({ market: {}, suggestions: [] });
+    await getProductSuggestions({ q: 'máy xay ăn dặm', price_min: 150000, price_max: undefined });
+    expect(String(fetchMock.mock.calls[0][0])).toBe(
+      'http://api.test/api/products/suggestions?q=m%C3%A1y+xay+%C4%83n+d%E1%BA%B7m&price_min=150000',
+    );
+  });
+
+  it('keeps addlivetag\'s own words and status on a quota error', async () => {
+    mockFetchOnce({ message: 'addlivetag: Rate limit exceeded' }, { status: 429 });
+    await expect(getProductSuggestions({ q: 'x' })).rejects.toMatchObject({ status: 429, message: 'addlivetag: Rate limit exceeded' });
+  });
+
+  it('prefixes each signed cover link with the API base and leaves a missing one null', async () => {
+    mockFetchOnce({
+      id: 'm1',
+      state: 'done',
+      candidates: [
+        { aweme_id: '1', cover_url: '/api/dashboard/media/tok' },
+        { aweme_id: '2', cover_url: null },
+      ],
+    });
+    const m = await getProductMatch('m1');
+    expect(m.candidates.map((c) => c.cover_url)).toEqual(['http://api.test/api/dashboard/media/tok', null]);
+  });
+
+  it('POSTs the product to open a match and the ticked ids to approve', async () => {
+    let fetchMock = mockFetchOnce({ id: 'm1' }, { status: 201 });
+    await createProductMatch({ item_id: '26293993569', name: 'Máy', image_url: 'https://cf.shopee.vn/file/x' });
+    expect(String(fetchMock.mock.calls[0][0])).toBe('http://api.test/api/products/matches');
+    expect(JSON.parse((fetchMock.mock.calls[0][1] as RequestInit).body as string)).toEqual({
+      item_id: '26293993569',
+      name: 'Máy',
+      image_url: 'https://cf.shopee.vn/file/x',
+    });
+
+    fetchMock = mockFetchOnce({ collection_id: 'c', results: [] });
+    await approveProductMatch('m1', ['7001', '7002']);
+    const [url, opts] = fetchMock.mock.calls[0];
+    expect(String(url)).toBe('http://api.test/api/products/matches/m1/approve');
+    expect((opts as RequestInit).method).toBe('POST');
+    expect(JSON.parse((opts as RequestInit).body as string)).toEqual({ aweme_ids: ['7001', '7002'] });
   });
 });

@@ -3,10 +3,21 @@ import { createHmac, timingSafeEqual } from 'node:crypto';
 /** The files of one generation of a video. */
 export const GENERATION_MEDIA_KINDS = ['source', 'final', 'srt', 'poster'] as const;
 /**
- * `thumb` is the still of the source video, the same for every generation, so its tokens carry
- * generation 0 and the server rebuilds its key from the video id alone.
+ * The outfit tool's files. Their tokens carry a row id (uuid) where the others carry a video id,
+ * always at generation 0: `outfit_job` names an `outfit_jobs` row and its output,
+ * `outfit_upload` an input node of `outfit_nodes` and its uploaded image.
  */
-export const MEDIA_KINDS = [...GENERATION_MEDIA_KINDS, 'thumb'] as const;
+export const OUTFIT_MEDIA_KINDS = ['outfit_job', 'outfit_upload'] as const;
+export type OutfitMediaKind = (typeof OUTFIT_MEDIA_KINDS)[number];
+/**
+ * `thumb` is the still of the source video, the same for every generation, so its tokens carry
+ * generation 0 and the server rebuilds its key from the video id alone. `product_cover` is the
+ * cover of a Douyin video a product match found, saved when the result came in; also
+ * generation 0, its key read from `product_match_candidates`.
+ */
+export const MEDIA_KINDS = [...GENERATION_MEDIA_KINDS, 'thumb', 'product_cover', ...OUTFIT_MEDIA_KINDS] as const;
+/** Kinds signed in batches, without checking that the file exists. */
+export type BatchMediaKind = 'thumb' | 'product_cover';
 export type MediaKind = (typeof MEDIA_KINDS)[number];
 export type GenerationMediaKind = (typeof GENERATION_MEDIA_KINDS)[number];
 
@@ -30,8 +41,14 @@ export interface MediaClaims {
   expiresAtMs: number;
 }
 
+const UUID = '[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}';
 // Built from the kinds, so a new kind cannot be signed yet refused when it comes back.
-const TOKEN_PAYLOAD = new RegExp(`^(\\d{1,32})\\.(\\d{1,9})\\.(${MEDIA_KINDS.join('|')})\\.(\\d{1,12})$`);
+const TOKEN_PAYLOAD = new RegExp(
+  `^(\\d{1,32}|${UUID})\\.(\\d{1,9})\\.(${MEDIA_KINDS.join('|')})\\.(\\d{1,12})$`,
+);
+
+export const isOutfitMediaKind = (kind: MediaKind): kind is OutfitMediaKind =>
+  (OUTFIT_MEDIA_KINDS as readonly string[]).includes(kind);
 
 const b64 = (buf: Buffer): string => buf.toString('base64url');
 
@@ -66,6 +83,8 @@ export function verifyMediaToken(secret: string, token: unknown, nowMs: number):
     Buffer.from(payload, 'base64url').toString('utf8'),
   );
   if (!match) return null;
+  // A video id goes with the video kinds and a row id with the outfit kinds, never across.
+  if (/^\d+$/.test(match[1]) === isOutfitMediaKind(match[3] as MediaKind)) return null;
   const expiresAtMs = Number(match[4]) * 1000;
   if (expiresAtMs <= nowMs) return null;
   return { awemeId: match[1], generation: Number(match[2]), kind: match[3] as MediaKind, expiresAtMs };
