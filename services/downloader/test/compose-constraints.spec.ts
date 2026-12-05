@@ -198,6 +198,8 @@ describe("docker-compose.yml localization infra", () => {
       "REVIEW_S3_ENDPOINT", "REVIEW_S3_BUCKET", "REVIEW_S3_ACCESS_KEY_ID", "REVIEW_S3_SECRET_ACCESS_KEY",
       "REVIEW_TEMPORAL_ADDRESS", "REVIEW_TEMPORAL_NAMESPACE", "REVIEW_PROJECT_ROOT", "REVIEW_RUNTIME_ROOT",
     ],
+    // muse.ai's web chat behind an OpenAI-compatible API; its keys are its own.
+    muse2api: ["MUSE2API_DRIVER", "MUSE2API_API_KEY", "MUSE2API_ADMIN_KEY", "MUSE2API_KEEPALIVE_ENABLED"],
     "localization-starter": [
       ...LOCALIZATION_COMMON,
       "LOC_DATABASE_URL",
@@ -217,6 +219,8 @@ describe("docker-compose.yml localization infra", () => {
       "MAX_OPEN_WORKFLOWS",
       "OUTBOX_MAX_ATTEMPTS",
       "LOCALIZATION_DELIVERY_MODE",
+      // The ZeroTTS voice new workflows are started with.
+      "ZEROTTS_VOICE_ID",
     ],
     "worker-agents": [
       ...LOCALIZATION_COMMON,
@@ -235,6 +239,8 @@ describe("docker-compose.yml localization infra", () => {
       "REVIEWER_MODEL",
       "OCR_MODEL",
       "OCR_BBOX_FORMAT",
+      // Who reads the dialogue subtitles: muse2api (its API key only) or OpenRouter.
+      "SUBTITLE_READER", "MUSE2API_BASE_URL", "MUSE2API_API_KEY", "MUSE2API_MODEL", "MUSE2API_CONCURRENCY",
       "VOICESTUDIO_URL",
       "VOICESTUDIO_API_KEY",
       "VOICESTUDIO_ALLOW_PRIVATE_HTTP_CIDRS",
@@ -258,6 +264,9 @@ describe("docker-compose.yml localization infra", () => {
       "COVER_OPACITY",
       "VOICE_CHECK_ENABLED", "VOICE_CHECK_MIN_SPEECH_SHARE", "VOICE_CHECK_CONCURRENCY",
       "AD_GATE_ENABLED", "AD_GATE_THRESHOLD", "TRACE_AGENT_CONTENT",
+      // Voice and mixing settings the agents worker reads (ZeroTTS speaks on the host worker).
+      "ORIGINAL_VOICE_GAIN", "SINGING_MODEL", "STT_MULTILINGUAL", "TTS_TIMEOUT_SECONDS",
+      "VOICE_QUEUES_ON_HOST", "ZEROTTS_INSTANCES", "ZEROTTS_MODEL_PATH", "ZEROTTS_THREADS",
     ],
     "worker-media": [
       ...LOCALIZATION_COMMON,
@@ -269,6 +278,8 @@ describe("docker-compose.yml localization infra", () => {
       "CAPTION_FONT_PATH",
       "COVER_COLOR",
       "COVER_OPACITY",
+      // The original voice kept under the dub when mixing.
+      "ORIGINAL_VOICE_GAIN",
     ],
   };
 
@@ -278,16 +289,16 @@ describe("docker-compose.yml localization infra", () => {
     expect(added.sort()).toEqual(Object.keys(ENV_ALLOWLIST).sort());
   });
 
-  it("only the named UI, MinIO console and opt-in review bridge publish a port", () => {
+  it("only the named UI, MinIO console, opt-in review bridge and muse2api admin publish a port", () => {
     const publishers = added.filter((n) => (services[n].ports ?? []).length > 0).sort();
-    expect(publishers).toEqual(["langfuse-web", "minio", "review-bridge", "temporal-ui"]);
+    expect(publishers).toEqual(["langfuse-web", "minio", "muse2api", "review-bridge", "temporal-ui"]);
   });
 
   it("no new service binds 0.0.0.0: every published port is pinned to 127.0.0.1", () => {
     for (const name of added) {
       for (const mapping of services[name].ports ?? []) {
         const text = String(mapping);
-        expect(`${name}: ${text}`).toMatch(/^[a-z-]+: 127\.0\.0\.1:\d+:\d+$/);
+        expect(`${name}: ${text}`).toMatch(/^[a-z0-9-]+: 127\.0\.0\.1:\d+:\d+$/);
         expect(text).not.toContain("0.0.0.0");
       }
     }
