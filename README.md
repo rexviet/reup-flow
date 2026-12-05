@@ -17,6 +17,9 @@ workflow nằm ở Temporal, trace và eval nằm ở Langfuse.
 | Temporal, Postgres, Redis, MinIO | compose | điều phối, dữ liệu, cache cookie, lưu media |
 | Langfuse (web, worker, ClickHouse) | compose, cổng 3100 | trace và eval |
 | `reup-review-worker`, `reup-voice-worker`, `reup-review-auto-open` | pm2 trên host | render bản cuối sau khi duyệt, mở Studio theo yêu cầu dashboard, heartbeat; STT/TTS; tự mở Studio ([dashboard](docs/admin-dashboard.md), [review](docs/review-companion.md)) |
+| `reup-product-match-worker` (services/product-match) | pm2 trên host | trang Sản phẩm: từ khoá tiếng Trung qua LLM của Localizer, tìm Douyin bằng submodule `src/Douyin_Spider`, xếp hạng bằng chữ trên mô tả và SigLIP ([dashboard](docs/admin-dashboard.md#sản-phẩm-và-video-douyin-products)) |
+| `muse2api` (submodule `src/muse2api`) | compose tùy chọn (profile `outfit`), loopback 18610 | cổng OpenAI-compatible tới muse.ai cho tab Đổi trang phục; cookie muse.ai nằm trong volume `muse2api_data` |
+| `reup-outfit-worker` (services/localization) | pm2 trên host, chỉ khi `.env` có `MUSE2API_API_KEY` | tab Đổi trang phục: sửa ảnh và tạo video qua nhà cung cấp (muse2api), cắt khung và ghép bằng ffmpeg ([dashboard](docs/admin-dashboard.md#đổi-trang-phục-outfit)) |
 | **VoiceStudio** | **máy GPU riêng** | STT và TTS qua HTTP; **không nằm trong repo này** |
 
 ## Nền phụ đề
@@ -171,9 +174,12 @@ scripts/start-all.sh reload     # reload các tiến trình host sau khi đổi 
 scripts/start-all.sh stop
 ```
 
-Ba tiến trình host chạy dưới pm2 ([ecosystem.config.cjs](ecosystem.config.cjs)):
-`reup-voice-worker` (hàng đợi `stt` và `tts`), `reup-review-auto-open` (tự mở Studio khi Studio đang trống)
-và `reup-review-worker` (render bản đã duyệt, quét review, mở Studio theo yêu cầu dashboard, heartbeat).
+Các tiến trình host chạy dưới pm2 ([ecosystem.config.cjs](ecosystem.config.cjs)):
+`reup-voice-worker` (hàng đợi `stt` và `tts`), `reup-ingest-worker` (Demucs), `reup-review-auto-open` (tự mở
+Studio khi Studio đang trống), `reup-review-worker` (render bản đã duyệt, quét review, mở Studio theo yêu
+cầu dashboard, heartbeat), `reup-product-match-worker` (ghép sản phẩm với video Douyin; chạy
+`uv sync` trong `services/product-match` một lần trước) và `reup-outfit-worker` (tab Đổi trang phục;
+chỉ chạy khi `.env` có `MUSE2API_API_KEY`).
 Xem log và điều khiển từng cái: `pm2 logs reup-voice-worker`, `pm2 reload <tên>`,
 `pm2 stop <tên>`. Muốn tự chạy lại sau khi khởi động máy: `pm2 save` rồi `pm2 startup`.
 
@@ -215,6 +221,38 @@ scripts/bootstrap.sh --host <tên-hoặc-IP>
 Gói chứa toàn bộ secret trong `.env` và nội dung database: không commit, không gửi qua kênh công
 khai. Hai máy phải cùng kiến trúc CPU (arm64 với arm64, hoặc x86_64 với x86_64), vì volume được
 chép nguyên file. Script từ chối chạy nếu kiến trúc khác nhau hoặc checksum sai.
+
+## Cách 3: chạy gọn (Supabase + R2)
+
+[`docker-compose.lite.yml`](docker-compose.lite.yml) bỏ Postgres, MinIO, ClickHouse và Langfuse khỏi
+máy: database nằm trên Supabase, media nằm trên Cloudflare R2, Temporal chạy một container dev-server
+(SQLite trong volume, UI ở `http://localhost:8233`). Còn lại trên Docker: `nest`, `parser`, `web`,
+Redis và starter. Worker agents và media không chạy trong Docker mà chạy trên máy dưới pm2
+(`reup-agents-worker`, `reup-media-worker`, qua `scripts/host-localization-worker.mjs`), cùng với các
+tiến trình host khác; `start` xoá container `worker-agents`/`worker-media` còn sót để hàng đợi không
+bị phục vụ hai lần. Cần `uv sync` trong `services/localization` và `scripts/setup-host-demucs.sh`.
+
+```bash
+cp .env.lite.example .env.lite     # điền Supabase (session pooler) và R2; .env vẫn giữ cài đặt app
+scripts/lite.sh init               # tạo database `reup`, role `localization`, áp migration
+scripts/lite.sh start              # như scripts/start-all.sh, nhưng trên stack lite
+scripts/lite.sh status | stop | reload | down
+```
+
+- Cài đặt ứng dụng (API key, OpenRouter, VoiceStudio, model, cookie) vẫn đọc từ `.env`;
+  `.env.lite` chỉ thêm Supabase và R2 và thắng `.env` khi trùng tên.
+- Mật khẩu Supabase chỉ được gồm chữ và số, vì chúng được ghép thẳng vào URL kết nối.
+- App nằm trong database riêng `reup`, không nằm trong `postgres`, nên Data API của Supabase không
+  thấy bảng; `anon`/`authenticated` bị thu hồi quyền trên schema `public` của nó.
+- R2 không cấp key theo prefix: một token (Object Read & Write, chỉ bucket này) dùng chung cho mọi
+  tiến trình. Tự thêm lifecycle rule `work/` xoá sau 30 ngày trên bucket.
+- VoiceStudio ở máy khác trong LAN: đặt `VOICE_QUEUES_ON_HOST=false` trong `.env.lite`, đặt
+  `VOICESTUDIO_URL` (trong `.env`) thành địa chỉ LAN, và thêm dải LAN vào
+  `VOICESTUDIO_ALLOW_PRIVATE_HTTP_CIDRS` nếu dùng http; nếu máy đó chia sẻ bằng PIN, đặt thêm
+  `VOICESTUDIO_PIN` (gửi qua header `X-OmniVoice-Pin`). Khi đó `reup-agents-worker` tự phục vụ
+  `stt`/`tts` và gọi thẳng máy LAN từ Mac, pm2 không chạy `reup-voice-worker`, và `start` dừng lại nếu VoiceStudio đó không trả lời.
+- Hai stack dùng chung cổng loopback, nên chỉ chạy một stack mỗi lúc. Reload worker host qua
+  `scripts/lite.sh reload`, không dùng `pm2 reload` trơn, vì pm2 trơn sẽ đọc lại stack đầy đủ.
 
 ## Chạy một video thật từ đầu đến cuối
 
