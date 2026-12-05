@@ -69,7 +69,8 @@ Translate every segment into natural spoken Vietnamese:
 - Keep each line within its syllable budget: shorten and rephrase rather than rush. The
   slot is the time the line has, extended a little through the silence after the
   segment. Write numbers as you would say them.
-- Keep meaning, tone and facts; add nothing and omit nothing important.
+- Keep meaning, tone and facts; add nothing and omit nothing important. Never add a
+  person's name, nickname or title the source line does not say.
 - Never put a web address, domain name, e-mail address or phone number in a line unless
   the source line contains it.
 - Return one line for every segment id you were given: no id missing, none repeated,
@@ -89,12 +90,25 @@ contains it. Return one line for each id you are given and for no other id.
 
 CONTEXTUAL_RULES = """\
 Use the entire transcript as evidence, including neighboring speech and glossary.
-Timestamped source subtitles, when supplied, were read from the original video.
-Compare them with ASR before translating every segment. Prefer clearly readable
-source words over contradictory or nonsensical ASR, including idioms, names,
-wordplay and similar-sounding words. Read all samples in order: one ASR segment
-may contain several changing subtitle lines or speakers. Do not transfer a line
-to a different segment. Empty OCR means no visual evidence, not silent speech.
+Timestamped source text, when supplied, was read from the original video where its
+subtitles usually are. Each reading shows the segment's heard speech and how many of
+the reading's characters the speech shares.
+- A reading that is the segment's subtitle is the source to translate. It is the
+  subtitle when it says what is spoken: it shares words or similar-sounding words with
+  the speech (ASR mishears, so a subtitle often differs in a few characters), or the
+  speech is too damaged to compare. Prefer its clearly readable words over
+  contradictory or nonsensical ASR, including idioms, names, wordplay and
+  similar-sounding words.
+- A reading that shares nothing with clear speech is NOT the subtitle when it reads
+  like something else on screen: a song or show title, credits, a list of names, a
+  name card, a sign, a banner or decoration. Ignore it and translate the speech.
+  Never build a line out of it.
+- Use the heard speech to decide between readings, never to replace a subtitle that
+  makes sense in context.
+Never put a person's name, nickname or title into a line unless the segment's speech
+or its own subtitle says it. Read all samples in order: one ASR segment may contain
+several changing subtitle lines or speakers. Do not transfer a line to a different
+segment. Empty OCR means no visual evidence, not silent speech.
 Return every requested id with text_vi, status and reason:
 - translated: a supported translation, nonempty text, reason null.
 - inferred: recover damaged speech only when the transcript supports it; nonempty
@@ -229,16 +243,34 @@ def render_prompt(
     return prompt
 
 
+def shared_chars(reading: str, speech: str) -> tuple[int, int]:
+    """How many of the distinct letters and characters of `reading` the speech also has,
+    out of how many it has (case, width and spacing aside)."""
+    read = {c for c in normalise(reading).casefold() if c.isalnum()}
+    heard = {c for c in normalise(speech).casefold() if c.isalnum()}
+    return len(read & heard), len(read)
+
+
 def _source_evidence_block(context: LocalizerContext) -> str:
     if not context.source_evidence:
         return ""
-    text = "\n".join(
-        f"Segment [{e.segment_id}], frame {r.time_ms} ms: {r.text}"
-        for e in context.source_evidence
-        for r in e.readings
-        if r.text.strip()
+    speech = {s.id: s.text for s in context.segments}
+    lines: list[str] = []
+    for e in context.source_evidence:
+        readings = [r for r in e.readings if r.text.strip()]
+        if not readings:
+            continue
+        heard = speech.get(e.segment_id, "")
+        lines.append(f"Segment [{e.segment_id}] heard: {heard}")
+        for r in readings:
+            shared, total = shared_chars(r.text, heard)
+            lines.append(
+                f"Segment [{e.segment_id}], frame {r.time_ms} ms: {r.text} "
+                f"(shares {shared} of {total} characters with the speech)"
+            )
+    return "\n\nTimestamped original-video text (source evidence):\n" + wrap_untrusted(
+        "\n".join(lines)
     )
-    return "\n\nTimestamped original-video subtitles (source evidence):\n" + wrap_untrusted(text)
 
 
 Kind = Literal["unusable", "too_long", "missing_term"]

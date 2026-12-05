@@ -104,10 +104,30 @@ def test_a_line_belongs_to_the_segment_it_shares_the_most_time_with() -> None:
     assert [s.text for s in with_screen_text(doc, lines).segments] == ["第一句", "第二句"]
 
 
-def test_two_lines_shown_in_one_segment_are_said_in_order() -> None:
+def test_two_lines_shown_in_one_segment_are_two_segments_in_order() -> None:
     doc = doc_of(seg(0, 0, 4000, "听错了"))
-    lines = [(0, 2000, "第一句"), (2000, 4000, "第二句")]
-    assert [s.text for s in with_screen_text(doc, lines).segments] == ["第一句 第二句"]
+    lines = [(0, 2000, "第一句"), (2250, 4000, "第二句")]
+    assert texts(with_screen_text(doc, lines)) == [
+        (0, 0, 2000, "第一句", "speech"),
+        (1, 2000, 4000, "第二句", "speech"),
+    ]
+
+
+def test_a_reply_cutting_into_a_heard_line_is_its_own_line() -> None:
+    # 7675503145312685331: heard as one line from 370.97 s to 373.61 s; the screen showed
+    # another speaker's "嗯嗯" first, then the line that was heard.
+    doc = doc_of(seg(0, 370_966, 373_606, "你们要不要来演唱会给爱丽的歌捧场"))
+    lines = [(370_750, 371_750, "嗯嗯"), (371_750, 374_250, "你们要不要来演唱会给爱丽的歌捧场")]
+    assert texts(with_screen_text(doc, lines)) == [
+        (0, 370_966, 371_500, "嗯嗯", "speech"),
+        (1, 371_500, 373_606, "你们要不要来演唱会给爱丽的歌捧场", "speech"),
+    ]
+
+
+def test_a_line_with_no_time_of_its_own_is_said_with_the_line_before() -> None:
+    doc = doc_of(seg(0, 0, 3000, "听错了"))
+    lines = [(0, 1000, "第一句"), (1000, 1250, "嗯"), (1250, 3000, "第二句")]
+    assert [s.text for s in with_screen_text(doc, lines).segments] == ["第一句", "嗯 第二句"]
 
 
 def test_a_line_the_speech_to_text_cut_in_two_is_one_segment() -> None:
@@ -176,7 +196,7 @@ def test_a_line_far_from_any_lineless_segment_is_unspoken() -> None:
 def test_a_line_read_again_inside_one_segment_is_said_once() -> None:
     doc = doc_of(seg(0, 40_000, 46_000, "听错了"))
     lines = [(40_000, 41_000, "鱼饵"), (41_000, 43_000, "张太公钓鱼"), (43_000, 44_000, "鱼饵")]
-    assert [s.text for s in with_screen_text(doc, lines).segments] == ["鱼饵 张太公钓鱼"]
+    assert [s.text for s in with_screen_text(doc, lines).segments] == ["鱼饵", "张太公钓鱼"]
 
 
 def test_an_unspoken_line_shown_twice_is_kept_once() -> None:

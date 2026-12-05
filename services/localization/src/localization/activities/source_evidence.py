@@ -23,7 +23,7 @@ from localization.contracts.source_evidence import SourceEvidence, SourceEvidenc
 from localization.providers.errors import PermanentProviderError
 from localization.storage.object_store import ArtifactMissingError
 
-PROMPT_VERSION = "source-subtitles-2"
+PROMPT_VERSION = "source-subtitles-3"
 
 
 # Burned-in subtitles do not follow the speech exactly: on real sources they appear

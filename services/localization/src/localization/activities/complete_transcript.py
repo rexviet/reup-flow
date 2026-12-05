@@ -5,7 +5,8 @@ music came back as another language's word, and the line was translated from tha
 video that burns in its subtitles shows what is said, so the whole subtitle band is read,
 a frame every half second, and every line read there is the text of the segment it is
 spoken in: the segment the line shares the most time with. Lines read across two heard
-segments make them one. A segment no line is shown in keeps what was heard; a line shown
+segments make them one; a heard segment showing several lines (a second speaker cutting
+in) becomes one segment per line. A segment no line is shown in keeps what was heard; a line shown
 while nobody is heard (a quiet voice, a line the provider dropped) becomes a segment with
 `source = "subtitle"`, translated, captioned and dubbed like the dialogue around it. The
 result is a new transcript document beside the first; the first is kept.
@@ -48,7 +49,7 @@ from localization.storage.object_store import (
     work_key_for,
 )
 
-PROMPT_VERSION = "subtitle-speech-1"
+PROMPT_VERSION = "subtitle-speech-2"
 # Kept for the sampling evaluation (`eval/subtitle_sampling_gepa.py`), which measures the
 # earlier way of reading only where nobody speaks: a stretch shorter than MIN_GAP_MS
 # between two spoken lines is the pause between them, and frames were read EDGE_MS inside.
@@ -76,6 +77,9 @@ SAME_LINE_COVER = 0.5
 # next to a segment the subtitle does not show would take that segment's words.
 # 7713484016625079227 showed "真的假的" 140 ms after its 640 ms segment ended.
 SUBTITLE_LAG_MS = FULL_STEP_MS
+# A subtitle line inside a heard segment gets a line of its own only with at least this
+# much time: shorter, it is said together with the line before.
+MIN_PIECE_MS = 300
 
 _NOT_TEXT = re.compile(r"[\W_]+")
 
@@ -154,6 +158,30 @@ def _read_again(lines: Sequence[tuple[int, int, str]], k: int, spoken: set[int])
     )
 
 
+def _split(
+    span: tuple[int, int], shown: Sequence[tuple[int, int, str]]
+) -> list[tuple[int, int, str]]:
+    """(start, end, text) of each subtitle line shown in one heard segment, as a line of its
+    own: one heard stretch often holds two speakers (a short reply cutting in), and each
+    subtitle line is said, captioned and dubbed at its own time. A line takes over from the
+    one before half a frame step before it was first read (it appeared between that frame
+    and the one before); the first starts with the segment and the last ends with it. A
+    line too close to the one before to have time of its own is said with it."""
+    pieces: list[list] = []
+    for first, _last, text in shown:
+        if not pieces:
+            pieces.append([span[0], span[1], text])
+            continue
+        start = max(span[0], first - FULL_STEP_MS // 2)
+        if start - pieces[-1][0] < MIN_PIECE_MS or span[1] - start < MIN_PIECE_MS:
+            pieces[-1][2] += " " + text
+        else:
+            pieces.append([start, span[1], text])
+    for this, after in zip(pieces, pieces[1:], strict=False):
+        this[1] = after[0]
+    return [(a, b, text) for a, b, text in pieces]
+
+
 def with_screen_text(
     doc: TranscriptDocument, lines: Sequence[tuple[int, int, str]]
 ) -> TranscriptDocument:
@@ -163,7 +191,8 @@ def with_screen_text(
     with none, to the nearest spoken segment with no line within SUBTITLE_LAG_MS; a segment with
     lines says them, in order, in place of its heard text. A segment with none that a line
     covers for at least SAME_LINE_COVER of its time is the rest of that line, cut off by the
-    speech-to-text, and joins the segment the line belongs to. A segment no line is shown
+    speech-to-text, and joins the segment the line belongs to. A segment showing several
+    lines is split into one segment per line (see `_split`). A segment no line is shown
     in keeps what was heard. Sung segments are left as they are: their lyrics are read on
     their own. A line no spoken segment shares time with becomes a subtitle segment, unless
     it is the line next to it read again (SAME_LINE_RATIO): it would be dubbed twice. A
@@ -212,10 +241,15 @@ def with_screen_text(
         if i not in span:
             kept.append(segment)
         elif span[i] is not None:
-            update: dict = {"start_ms": span[i][0], "end_ms": span[i][1]}
-            if i in owned:
-                update["text"] = " ".join(lines[k][2] for k in owned[i])
-            kept.append(segment.model_copy(update=update))
+            pieces = _split(span[i], [lines[k] for k in owned.get(i, [])])
+            if not pieces:
+                kept.append(
+                    segment.model_copy(update={"start_ms": span[i][0], "end_ms": span[i][1]})
+                )
+            for start, end, text in pieces:
+                kept.append(
+                    segment.model_copy(update={"start_ms": start, "end_ms": end, "text": text})
+                )
     extra = [
         SttSegment(id=0, start_ms=a, end_ms=b, text=text, language=doc.language, source="subtitle")
         for a, b, text in unspoken
