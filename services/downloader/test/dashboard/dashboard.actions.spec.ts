@@ -100,7 +100,7 @@ describe('DashboardActionsService (real downloader and localization schemas)', (
       expect(actionBodySchema.safeParse({ action: 'localize', aweme_ids: ids(101) }).success).toBe(false);
       expect(actionBodySchema.safeParse({ action: 'localize', aweme_ids: [] }).success).toBe(false);
       expect(actionBodySchema.safeParse({ action: 'localize', aweme_ids: ['x1'] }).success).toBe(false);
-      expect(actionBodySchema.safeParse({ action: 'delete', aweme_ids: ['1'] }).success).toBe(false);
+      expect(actionBodySchema.safeParse({ action: 'nope', aweme_ids: ['1'] }).success).toBe(false);
       expect(actionBodySchema.safeParse({ action: 'approve', aweme_ids: ['1'] }).success).toBe(false);
       expect(actionBodySchema.safeParse({ action: 'open_studio', aweme_ids: ['1', '2'] }).success).toBe(false);
       expect(actionBodySchema.safeParse({ action: 'approve', aweme_ids: ['1', '2'], revision: 'r' }).success).toBe(false);
@@ -159,6 +159,56 @@ describe('DashboardActionsService (real downloader and localization schemas)', (
       expect(res.skipped.map((s) => s.aweme_id)).toEqual(['82', '83']);
       expect(res.skipped[0].reason).toContain('done');
       expect((await videoRow('82'))?.status).toBe('done');
+    });
+  });
+
+  describe('delete', () => {
+    const exists = async (table: string, id: string) =>
+      (await pool.query(`SELECT 1 FROM ${table} WHERE aweme_id = $1`, [id])).rowCount === 1;
+
+    it('removes a video waiting to run with every trace of it: rows, history, file and thumbnail', async () => {
+      const removed: string[] = [];
+      const reader = {
+        open: async () => null,
+        removeThumbnail: async (id: string) => {
+          removed.push(`thumb ${id}`);
+        },
+      };
+      svc = new DashboardActionsService(pool, drizzle(pool, { schema }), new DashboardRepository(pool), temporal, reader, {
+        remove: async (key: string) => {
+          removed.push(key);
+        },
+      });
+      await video('91');
+      await outbox('91', 1, 'pending');
+      await pool.query(`INSERT INTO dashboard_actions (aweme_id, action) VALUES ('91', 'localize')`);
+      const res = await svc.run(body('delete', ['91']));
+      expect(res.done).toEqual(['91']);
+      expect(await exists('videos', '91')).toBe(false);
+      expect(await exists('localization_outbox', '91')).toBe(false);
+      expect(removed).toEqual(['douyin/ch/91.mp4', 'thumb 91']);
+      expect(await logged('91')).toEqual([]);
+      const again = await svc.run(body('delete', ['91']));
+      expect(again.skipped[0].reason).toBe('Không có video này.');
+    });
+
+    it('refuses a video that has started, is running, is not waiting, or when Temporal cannot be read', async () => {
+      await video('92');
+      await outbox('92', 1, 'pending');
+      await run('92', 1, 'failed');
+      await video('93');
+      await outbox('93', 1, 'pending');
+      temporal.open = ['video-93-g1'];
+      await video('94');
+      await outbox('94', 1, 'dispatched');
+      const res = await svc.run(body('delete', ['92', '93', '94']));
+      expect(res.done).toEqual([]);
+      expect(res.skipped.map((s) => s.aweme_id)).toEqual(['92', '93', '94']);
+      expect(res.skipped[1].reason).toContain('đang chạy');
+      for (const id of ['92', '93', '94']) expect(await exists('videos', id)).toBe(true);
+      temporal.down = true;
+      const down = await svc.run(body('delete', ['94']));
+      expect(down.skipped[0].reason).toBe('Temporal không đọc được');
     });
   });
 

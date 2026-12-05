@@ -83,6 +83,7 @@ export const ACTION_LABELS: Record<DashboardActionName, string> = {
   mark_unpublished: 'Bỏ đánh dấu đã đăng',
   open_studio: 'Mở Studio',
   save_to_folder: 'Lưu vào thư mục',
+  delete: 'Xoá',
 };
 
 /** The buttons worth showing at each stage. The server re-checks every one; this only hides the pointless ones. */
@@ -91,7 +92,7 @@ export const ACTIONS_BY_STAGE: Partial<Record<Stage, DashboardActionName[]>> = {
   held: ['localize'],
   dispatch_failed: ['rerun'],
   run_failed: ['resume', 'rerun'],
-  queued: ['rerun'],
+  queued: ['rerun', 'delete'],
   skipped: ['bypass_skip'],
   awaiting_review: ['open_studio', 'approve', 'return'],
   returned: ['open_studio', 'approve', 'rerun'],
@@ -115,7 +116,7 @@ export function actionsFor(stage: Stage, runStatus: string | null | undefined): 
 }
 
 /** Actions that spend GPU time or LLM money and so ask first, naming how many videos. */
-export const CONFIRMED_ACTIONS: readonly DashboardActionName[] = ['localize', 'resume', 'bypass_skip', 'rerun', 'approve', 'rerender'];
+export const CONFIRMED_ACTIONS: readonly DashboardActionName[] = ['localize', 'resume', 'bypass_skip', 'rerun', 'approve', 'rerender', 'delete'];
 
 export function relativeTime(iso: string | null | undefined, nowMs: number = Date.now()): string {
   if (!iso) return '-';

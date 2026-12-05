@@ -96,6 +96,7 @@ export const ACTIONS = [
   'mark_unpublished',
   'open_studio',
   'save_to_folder',
+  'delete',
 ] as const;
 export type DashboardAction = (typeof ACTIONS)[number];
 

@@ -1,4 +1,4 @@
-import { GetObjectCommand, S3Client } from '@aws-sdk/client-s3';
+import { DeleteObjectCommand, GetObjectCommand, S3Client } from '@aws-sdk/client-s3';
 import {
   BadGatewayException,
   HttpException,
@@ -44,6 +44,8 @@ export class RangeNotSatisfiableError extends Error {}
 /** Read only. Returns `null` when the object does not exist (or the credential cannot see it). */
 export interface MediaReader {
   open(key: string, range?: string): Promise<MediaObject | null>;
+  /** Deletes a video's thumbnail, the one object outside `source/` the dashboard may remove. */
+  removeThumbnail?(awemeId: string): Promise<void>;
 }
 
 /**
@@ -83,6 +85,12 @@ export class S3MediaReader implements MediaReader {
       if (name === 'InvalidRange' || http === 416) throw new RangeNotSatisfiableError();
       throw err;
     }
+  }
+
+  async removeThumbnail(awemeId: string): Promise<void> {
+    if (!/^\d{1,32}$/.test(awemeId)) throw new Error('not an aweme id');
+    // Deleting an object that is not there succeeds, so a video with no thumbnail is fine.
+    await this.client.send(new DeleteObjectCommand({ Bucket: this.bucket, Key: `${THUMB_PREFIX}${awemeId}.jpg` }));
   }
 }
 

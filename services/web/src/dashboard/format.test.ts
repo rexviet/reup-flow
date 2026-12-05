@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { actionsFor, formatDuration, formatHoursMinutes, STAGE_TONES, TONE_ICONS } from './format';
+import { actionsFor, CONFIRMED_ACTIONS, formatDuration, formatHoursMinutes, STAGE_TONES, TONE_ICONS } from './format';
 import { STAGES } from '../api/types';
 
 describe('formatDuration', () => {
@@ -33,6 +33,12 @@ describe('actionsFor', () => {
   it('leaves the other stages as they were', () => {
     expect(actionsFor('run_failed', 'failed')).toEqual(['resume', 'rerun']);
     expect(actionsFor('held', null)).toEqual(['localize']);
+  });
+
+  it('offers deleting only a video waiting to run, and asks first', () => {
+    expect(actionsFor('queued', null)).toEqual(['rerun', 'delete']);
+    expect(actionsFor('run_failed', 'failed')).not.toContain('delete');
+    expect(CONFIRMED_ACTIONS).toContain('delete');
   });
 });
 

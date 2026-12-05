@@ -10,6 +10,8 @@ import { MEDIA_READER, resolveRenderKey, type MediaReader } from './dashboard.me
 import type { ActionBody, MoveCollectionBody, SetEpisodeBody } from './dashboard.schemas';
 import { BYPASSABLE_SKIPS, computeStage, currentGeneration, type OpenGeneration } from './dashboard.stage';
 import { localize } from './intake.repository';
+import { STORAGE } from '../storage/storage.module';
+import { videoKey, type Storage } from '../storage/storage.interface';
 
 export interface ActionSkip {
   aweme_id: string;
@@ -25,6 +27,19 @@ const log = new Logger('DashboardActions');
 
 const AWAITING = ['ready_for_review', 'needs_human'];
 const TEMPORAL_TIMEOUT_MS = 5000;
+
+/**
+ * Every table besides `videos` and the outbox that can hold a row for a video that never ran;
+ * a deleted video keeps none of them. The localization tables need a run, which it never had.
+ */
+const DELETED_WITH_VIDEO = [
+  'folder_exports',
+  'dashboard_actions',
+  'auto_queue_inflight',
+  'studio_open_requests',
+  'review_decisions',
+  'publications',
+] as const;
 
 const SKIP = {
   notFound: 'Không có video này.',
@@ -71,6 +86,8 @@ export class DashboardActionsService {
     @Inject(DASHBOARD_TEMPORAL) private readonly temporal: DashboardTemporal,
     // Reads a review project's HEAD; absent (no S3 storage) the scanned status is all there is.
     @Optional() @Inject(MEDIA_READER) private readonly reader: MediaReader | null = null,
+    // Removes a deleted video's downloaded file; absent in tests that touch no storage.
+    @Optional() @Inject(STORAGE) private readonly storage: Pick<Storage, 'remove'> | null = null,
   ) {}
 
   /**
@@ -236,6 +253,7 @@ export class DashboardActionsService {
   ): Promise<string | null> {
     if (body.action === 'localize') return this.localize(awemeId);
     if (body.action === 'retry_download') return this.retryDownload(awemeId);
+    if (body.action === 'delete') return this.deleteQueued(awemeId, openWorkflows);
     // A named generation is saved whether or not it is still the current one.
     if (body.action === 'save_to_folder' && body.generation !== undefined) {
       const generation = body.generation;
@@ -334,6 +352,55 @@ export class DashboardActionsService {
         now.rowCount === 0 ? SKIP.notFound : `Video không ở trạng thái tải lỗi (hiện: ${now.rows[0].status}).`,
       );
     });
+  }
+
+  /**
+   * Deletes a video that is waiting to be localized and was never started, leaving nothing of it:
+   * every row that names it (the action log included), then its downloaded file and thumbnail.
+   * Only a pending outbox row with no run of any generation qualifies (the condition is in the
+   * `WHERE`), so nothing that has begun, or that the starter is starting this instant, is removed.
+   */
+  private async deleteQueued(
+    awemeId: string,
+    openWorkflows: () => Promise<Map<string, OpenGeneration[]> | undefined>,
+  ): Promise<string | null> {
+    const open = await openWorkflows();
+    if (open === undefined) return SKIP.temporalDown;
+    if ((open.get(awemeId) ?? []).length > 0) return 'Video đang chạy, không xoá được.';
+    let secUserId = '';
+    const reason = await this.tx(async (c) => {
+      const video = await c.query<{ sec_user_id: string }>(
+        `SELECT sec_user_id FROM videos WHERE aweme_id = $1 FOR UPDATE`,
+        [awemeId],
+      );
+      if (video.rowCount === 0) throw new Skip(SKIP.notFound);
+      secUserId = video.rows[0].sec_user_id;
+      const moved = await c.query(
+        `DELETE FROM localization_outbox o
+          WHERE o.aweme_id = $1 AND o.state = 'pending'
+            AND NOT EXISTS (SELECT 1 FROM localization.runs r WHERE r.aweme_id = o.aweme_id)`,
+        [awemeId],
+      );
+      if (moved.rowCount !== 1) throw new Skip('Chỉ xoá được video đang chờ chạy, chưa chạy lần nào.');
+      for (const table of DELETED_WITH_VIDEO) {
+        await c.query(`DELETE FROM ${table} WHERE aweme_id = $1`, [awemeId]);
+      }
+      await c.query(`DELETE FROM videos WHERE aweme_id = $1`, [awemeId]);
+    });
+    if (reason !== null) return reason;
+    const files: [string, (() => Promise<void>) | undefined][] = [
+      ['file', this.storage ? () => this.storage!.remove(videoKey(secUserId, awemeId)) : undefined],
+      ['thumbnail', this.reader?.removeThumbnail ? () => this.reader!.removeThumbnail!(awemeId) : undefined],
+    ];
+    for (const [what, remove] of files) {
+      try {
+        await remove?.();
+      } catch (err) {
+        // The video is gone from the list either way; an object left behind only takes space.
+        log.warn(`delete ${awemeId}: ${what} not removed: ${err instanceof Error ? err.message : 'unknown error'}`);
+      }
+    }
+    return null;
   }
 
   /** `null` when nothing of this generation is running or rendering, else why it cannot be touched. */

@@ -4,7 +4,7 @@ import { Icon, type IconName } from '../components/Icon';
 import { BulkDownloadButton } from './BulkDownloadButton';
 import { ACTION_LABELS, actionsFor, COLLECTION_KIND_LABELS, FINAL_STAGES } from './format';
 
-const BULK_ACTIONS: DashboardActionName[] = ['retry_download', 'localize', 'resume', 'bypass_skip', 'rerun', 'approve', 'rerender', 'mark_published'];
+const BULK_ACTIONS: DashboardActionName[] = ['retry_download', 'localize', 'resume', 'bypass_skip', 'rerun', 'approve', 'rerender', 'mark_published', 'delete'];
 
 const ACTION_ICONS: Partial<Record<DashboardActionName, IconName>> = {
   retry_download: 'refresh',
@@ -15,12 +15,14 @@ const ACTION_ICONS: Partial<Record<DashboardActionName, IconName>> = {
   approve: 'check-circle',
   rerender: 'video',
   mark_published: 'upload',
+  delete: 'x-circle',
 };
 
 const ACTION_HINTS: Partial<Record<DashboardActionName, string>> = {
   resume: 'Giữ các bước đã xong, chạy lại từ bước bị lỗi.',
   bypass_skip: 'Giữ các bước đã xong, chạy tiếp từ bước lọc đã bỏ qua video và cho video đi tiếp.',
   rerun: 'Chạy lại từ đầu, tạo một lượt xử lý mới.',
+  delete: 'Xoá hẳn video chưa chạy lần nào khỏi danh sách, cùng file đã tải.',
 };
 
 export interface BulkActionBarProps {
@@ -100,7 +102,7 @@ export function BulkActionBar({ selected, busy, onRun, onClear, collections, onM
                     : ACTION_HINTS[action]
               }
               onClick={() => onRun(action)}
-              className={`btn ${action === 'mark_published' ? 'btn-success' : 'btn-neutral'}`}
+              className={`btn ${action === 'mark_published' ? 'btn-success' : action === 'delete' ? 'btn-danger' : 'btn-neutral'}`}
             >
               <Icon name={ACTION_ICONS[action] ?? 'circle'} />
               {ACTION_LABELS[action]}

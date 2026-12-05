@@ -407,7 +407,8 @@ export type DashboardActionName =
   | 'mark_published'
   | 'mark_unpublished'
   | 'open_studio'
-  | 'save_to_folder';
+  | 'save_to_folder'
+  | 'delete';
 
 export interface ActionRequest {
   action: DashboardActionName;
