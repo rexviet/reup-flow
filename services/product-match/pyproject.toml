@@ -1,0 +1,66 @@
+[project]
+name = "product-match"
+version = "0.1.0"
+description = "Finds Douyin videos of a Shopee product: Chinese keywords from an LLM, Douyin search, ranking by caption text and SigLIP on the cropped product."
+requires-python = ">=3.12,<3.13"
+dependencies = [
+  "httpx>=0.28,<0.29",
+  "pydantic>=2.14,<3",
+  "pydantic-settings>=2.6",
+  "redis>=5",
+  "pillow>=13.0.0",
+  # Ranking and cropping; versions the phase-1 measurement ran with.
+  "torch==2.15.0",
+  "torchvision==0.29.2",
+  "open_clip_torch==4.2.2",
+  "transformers==5.24.1",
+  # What Douyin_Spider (src/Douyin_Spider, commit d151f9c) imports on the search path. Its
+  # requirements.txt lists more (live rooms, publishing, Excel export) that search does not load.
+  "curl_cffi>=0.17",
+  "protobuf>=5.27",
+  "blackboxprotobuf==1.0.1",
+  "loguru>=0.7",
+  "lxml>=5",
+  "cryptography>=44",
+  "ecdsa>=0.19",
+  "requests>=2.32",
+  "retry>=0.9",
+  "urllib3>=2",
+  "python-dotenv>=1.0",
+  "backports.zstd>=1.0",
+  "rocksdict==0.3.29",
+  "jsbeautifier==2.0.3",
+  "aiofiles>=24",
+]
+
+[project.scripts]
+product-match = "product_match.cli:main"
+product-match-worker = "product_match.worker:main"
+
+[dependency-groups]
+dev = [
+  "pytest>=8",
+  "ruff>=0.8",
+]
+
+[tool.uv]
+# blackboxprotobuf declares protobuf==3.10, but Douyin_Spider's generated Response_pb2 needs the
+# >=5.27 runtime; its README installs blackboxprotobuf with --no-deps. Both run together.
+override-dependencies = ["protobuf>=5.27"]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/product_match"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src"]
+markers = ["live: calls real OpenRouter / Douyin / downloads models; run by hand with the env set"]
+addopts = "-m 'not live'"
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"

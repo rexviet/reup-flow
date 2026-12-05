@@ -1,0 +1,20 @@
+{
+ "object": "chat.completion",
+ "created": 1795708496,
+ "model": "openai/gpt-6-luna",
+ "service_tier": "default",
+ "choices": [
+  {
+   "index": 0,
+   "logprobs": null,
+   "finish_reason": "stop",
+   "native_finish_reason": "completed",
+   "message": {
+    "role": "assistant",
+    "content": "{\n  \"brand_zh\": \"米家\",\n  \"category_zh\": \"感应夜灯\",\n  \"category_en\": \"a motion-sensor night light\",\n  \"brand_tokens\": [\"小米\", \"Xiaomi\", \"米家\", \"MIJIA\"],\n  \"model_tokens\": [\"夜灯3\", \"Night Light 3\", \"NightLight3\"],\n  \"queries\": [\"米家 感应夜灯 夜灯3\", \"小米 夜灯 Night Light 3\", \"米家 小夜灯\"]\n}",
+    "refusal": null,
+    "reasoning": null
+   }
+  }
+ ]
+}

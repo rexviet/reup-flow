@@ -1,0 +1,85 @@
+{
+ "queries": [
+  "小熊 辅食机 BFM-045KN",
+  "小熊电器 婴儿辅食机",
+  "Bear 多功能辅食机"
+ ],
+ "tokens": {
+  "brand": [
+   "小熊"
+  ],
+  "model": [
+   "bfm-045kn"
+  ]
+ },
+ "crop": {
+  "query": "baby food maker",
+  "boxes": 3,
+  "top_score": 0.536,
+  "fallback": false
+ },
+ "candidates": [
+  {
+   "aweme_id": "7611380795681028005",
+   "url": "https://www.douyin.com/video/7611380795681028005",
+   "cover_url": "https://p3-pc-sign.douyinpic.com/tos-cn-i-0813c000-ce/owCEAArXiiAHF0AwIeOBeAWSIHDAd00hrEGfEo~tplv-dy-resize-origshort-autoq-75:330.jpeg",
+   "desc": "小熊婴儿辅食机，宝宝多功能蒸煮焖炖搅一体机搅拌研磨电炖锅料理机！#小熊婴儿辅食机 #小熊多功能辅食机 #小熊辅食机 #宝宝辅食机 #婴儿辅食机",
+   "duration_s": 42.4,
+   "likes": 2,
+   "author": "大米优选",
+   "query": "小熊 辅食机 BFM-045KN",
+   "text_tier": 1,
+   "image_score": 0.8123,
+   "matched_tokens": [
+    "小熊"
+   ],
+   "score": 1.8123
+  },
+  {
+   "aweme_id": "7670532353181152251",
+   "url": "https://www.douyin.com/video/7670532353181152251",
+   "cover_url": "https://p3-pc-sign.douyinpic.com/tos-cn-i-0813c000-ce/okI9RnqAzpHDIiezDEEbpcFBAAAC6wfhENAANG~tplv-dy-resize-origshort-autoq-75:330.jpeg",
+   "desc": "小熊婴儿辅食机，家用多功能打泥绞肉机电动搅拌碎菜绞馅！#小熊婴儿辅食机 #小熊双舱辅食机 #小熊辅食机 #婴儿辅食机 #小熊多功能辅食机",
+   "duration_s": 46.4,
+   "likes": 0,
+   "author": "大米优选",
+   "query": "小熊 辅食机 BFM-045KN",
+   "text_tier": 1,
+   "image_score": 0.7741,
+   "matched_tokens": [
+    "小熊"
+   ],
+   "score": 1.7741
+  },
+  {
+   "aweme_id": "7608382399134911729",
+   "url": "https://www.douyin.com/video/7608382399134911729",
+   "cover_url": "https://p3-pc-sign.douyinpic.com/image-cut-tos-priv/ea3e2d610136b41022b1e126d1491ea7~tplv-dy-resize-origshort-autoq-75:330.jpeg",
+   "desc": "给宝宝的第一口辅食，要安心也要省心#小熊辅食机 #辅食机 #宝妈推荐 #母婴好物 #辅食",
+   "duration_s": 45.2,
+   "likes": 2,
+   "author": "饼饼麻麻（带娃中）",
+   "query": "小熊 辅食机 BFM-045KN",
+   "text_tier": 1,
+   "image_score": null,
+   "matched_tokens": [
+    "小熊"
+   ],
+   "score": 1
+  },
+  {
+   "aweme_id": "7663678692321291505",
+   "url": "https://www.douyin.com/video/7663678692321291505",
+   "cover_url": "https://p3-pc-sign.douyinpic.com/image-cut-tos-priv/bdd8fc4ad1b5e39e709ba2c67546e61c~tplv-dy-resize-origshort-autoq-75:330.jpeg",
+   "desc": "真没想到现在已经有这种蒸煮一体的辅食机了，太方便了，真正实现解放双手#蒸煮一体辅食机 #小熊蒸煮一体辅食机 #辅食机",
+   "duration_s": 30.1,
+   "likes": 4,
+   "author": "多财多亿Oo",
+   "query": "小熊 辅食机 BFM-045KN",
+   "text_tier": 0,
+   "image_score": 0.4012,
+   "matched_tokens": [],
+   "score": 0.4012
+  }
+ ]
+}
