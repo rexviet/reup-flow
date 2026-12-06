@@ -1,0 +1,152 @@
+services/localization/tests/activities/test_revoice_caption.py
+  s_1da7ad0ee1c8bc::t_ad531203c9343b 266,270-272,292-296
+  s_1da7ad0ee1c8bc::t_3a266117ae676b 222,224-225,228,230,256-257,262
+  s_1da7ad0ee1c8bc::t_89c72028af17af 297-298
+services/localization/src/localization/activities/revoice_caption.py
+  s_1da7ad0ee1c8bc::t_f837c5ffaac74f 294
+  s_1da7ad0ee1c8bc::t_09d1980c03e0db 18,278-284
+services/localization/src/localization/activities/cover_geometry.py
+  s_1da7ad0ee1c8bc::t_f6ed0e5fa1bdad 24-25,34,42-46
+  s_1da7ad0ee1c8bc::t_abd4b231713249 47-48
+services/localization/tests/review_bridge/test_studio_collection_settings.py
+  s_1da7ad0ee1c8bc::t_062f3c7607a540 12-16
+  s_1da7ad0ee1c8bc::t_d81bfd54016063 50
+services/localization/src/localization/review_worker/cover_relayout.py
+  s_1da7ad0ee1c8bc::t_f837c5ffaac74f 50
+  s_1da7ad0ee1c8bc::t_f6ed0e5fa1bdad 26,80
+services/localization/src/localization/review_worker/watermark_relayout.py
+  s_1da7ad0ee1c8bc::t_f837c5ffaac74f 191
+services/web/src/dashboard/test-fixtures.ts
+  s_1da7ad0ee1c8bc::t_8597b8a8195c0a 55
+  s_1da7ad0ee1c8bc::t_a1ea01f7d4843e 46-47
+  s_1da7ad0ee1c8bc::t_36e785c0209f16 54
+services/downloader/src/collections/collections.schemas.ts
+  s_1da7ad0ee1c8bc::t_f6ed0e5fa1bdad 40-41,82
+  s_1da7ad0ee1c8bc::t_e82c11e66ed8df 21-27,42,45,74-75
+  s_1da7ad0ee1c8bc::t_6e96a1527d3dcc 43-44,46,83
+scripts/migration-evidence.sql
+  s_1da7ad0ee1c8bc::t_f6ed0e5fa1bdad 120-121
+  s_1da7ad0ee1c8bc::t_2332e5b3f9d5d8 122-125,202-209
+  s_1da7ad0ee1c8bc::t_e08cb1a9d3a50c 210
+scripts/apply-migrations.sh
+  s_1da7ad0ee1c8bc::t_f6ed0e5fa1bdad 34
+  s_1da7ad0ee1c8bc::t_2332e5b3f9d5d8 35
+  s_1da7ad0ee1c8bc::t_4a295a477199ea 36
+services/downloader/test/support/db.ts
+  s_1da7ad0ee1c8bc::t_e82c11e66ed8df 26-27
+  s_1da7ad0ee1c8bc::t_c9b6bfb90d20d1 28
+services/localization/tests/activities/test_assemble_audio.py
+  s_1da7ad0ee1c8bc::t_bf3e763357bbad 23,25,443-444,446,459,467-479,485-487,491-494,513-519,569,589-652,657-660,662-677,679-692
+  s_1da7ad0ee1c8bc::t_7c5bcc50a99609 653-656,661,678
+  s_1da7ad0ee1c8bc::t_3b0f3e0cacabea 693-694
+services/localization/tests/activities/test_cover_geometry.py
+  s_1da7ad0ee1c8bc::t_fa1c7a85b727f7 80-88
+docs/windows-render-worker.md
+  s_1da7ad0ee1c8bc::t_5a0d92476973db 42-43
+services/localization/tests/review_worker/conftest.py
+  s_1da7ad0ee1c8bc::t_7c34e4e3dbe094 12,18-22,65,67,76-78
+  s_1da7ad0ee1c8bc::t_c57022668cd996 79-80
+services/localization/tests/activities/test_review_project_settings.py
+  s_1da7ad0ee1c8bc::t_062f3c7607a540 44-45,47,64-68,75-76,78
+services/localization/tests/review_worker/test_final_render.py
+  s_1da7ad0ee1c8bc::t_03353faa860bd4 31-32,198
+  s_1da7ad0ee1c8bc::t_3ac506219c2fb1 9,136
+  s_2646449ddba5cb::t_d243427b3be544 135,137-197,199-254
+  s_1da7ad0ee1c8bc::t_7c34e4e3dbe094 25-26,33
+  s_1da7ad0ee1c8bc::t_387b580d854ba7 34-35,255-256
+services/downloader/migrations/261206-collection-caption-size.down.sql
+  s_1da7ad0ee1c8bc::t_f6ed0e5fa1bdad 1-8
+services/web/src/api/types.ts
+  s_1da7ad0ee1c8bc::t_a1ea01f7d4843e 436-439
+  s_1da7ad0ee1c8bc::t_36e785c0209f16 451-452
+  s_1da7ad0ee1c8bc::t_8597b8a8195c0a 453-454
+services/downloader/src/db/schema.ts
+  s_1da7ad0ee1c8bc::t_f6ed0e5fa1bdad 81-82
+  s_1da7ad0ee1c8bc::t_caaba1955ea208 55
+  s_1da7ad0ee1c8bc::t_e82c11e66ed8df 68-71
+  s_1da7ad0ee1c8bc::t_d70b7afc4175a8 83-84
+services/localization/src/localization/activities/assemble_audio.py
+  s_1da7ad0ee1c8bc::t_20fbecc361738e 333-334
+  s_1da7ad0ee1c8bc::t_c982001f4dc6a7 17,22,37,118,218-225,233,237-238,240,247-248,258-260,262,268,277-293,312-315,326-330,335,338,369,380-384,407-408,453-461,463,485,487,523,546
+services/downloader/test/collections/collections.schemas.spec.ts
+  s_1da7ad0ee1c8bc::t_6f46f62b15349d 23-25,27-28,32-40,50-53,139
+  s_1da7ad0ee1c8bc::t_287629a1a8b4e8 41-49
+services/web/src/dashboard/CollectionsPanel.tsx
+  s_1da7ad0ee1c8bc::t_a1ea01f7d4843e 14-15,65-82,330-366,369-370,407-408,463-464
+  s_1da7ad0ee1c8bc::t_8597b8a8195c0a 23,38-49,59-60,381-383,404,416,493-505
+  s_1da7ad0ee1c8bc::t_36e785c0209f16 22,33,379,415
+  s_1da7ad0ee1c8bc::t_d8084368141dc4 61-62,506
+services/localization/tests/support/scratch_db.py
+  s_1da7ad0ee1c8bc::t_2332e5b3f9d5d8 26-32
+services/localization/tests/starter/test_outbox_starter.py
+  s_1da7ad0ee1c8bc::t_28c1a8a6eec3ac 503,519,581,759
+  s_1da7ad0ee1c8bc::t_062f3c7607a540 495-496,510-512,525,532,572-573,751-752
+  s_1da7ad0ee1c8bc::t_f837c5ffaac74f 803-831
+  s_1da7ad0ee1c8bc::t_e2bd506f169e4c 832-833
+services/downloader/migrations/261206-collection-volumes.down.sql
+  s_1da7ad0ee1c8bc::t_a20756a42ea924 1-18
+services/localization/src/localization/review_worker/final_render.py
+  s_1da7ad0ee1c8bc::t_03353faa860bd4 372
+  s_1da7ad0ee1c8bc::t_d7cd0b009fabe5 20,247,249-251,282,316-341,343-345,369-371,395,404,406-417,421
+  s_2646449ddba5cb::t_2ced98c1823298 342
+services/localization/src/localization/review_worker/render_speed.py
+  s_1da7ad0ee1c8bc::t_61bcaca2deef85 1-68,70-100
+  s_1da7ad0ee1c8bc::t_03353faa860bd4 69
+services/downloader/migrations/261206-collection-volumes.sql
+  s_1da7ad0ee1c8bc::t_a20756a42ea924 1-21
+services/localization/src/localization/contracts/collection.py
+  s_1da7ad0ee1c8bc::t_266cd80f6a1788 13,32-36,51-64,81-82,86-89
+  s_1da7ad0ee1c8bc::t_f6ed0e5fa1bdad 45-46,98
+services/localization/tests/contracts/test_collection_settings.py
+  s_1da7ad0ee1c8bc::t_05379a855b3b37 17,25-26,63-67,70-92,98-99,104,121-125,190-191,204-205,228-236,238,240-241
+  s_1da7ad0ee1c8bc::t_646d844997cb51 68-69
+services/downloader/migrations/261206-collection-caption-size.sql
+  s_1da7ad0ee1c8bc::t_f6ed0e5fa1bdad 1-11
+services/localization/src/localization/starter/outbox_starter.py
+  s_1da7ad0ee1c8bc::t_88f416a7fab09f 83-84
+  s_1da7ad0ee1c8bc::t_f6ed0e5fa1bdad 364
+  s_1da7ad0ee1c8bc::t_a157fb11f7f527 82
+  s_1da7ad0ee1c8bc::t_f837c5ffaac74f 345-349,351-352
+  s_1da7ad0ee1c8bc::t_4dabd847345d92 356-357
+services/localization/tests/review_worker/test_render_speed.py
+  s_1da7ad0ee1c8bc::t_86a0a9c793e005 1-35,39,41-87
+  s_1da7ad0ee1c8bc::t_03353faa860bd4 36-38,40
+services/web/src/dashboard/CollectionsPanel.test.tsx
+  s_1da7ad0ee1c8bc::t_c816b0d0926d17 150-184
+  s_1da7ad0ee1c8bc::t_8597b8a8195c0a 257-275,277-279
+  s_1da7ad0ee1c8bc::t_673083d5f8b967 185
+services/downloader/src/collections/collections.service.ts
+  s_1da7ad0ee1c8bc::t_e82c11e66ed8df 21-24,68-70,86-87,148-150,152,156-157
+  s_1da7ad0ee1c8bc::t_f6ed0e5fa1bdad 34-35,94,164
+  s_1da7ad0ee1c8bc::t_6957244011cea5 36-37,95,165
+services/downloader/migrations/261206-collection-render-speed.down.sql
+  s_1da7ad0ee1c8bc::t_522b28f058a724 1-8
+services/downloader/migrations/261206-collection-render-speed.sql
+  s_1da7ad0ee1c8bc::t_6e33b2920c8a93 1-11
+services/downloader/test/collections/collections.controller.e2e-spec.ts
+  s_1da7ad0ee1c8bc::t_52dd59b1e1311b 173-176,197-198,205-206,214-215,251-252,275-277,294-295,310,314,317,322,324
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "fe90aaaf4132e533ee8fc75d3af92dd7e09d2554",
+  "prompts": {},
+  "sessions": {
+    "s_1da7ad0ee1c8bc": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "d5d51678-96da-4c23-9731-ac043997b6e4",
+        "model": "claude-sonnet-5-5"
+      },
+      "human_author": "Viet Phung <vietphung@everfit.io>"
+    },
+    "s_2646449ddba5cb": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "da42d26f-799c-4b5c-a4bd-2ae662f4e3f0",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Viet Phung <vietphung@everfit.io>"
+    }
+  }
+}
