@@ -1,0 +1,36 @@
+services/localization/src/localization/review_worker/main.py
+  s_1da7ad0ee1c8bc::t_f837c5ffaac74f 81-82,84-86
+scripts/tests/review-studio-request.test.mjs
+  s_1da7ad0ee1c8bc::t_f837c5ffaac74f 81,97-114
+  s_1da7ad0ee1c8bc::t_cbc28c181260ba 115
+ecosystem.config.cjs
+  s_1da7ad0ee1c8bc::t_e1a7fe7b8c776e 80-82,86
+docker-compose.lite.yml
+  s_1da7ad0ee1c8bc::t_f837c5ffaac74f 87,161-172
+  s_1da7ad0ee1c8bc::t_d81b4239421f87 173-176
+services/localization/tests/review_worker/test_scan_studio_worker.py
+  s_1da7ad0ee1c8bc::t_f837c5ffaac74f 305-316
+scripts/lite.sh
+  s_1da7ad0ee1c8bc::t_e1a7fe7b8c776e 24-26
+  s_1da7ad0ee1c8bc::t_f837c5ffaac74f 29
+services/localization/tests/review_worker/test_posters.py
+  s_1da7ad0ee1c8bc::t_7c34e4e3dbe094 9,15-20
+scripts/lib/review-worker-env.mjs
+  s_1da7ad0ee1c8bc::t_f837c5ffaac74f 11-15,28-30,32
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "8077db1e15cb6fd6919969fdf8cf3dbc79b8e170",
+  "prompts": {},
+  "sessions": {
+    "s_1da7ad0ee1c8bc": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "d5d51678-96da-4c23-9731-ac043997b6e4",
+        "model": "claude-sonnet-5-5"
+      },
+      "human_author": "Viet Phung <vietphung@everfit.io>"
+    }
+  }
+}
