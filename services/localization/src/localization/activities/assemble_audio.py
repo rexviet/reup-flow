@@ -14,10 +14,12 @@ text, so it must not reach an agent.
 
 import hashlib
 import json
+import math
 import re
 import shutil
 import tempfile
 from pathlib import Path
+from typing import NamedTuple
 
 from temporalio import activity
 from temporalio.exceptions import ApplicationError
@@ -32,6 +34,7 @@ from localization.contracts import (
     LocalizedScriptRef,
     MixLevels,
 )
+from localization.contracts.collection import music_offset_db, original_voice_share
 from localization.observability.tracing import tag_session
 from localization.providers.errors import PermanentProviderError
 from localization.storage.object_store import (
@@ -112,7 +115,7 @@ def build_filter_graph(
     the order of `placements` (start in ms, stretch ratio); the input after them is the
     original vocals when `kept` names spans (start and end in ms) where they are kept.
     Those spans are not in the voice that ducks the music. When `under` is above 0 the
-    same vocals also run quietly (at that fraction of their level) under the dubbed
+    same vocals also run quietly (`under` is the linear gain they get) under the dubbed
     voice everywhere else: not in the voice that ducks the music, and silent over the
     kept spans, where they already play in full. Pure, so the arithmetic of
     where each clip goes can be tested without ffmpeg. `music_gain_db` lifts or lowers the
@@ -212,6 +215,14 @@ def _stems_graph(placements: list[tuple[int, float]], duration_ms: int, gain_db:
     )
 
 
+class Balance(NamedTuple):
+    """The music's gain (dB) and the integrated loudness of the dubbed voice track it
+    was balanced against (None when nothing is spoken or the voice is silent)."""
+
+    gain_db: float
+    voice_lufs: float | None
+
+
 def balance_music_gain(
     *,
     bgm: Path,
@@ -219,20 +230,22 @@ def balance_music_gain(
     placements: list[tuple[int, float]],
     duration_ms: int,
     work: Path,
-) -> float:
+) -> Balance:
     """The gain (dB) to give the music so the dubbed voice sits `VOICE_UNDER_MUSIC_DB`
     under the music as it is heard while the voice speaks. Ducking is not linear in the
     music's level, so this closes in on it in a few rounds. 0 when nothing is spoken or
-    either track is silent."""
+    either track is silent. The voice track does not depend on the music's gain, so its
+    loudness is measured once, in the first round, and returned with the gain."""
     if not placements:
-        return 0.0
+        return Balance(0.0, None)
     inputs: list[str] = []
     for path in [bgm, *clips]:
         inputs += ["-i", str(path)]
     graph = work / "balance-graph.txt"
     voice_wav, music_wav = work / "balance-voice.wav", work / "balance-music.wav"
     gain = 0.0
-    for _ in range(BALANCE_ROUNDS):
+    voice: float | None = None
+    for round_ in range(BALANCE_ROUNDS):
         graph.write_text(_stems_graph(placements, duration_ms, gain))
         run_ffmpeg(
             [
@@ -242,21 +255,40 @@ def balance_music_gain(
                 "-map", "[dout]", "-c:a", "pcm_f32le", str(music_wav),
             ]
         )  # fmt: skip
-        voice, music = _integrated_lufs(voice_wav), _integrated_lufs(music_wav)
+        if round_ == 0:
+            voice = _integrated_lufs(voice_wav)
+        music = _integrated_lufs(music_wav)
         if voice is None or music is None:
-            return 0.0
+            return Balance(0.0, voice)
         error = (voice - music) - VOICE_UNDER_MUSIC_DB
         if abs(error) <= BALANCE_TOLERANCE_DB:
             break
         # Voice too far under the music (error < 0): the music comes down.
         gain = max(-MAX_MUSIC_GAIN_DB, min(MAX_MUSIC_GAIN_DB, gain + error))
-    return gain
+    return Balance(gain, voice)
 
 
 def music_gain_db(balance_db: float, offset_db: float) -> float:
     """The gain the music gets: what the balance sets, moved by the collection's offset,
     held within the same bounds as the balance itself."""
     return max(-MAX_MUSIC_GAIN_DB, min(MAX_MUSIC_GAIN_DB, balance_db + offset_db))
+
+
+def vocals_match_db(voice_lufs: float | None, vocals_lufs: float | None) -> float | None:
+    """The gain (dB) that makes the whole original vocals as loud as the dubbed voice;
+    None when either is silent."""
+    if voice_lufs is None or vocals_lufs is None:
+        return None
+    return voice_lufs - vocals_lufs
+
+
+def quiet_layer_gain(share: float, match_db: float | None) -> float:
+    """The linear gain of the original vocals under the dub, so they sit at `share` of
+    the dub's loudness (0.25 is about 12 dB under it). 0, no quiet layer, when the share
+    is 0 or the match is unknown (a silent voice or vocals)."""
+    if share <= 0 or match_db is None:
+        return 0.0
+    return 10 ** ((match_db + 20 * math.log10(share)) / 20)
 
 
 def render(
@@ -277,7 +309,10 @@ def render(
     levels: MixLevels | None = None,
 ) -> MixLevels:
     """`vocals` is the original vocals, laid back in over the `kept` spans and, when
-    `under` is above 0, quietly under the dubbed voice everywhere else.
+    `under` is above 0, quietly under the dubbed voice everywhere else: `under` is their
+    loudness as a share of the dub's, which the measured `vocals_match_db` turns into a
+    gain. Reused `levels` from before that measurement keep the old rule: `under` is
+    the raw fraction of the vocals' own level, so an old project remixes as it was.
     `music_offset_db` (the collection's setting) moves the music from where the
     balance puts it, also when nothing is spoken and the balance gives 0.
 
@@ -288,16 +323,19 @@ def render(
         raise ValueError("kept spans need the original vocals")
     if vocals is None:
         under = 0.0
-    balance = (
-        levels.music_balance_db
-        if levels is not None
-        else balance_music_gain(
+    if levels is not None:
+        balance, match = levels.music_balance_db, levels.vocals_match_db
+        quiet = under if match is None else quiet_layer_gain(under, match)
+    else:
+        balance, voice_lufs = balance_music_gain(
             bgm=bgm, clips=clips, placements=placements, duration_ms=duration_ms, work=work
         )
-    )
+        vocals_lufs = _integrated_lufs(vocals) if vocals is not None else None
+        match = vocals_match_db(voice_lufs, vocals_lufs)
+        quiet = quiet_layer_gain(under, match)
     music_gain = music_gain_db(balance, music_offset_db)
     graph = work / "graph.txt"
-    graph.write_text(build_filter_graph(placements, duration_ms, kept, under, music_gain))
+    graph.write_text(build_filter_graph(placements, duration_ms, kept, quiet, music_gain))
     mixed = work / "mix.wav"
     inputs: list[str] = []
     for path in [bgm, *clips, *([vocals] if vocals is not None else [])]:
@@ -328,7 +366,7 @@ def render(
     if measured["input_i"] in ("-inf", "inf") or measured["input_thresh"] in ("-inf", "inf"):
         if allow_silence:
             run_ffmpeg(["-i", str(mixed), "-ar", str(SAMPLE_RATE), "-c:a", "pcm_s16le", str(out)])
-            return MixLevels(music_balance_db=balance, loudness_gain_db=None)
+            return MixLevels(music_balance_db=balance, loudness_gain_db=None, vocals_match_db=match)
         raise ApplicationError("the mixed track is silent", type="SilentAudio", non_retryable=True)
     normalise = (
         f"{_loudnorm(target, peak)}:measured_I={measured['input_i']}"
@@ -339,7 +377,11 @@ def render(
     run_ffmpeg(
         ["-i", str(mixed), "-af", normalise, "-ar", str(SAMPLE_RATE), "-c:a", "pcm_s16le", str(out)]
     )
-    return MixLevels(music_balance_db=balance, loudness_gain_db=target - float(measured["input_i"]))
+    return MixLevels(
+        music_balance_db=balance,
+        loudness_gain_db=target - float(measured["input_i"]),
+        vocals_match_db=match,
+    )
 
 
 def check_length(path: Path, duration_ms: int) -> None:
@@ -362,6 +404,8 @@ class AssembleAudioActivity:
         original_voice_gain: float = 0.0,
     ) -> None:
         self._store = store
+        # The original voice's loudness under the dub, as a share of the dub's, for a
+        # run whose collection sets none.
         self._under = original_voice_gain
         self._target = loudness_lufs
         self._peak = true_peak_dbtp
@@ -406,9 +450,17 @@ class AssembleAudioActivity:
         out_key = work_key_for(spec, round, "dubbed.wav")
         root = Path(tempfile.mkdtemp(prefix="assemble-"))
         try:
-            offset = spec.collection.bgm_offset_db if spec.collection else None
+            collection = spec.collection
+            offset = (
+                music_offset_db(collection.bgm_volume_pct, collection.bgm_offset_db)
+                if collection
+                else 0.0
+            )
+            share = original_voice_share(
+                collection.original_voice_pct if collection else None, self._under
+            )
             digest, levels = await run_blocking(
-                self._build, root, doc, starts, ingest, out_key, kept, offset or 0.0
+                self._build, root, doc, starts, ingest, out_key, kept, offset, share
             )
         finally:
             shutil.rmtree(root, ignore_errors=True)
@@ -430,7 +482,9 @@ class AssembleAudioActivity:
         out_key: str,
         kept: list[tuple[int, int]] | None = None,
         music_offset_db: float = 0.0,
+        under: float | None = None,
     ) -> tuple[str, MixLevels]:
+        under = self._under if under is None else under
         bgm = root / "bgm.wav"
         omitted = any(s.status == "unresolved" for s in doc.segments)
         try:
@@ -466,7 +520,7 @@ class AssembleAudioActivity:
             clips.append(path)
             placements.append((starts[seg.id], seg.stretch_ratio))
         vocals = None
-        if kept or self._under > 0:
+        if kept or under > 0:
             vocals = root / "vocals.wav"
             try:
                 self._store.download_file(ingest.vocals_key, vocals, produced_by="ingest")
@@ -489,7 +543,7 @@ class AssembleAudioActivity:
             and all(s.status == "unresolved" for s in doc.segments),
             vocals=vocals,
             kept=kept,
-            under=self._under,
+            under=under,
             music_offset_db=music_offset_db,
         )
         check_length(out, ingest.duration_ms)

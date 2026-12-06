@@ -31,6 +31,9 @@ MIGRATIONS=(
   services/downloader/migrations/261126-product-matches.sql
   services/downloader/migrations/261202-outfit-projects.sql
   services/downloader/migrations/261203-outfit-node-canvas.sql
+  services/downloader/migrations/261206-collection-caption-size.sql
+  services/downloader/migrations/261206-collection-volumes.sql
+  services/downloader/migrations/261206-collection-render-speed.sql
 )
 psql_() {
   docker compose exec -T -e MIGRATION_TEST_DATABASE="${MIGRATION_TEST_DATABASE:-}" postgres sh -c \

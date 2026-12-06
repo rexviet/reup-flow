@@ -170,10 +170,10 @@ describe('GET /api/collections', () => {
     await pool.query(`INSERT INTO profiles (sec_user_id, nickname) VALUES ('chA', 'IM-薛珍珠')`);
     const channel = await channelCollection(pool, 'chA');
     const { rows } = await pool.query<{ id: string }>(
-      `INSERT INTO collections (kind, external_id, sec_user_id, name, bgm_offset_db, caption_text_color,
-                                cover_color, cover_opacity_pct, cover_offset_pct, cover_width_pct,
-                                cover_height_pct, save_subdir)
-       VALUES ('mix', 'mix1', 'chA', '成名的代价', -6.5, '#ffff00', '#000000', 55, 3, 100, 12, 'Phim/成名的代价')
+      `INSERT INTO collections (kind, external_id, sec_user_id, name, bgm_volume_pct, original_voice_pct,
+                                caption_text_color, cover_color, cover_opacity_pct, cover_offset_pct,
+                                cover_width_pct, cover_height_pct, save_subdir)
+       VALUES ('mix', 'mix1', 'chA', '成名的代价', 50, 40, '#ffff00', '#000000', 55, 3, 100, 12, 'Phim/成名的代价')
        RETURNING id`,
     );
     const mix = rows[0].id;
@@ -194,13 +194,16 @@ describe('GET /api/collections', () => {
       name: '成名的代价',
       channel: { sec_user_id: 'chA', nickname: 'IM-薛珍珠' },
       video_count: 2,
-      bgm_offset_db: -6.5,
+      bgm_volume_pct: 50,
+      original_voice_pct: 40,
       caption_text_color: '#ffff00',
       cover_color: '#000000',
       cover_opacity_pct: 55,
       cover_offset_pct: 3,
       cover_width_pct: 100,
       cover_height_pct: 12,
+      caption_size_pct: null,
+      render_speed_pct: null,
       save_subdir: 'Phim/成名的代价',
       created_at: expect.any(String),
       updated_at: expect.any(String),
@@ -208,7 +211,8 @@ describe('GET /api/collections', () => {
     expect(byId.get(channel)).toMatchObject({
       kind: 'channel',
       video_count: 1,
-      bgm_offset_db: null,
+      bgm_volume_pct: null,
+      original_voice_pct: null,
       save_subdir: null,
       cover_offset_pct: null,
       cover_width_pct: null,
@@ -244,7 +248,8 @@ describe('POST /api/collections', () => {
       cover_width_pct: 20,
       cover_height_pct: 50,
       save_subdir: 'Phim hay',
-      bgm_offset_db: null,
+      bgm_volume_pct: null,
+      original_voice_pct: null,
     });
     const stored = await pool.query(`SELECT kind, caption_text_color FROM collections WHERE id = $1`, [res.body.id]);
     expect(stored.rows).toEqual([{ kind: 'manual', caption_text_color: '#ff0000' }]);
@@ -267,7 +272,9 @@ describe('POST /api/collections', () => {
     { name: 'X', save_subdir: '../out' },
     { name: 'X', save_subdir: '/abs' },
     { name: 'X', caption_text_color: 'yellow' },
-    { name: 'X', bgm_offset_db: 0.25 },
+    { name: 'X', bgm_volume_pct: 201 },
+    { name: 'X', original_voice_pct: -1 },
+    { name: 'X', bgm_offset_db: -6 },
     { name: 'X', cover_opacity_pct: 101 },
     { name: 'X', cover_offset_pct: 51 },
     { name: 'X', cover_width_pct: 19 },
@@ -284,8 +291,8 @@ describe('PATCH /api/collections/:id', () => {
   it('changes the name and settings, and null puts a setting back to the shared default', async () => {
     const id = (
       await pool.query<{ id: string }>(
-        `INSERT INTO collections (kind, name, caption_text_color, bgm_offset_db, save_subdir, updated_at)
-         VALUES ('manual', 'Cũ', '#ffffff', 3, 'old', now() - interval '1 day') RETURNING id`,
+        `INSERT INTO collections (kind, name, caption_text_color, bgm_volume_pct, save_subdir, updated_at)
+         VALUES ('manual', 'Cũ', '#ffffff', 150, 'old', now() - interval '1 day') RETURNING id`,
       )
     ).rows[0].id;
     const res = await send('patch', `/api/collections/${id}`, {
@@ -300,21 +307,21 @@ describe('PATCH /api/collections/:id', () => {
       name: 'Mới',
       caption_text_color: null,
       cover_color: '#00ff00',
-      bgm_offset_db: 3,
+      bgm_volume_pct: 150,
       save_subdir: 'Phim/Mới',
     });
     const row = (
-      await pool.query(`SELECT caption_text_color, cover_color, bgm_offset_db, updated_at > now() - interval '1 minute' AS fresh
+      await pool.query(`SELECT caption_text_color, cover_color, bgm_volume_pct, updated_at > now() - interval '1 minute' AS fresh
                           FROM collections WHERE id = $1`, [id])
     ).rows[0];
-    expect(row).toEqual({ caption_text_color: null, cover_color: '#00ff00', bgm_offset_db: 3, fresh: true });
+    expect(row).toEqual({ caption_text_color: null, cover_color: '#00ff00', bgm_volume_pct: 150, fresh: true });
   });
 
   it('can edit a channel or 合集 collection too, without changing its kind', async () => {
     const id = await channelCollection(pool, 'chA');
-    const res = await send('patch', `/api/collections/${id}`, { bgm_offset_db: -3.5 });
+    const res = await send('patch', `/api/collections/${id}`, { bgm_volume_pct: 80, original_voice_pct: 0 });
     expect(res.status).toBe(200);
-    expect(res.body).toMatchObject({ kind: 'channel', external_id: 'chA', bgm_offset_db: -3.5 });
+    expect(res.body).toMatchObject({ kind: 'channel', external_id: 'chA', bgm_volume_pct: 80, original_voice_pct: 0 });
   });
 
   it('answers 404 for a collection that does not exist and 400 for an id that is not a uuid', async () => {

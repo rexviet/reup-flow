@@ -14,6 +14,7 @@ from localization.contracts import (
     LocalizationInput,
     ReviewProjectManifest,
 )
+from localization.contracts.collection import music_offset_db, original_voice_share
 from localization.contracts.spec_hash import canonical_spec_json, spec_sha256
 
 COLLECTION = "0b6f3c1e-2d4a-4f8e-9a51-7c2e8d9f0a13"
@@ -21,7 +22,8 @@ COLLECTION = "0b6f3c1e-2d4a-4f8e-9a51-7c2e8d9f0a13"
 SNAPSHOT = {
     "id": COLLECTION,
     "name": "成名的代价",
-    "bgm_offset_db": -6.5,
+    "bgm_volume_pct": 50,
+    "original_voice_pct": 40,
     "caption_color": "#00ff88",
     "cover_color": "#202020",
     "cover_opacity_pct": 80,
@@ -58,17 +60,48 @@ OLD_SPEC_SHA256 = "d74f95436c1fb14546b354414add2a2b2e956120a77e4cfec6c932691a2fa
 def test_a_snapshot_holds_the_collection_settings() -> None:
     snapshot = CollectionSnapshot.model_validate(SNAPSHOT)
     assert snapshot.caption_color == "#00ff88" and snapshot.cover_opacity_pct == 80
-    assert snapshot.bgm_offset_db == -6.5
+    assert (snapshot.bgm_volume_pct, snapshot.original_voice_pct) == (50, 40)
+    assert snapshot.bgm_offset_db is None
+
+
+def test_a_snapshot_of_a_run_started_before_the_volumes_still_decodes() -> None:
+    old = {"id": COLLECTION, "name": "Kênh", "bgm_offset_db": -6.5, "caption_color": "#00ff88"}
+    snapshot = CollectionSnapshot.model_validate(old)
+    assert (snapshot.bgm_offset_db, snapshot.bgm_volume_pct) == (-6.5, None)
+
+
+@pytest.mark.parametrize(
+    ("pct", "legacy", "db"),
+    [
+        (None, None, 0.0),
+        (100, None, 0.0),
+        (50, None, -6.0206),
+        (200, None, 6.0206),
+        (10, None, -20.0),
+        (None, -6.5, -6.5),  # a run or project from before the percentage
+        (100, -6.5, 0.0),  # the percentage wins
+    ],
+)
+def test_the_music_volume_is_a_gain_in_db(pct, legacy, db) -> None:
+    assert music_offset_db(pct, legacy) == pytest.approx(db, abs=1e-3)
+
+
+def test_the_original_voice_share_falls_back_to_the_worker_default() -> None:
+    assert original_voice_share(None, 0.25) == 0.25
+    assert original_voice_share(0, 0.25) == 0.0
+    assert original_voice_share(100, 0.25) == 1.0
 
 
 def test_every_setting_of_a_snapshot_may_be_unset() -> None:
     snapshot = CollectionSnapshot(id=COLLECTION, name="Kênh")
     assert (
+        snapshot.bgm_volume_pct,
+        snapshot.original_voice_pct,
         snapshot.bgm_offset_db,
         snapshot.caption_color,
         snapshot.cover_color,
         snapshot.cover_opacity_pct,
-    ) == (None, None, None, None)
+    ) == (None, None, None, None, None, None)
 
 
 @pytest.mark.parametrize(
@@ -85,6 +118,11 @@ def test_every_setting_of_a_snapshot_may_be_unset() -> None:
         ("bgm_offset_db", -25),
         ("bgm_offset_db", 0.3),  # steps of 0.5, as the DB allows
         ("bgm_offset_db", float("nan")),
+        ("bgm_volume_pct", 9),
+        ("bgm_volume_pct", 201),
+        ("bgm_volume_pct", 50.5),
+        ("original_voice_pct", -1),
+        ("original_voice_pct", 101),
         ("id", "not-a-uuid"),
         ("id", COLLECTION.upper()),
         ("name", ""),
@@ -149,6 +187,8 @@ def test_a_caption_refuses_a_colour_that_is_not_lower_case_hex(colour: str) -> N
         ("cover_opacity_pct", 101),
         ("bgm_offset_db", 30.0),
         ("bgm_offset_db", 1.25),
+        ("bgm_volume_pct", 5),
+        ("original_voice_pct", 150),
     ],
 )
 def test_the_manifest_refuses_settings_the_collection_could_not_have(
@@ -161,6 +201,8 @@ def test_the_manifest_refuses_settings_the_collection_could_not_have(
         "cover_color": "#123456",
         "cover_opacity_pct": 75,
         "bgm_offset_db": -6.5,
+        "bgm_volume_pct": 150,
+        "original_voice_pct": 0,
     }
     # The cover's colour and opacity are set together.
     data = {**data, "cover_color": "#123456", "cover_opacity_pct": 75}
@@ -183,15 +225,20 @@ def test_a_manifest_written_before_collections_decodes_with_no_settings(
     review_store, tmp_path
 ) -> None:
     data = _manifest(review_store, tmp_path).model_dump(mode="json")
-    for name in ("caption_color", "cover_color", "cover_opacity_pct", "bgm_offset_db"):
-        data.pop(name, None)
-    old = ReviewProjectManifest.model_validate_json(json.dumps(data))
-    assert (old.caption_color, old.cover_color, old.cover_opacity_pct, old.bgm_offset_db) == (
-        None,
-        None,
-        None,
-        None,
+    names = (
+        "caption_color",
+        "cover_color",
+        "cover_opacity_pct",
+        "bgm_offset_db",
+        "bgm_volume_pct",
+        "original_voice_pct",
     )
+    for name in names:
+        data.pop(name, None)
+    data["mix_levels"] = {"music_balance_db": -3.0, "loudness_gain_db": 2.0}
+    old = ReviewProjectManifest.model_validate_json(json.dumps(data))
+    assert tuple(getattr(old, name) for name in names) == (None,) * len(names)
+    assert old.mix_levels is not None and old.mix_levels.vocals_match_db is None
 
 
 def _manifest(store, tmp_path) -> ReviewProjectManifest:

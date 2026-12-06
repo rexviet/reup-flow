@@ -117,6 +117,12 @@ BEGIN
     WHEN '261114-collection-cover-geometry.sql' THEN expected := ARRAY[
       'public.collections.cover_offset_pct:smallint','public.collections.cover_width_pct:smallint',
       'public.collections.cover_height_pct:smallint'];
+    WHEN '261206-collection-caption-size.sql' THEN expected := ARRAY[
+      'public.collections.caption_size_pct:smallint'];
+    WHEN '261206-collection-volumes.sql' THEN expected := ARRAY[
+      'public.collections.bgm_volume_pct:smallint','public.collections.original_voice_pct:smallint'];
+    WHEN '261206-collection-render-speed.sql' THEN expected := ARRAY[
+      'public.collections.render_speed_pct:smallint'];
     WHEN '261115-outbox-bypass-skips.sql' THEN expected := ARRAY[
       'public.localization_outbox.bypass_skips:boolean'];
     WHEN '261115-final-renders-state-idx.sql' THEN expected := ARRAY['localization.final_renders_state_idx'];
@@ -192,6 +198,15 @@ BEGIN
   ) THEN
     expected := array_replace(expected, 'localization.glossary.channel_id:text',
                               'localization.glossary.collection_id:uuid');
+  END IF;
+  -- The music volume replaced the dB offset: once bgm_volume_pct exists, the
+  -- collections migration's complete surface has it in place of bgm_offset_db.
+  IF migration = '261114-collections.sql' AND EXISTS (
+    SELECT FROM pg_attribute WHERE attrelid = to_regclass('public.collections')
+      AND attname = 'bgm_volume_pct' AND NOT attisdropped
+  ) THEN
+    expected := array_replace(expected, 'public.collections.bgm_offset_db:real',
+                              'public.collections.bgm_volume_pct:smallint');
   END IF;
   -- The node canvas replaced the outfit list: once outfit_nodes exists, the outfit
   -- migration's complete surface is what the node-canvas migration kept of it.

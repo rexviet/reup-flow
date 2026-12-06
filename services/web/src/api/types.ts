@@ -433,8 +433,10 @@ export interface VideoCollectionRef {
 
 /** Every setting may be null, which means "use the shared default". */
 export interface CollectionSettings {
-  /** −24 to 24 in steps of 0.5. */
-  bgm_offset_db: number | null;
+  /** Background-music volume, whole % 10 to 200 of the automatic balance; null = 100. */
+  bgm_volume_pct: number | null;
+  /** Original voice under the dub, whole % 0 to 100 of the dub's loudness; null = the default (25). */
+  original_voice_pct: number | null;
   /** `#rrggbb`; the server stores it lower case. */
   caption_text_color: string | null;
   cover_color: string | null;
@@ -446,6 +448,10 @@ export interface CollectionSettings {
   cover_width_pct: number | null;
   /** Cover box height, whole % of frame height, 3 to 50; null = automatic. */
   cover_height_pct: number | null;
+  /** Caption font size, whole % of frame height, 1 to 10; null = the default size. */
+  caption_size_pct: number | null;
+  /** Final render speed, whole % of the reviewed project, 50 to 300 (150 = 1.5x faster); null = 100. */
+  render_speed_pct: number | null;
   /** A folder relative to the export root on the Mac. */
   save_subdir: string | null;
 }

@@ -188,7 +188,7 @@ class WatermarkRelayout:
         candidate = self.repo.prepare(
             base,
             base.cues,
-            capture_visual(self.repo.read_asset(base.html), base.cues),
+            capture_visual(self.repo.read_asset(base.html), base.cues, base.sub_cues),
             operation=OPERATION,
             watermarks=found,
             watermark_templates=shas,

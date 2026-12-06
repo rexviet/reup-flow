@@ -23,7 +23,13 @@ DASHBOARD_INTAKE = (MIGRATIONS / "261112-dashboard-intake.sql").read_text()
 # The collections table as the code reads it: the table and the columns added to it since.
 COLLECTIONS = "\n".join(
     (MIGRATIONS / name).read_text()
-    for name in ("261114-collections.sql", "261114-collection-cover-geometry.sql")
+    for name in (
+        "261114-collections.sql",
+        "261114-collection-cover-geometry.sql",
+        "261206-collection-caption-size.sql",
+        "261206-collection-volumes.sql",
+        "261206-collection-render-speed.sql",
+    )
 )
 # A collection's watermark images. Its grant names `review_decisions`, so it goes after
 # DASHBOARD_INTAKE.

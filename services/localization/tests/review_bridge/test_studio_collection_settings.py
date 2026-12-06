@@ -9,7 +9,11 @@ from localization.review_bridge.repository import Repository
 from localization.review_bridge.service import Service
 
 SETTINGS = dict(
-    caption_color="#00ff88", cover_color="#202020", cover_opacity_pct=80, bgm_offset_db=-6.0
+    caption_color="#00ff88",
+    cover_color="#202020",
+    cover_opacity_pct=80,
+    bgm_volume_pct=50,
+    original_voice_pct=40,
 )
 
 
@@ -43,9 +47,7 @@ def current(service: Service):
 
 
 def test_a_studio_save_keeps_the_collection_settings(review_store, tmp_path) -> None:
-    collection = CollectionSnapshot(
-        id="0b6f3c1e-2d4a-4f8e-9a51-7c2e8d9f0a13", name="x", **SETTINGS
-    )
+    collection = CollectionSnapshot(id="0b6f3c1e-2d4a-4f8e-9a51-7c2e8d9f0a13", name="x", **SETTINGS)
     service = studio(review_store, tmp_path, collection)
     first, _ = current(service)
     save_text(service, "Câu đã sửa")

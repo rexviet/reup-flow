@@ -20,13 +20,35 @@ describe('collection setting validation', () => {
     });
   });
 
-  describe('bgm_offset_db', () => {
-    it.each([-24, -23.5, 0, 0.5, 12, 24])('accepts %p', (v) => {
-      expect(ok({ bgm_offset_db: v }).success).toBe(true);
+  describe('bgm_volume_pct', () => {
+    it.each([10, 50, 100, 200, null])('accepts %p', (v) => {
+      expect(ok({ bgm_volume_pct: v }).success).toBe(true);
     });
-    it.each([-24.5, 24.5, 0.25, 1.1, Number.NaN, '3'])('rejects %p', (v) => {
-      expect(ok({ bgm_offset_db: v }).success).toBe(false);
+    it.each([9, 201, 0, 55.5, Number.NaN, '100'])('rejects %p', (v) => {
+      expect(ok({ bgm_volume_pct: v }).success).toBe(false);
     });
+  });
+
+  describe('original_voice_pct', () => {
+    it.each([0, 25, 100, null])('accepts %p', (v) => {
+      expect(ok({ original_voice_pct: v }).success).toBe(true);
+    });
+    it.each([-1, 101, 12.5, '25'])('rejects %p', (v) => {
+      expect(ok({ original_voice_pct: v }).success).toBe(false);
+    });
+  });
+
+  describe('render_speed_pct', () => {
+    it.each([50, 100, 150, 300, null])('accepts %p', (v) => {
+      expect(ok({ render_speed_pct: v }).success).toBe(true);
+    });
+    it.each([49, 301, 0, 150.5, '150'])('rejects %p', (v) => {
+      expect(ok({ render_speed_pct: v }).success).toBe(false);
+    });
+  });
+
+  it('no longer takes the dB offset the volume replaced', () => {
+    expect(ok({ bgm_offset_db: -6 }).success).toBe(false);
   });
 
   describe('cover_opacity_pct', () => {
@@ -114,7 +136,7 @@ describe('collection setting validation', () => {
     it('applies the same value rules as create', () => {
       expect(updateCollectionSchema.parse({ cover_color: '#00FF00' })).toEqual({ cover_color: '#00ff00' });
       expect(updateCollectionSchema.safeParse({ save_subdir: '../x' }).success).toBe(false);
-      expect(updateCollectionSchema.safeParse({ bgm_offset_db: 0.3 }).success).toBe(false);
+      expect(updateCollectionSchema.safeParse({ bgm_volume_pct: 5 }).success).toBe(false);
     });
   });
 });

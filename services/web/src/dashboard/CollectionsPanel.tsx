@@ -11,13 +11,16 @@ import { COLLECTION_KIND_LABELS, fieldErrorsOf, SAVE_ROOT_LABEL } from './format
 const HEX = /^#[0-9a-fA-F]{6}$/;
 const SETTING_FIELDS = [
   'name',
-  'bgm_offset_db',
+  'bgm_volume_pct',
+  'original_voice_pct',
   'caption_text_color',
   'cover_color',
   'cover_opacity_pct',
   'cover_offset_pct',
   'cover_width_pct',
   'cover_height_pct',
+  'caption_size_pct',
+  'render_speed_pct',
   'save_subdir',
 ] as const;
 type SettingField = (typeof SETTING_FIELDS)[number];
@@ -27,15 +30,25 @@ const GEOMETRY = {
   cover_offset_pct: { min: -50, max: 50, label: 'Dời hộp nền theo chiều dọc (%)', hint: 'Từ −50 đến 50, số dương dời xuống. Để trống: tự động theo phụ đề gốc.' },
   cover_width_pct: { min: 20, max: 100, label: 'Chiều rộng hộp nền (%)', hint: 'Từ 20 đến 100, tính theo chiều rộng khung. Để trống: tự động theo phụ đề gốc.' },
   cover_height_pct: { min: 3, max: 50, label: 'Chiều cao hộp nền (%)', hint: 'Từ 3 đến 50, tính theo chiều cao khung. Để trống: tự động theo phụ đề gốc.' },
+  caption_size_pct: { min: 1, max: 10, label: 'Cỡ chữ phụ đề (%)', hint: 'Từ 1 đến 10, tính theo chiều cao khung (khoảng 3 là cỡ mặc định). Nhỏ hơn thì phụ đề vừa một hàng. Để trống: cỡ mặc định.' },
 } as const;
 type GeometryField = keyof typeof GEOMETRY;
 const GEOMETRY_FIELDS = Object.keys(GEOMETRY) as GeometryField[];
 
-/** A geometry field as typed: null when empty (automatic), else a whole number in range, else the error to show. */
-function parseGeometry(field: GeometryField, raw: string): { value: number | null; error?: string } {
+/** The final render speed, a whole % of the reviewed project within the server's range (collections.schemas.ts). */
+const RENDER_SPEED = {
+  min: 50,
+  max: 300,
+  label: 'Tốc độ render (%)',
+  hint: '100 = giữ nguyên; 150 = nhanh gấp 1,5 lần (hình, giọng và phụ đề đều nhanh theo). Để trống: 100.',
+} as const;
+
+type Parsed = { value: number | null; error?: string };
+
+/** A whole-number field as typed: null when empty (the default), else a whole number in range, else the error to show. */
+function parseWhole({ min, max }: { min: number; max: number }, raw: string): Parsed {
   const text = raw.trim();
   if (text === '') return { value: null };
-  const { min, max } = GEOMETRY[field];
   const value = Number(text);
   if (!Number.isInteger(value) || value < min || value > max) {
     return { value: null, error: `Phải là số nguyên từ ${String(min).replace('-', '−')} đến ${max}.` };
@@ -43,8 +56,30 @@ function parseGeometry(field: GeometryField, raw: string): { value: number | nul
   return { value };
 }
 
+function parseGeometry(field: GeometryField, raw: string): Parsed {
+  return parseWhole(GEOMETRY[field], raw);
+}
+
 /** Where the opacity slider starts when a collection stops using the shared value; the admin then moves it. */
 const OPACITY_START = 100;
+/** The two mix volumes: whole percentages within the server's ranges (collections.schemas.ts). */
+const VOLUME = {
+  bgm_volume_pct: {
+    min: 10,
+    max: 200,
+    start: 100,
+    label: 'Âm lượng nhạc nền (%)',
+    hint: '100% = mức tự cân hiện tại; thấp hơn thì nhạc nhỏ đi',
+  },
+  original_voice_pct: {
+    min: 0,
+    max: 100,
+    start: 25,
+    label: 'Âm lượng giọng gốc (%)',
+    hint: 'So với giọng lồng tiếng: 100% = to bằng giọng Việt, 25% = nhỏ hơn khoảng 12 dB, 0% = không nghe giọng gốc',
+  },
+} as const;
+type VolumeField = keyof typeof VOLUME;
 
 export interface CollectionsPanelProps {
   /** `null` until the first answer arrives. */
@@ -292,9 +327,47 @@ function ColorField({ id, label, value, onChange, error }: { id: string; label: 
   );
 }
 
+/** A percentage slider with its value shown, and a checkbox that leaves it to the default (null). */
+function VolumeSlider({ field, value, onChange, error }: { field: VolumeField; value: number | null; onChange: (v: number | null) => void; error?: string }) {
+  const id = `collection-${field}`;
+  const { min, max, start, label, hint } = VOLUME[field];
+  return (
+    <Field id={id} label={label} error={error} hint={hint}>
+      <div className="flex items-center gap-2">
+        <input
+          id={id}
+          type="range"
+          min={min}
+          max={max}
+          step={1}
+          value={value ?? start}
+          disabled={value === null}
+          onChange={(e) => onChange(Math.round(Number(e.target.value)))}
+          aria-describedby={describedBy(id, error)}
+          className="flex-1"
+        />
+        <span data-testid={`${field}-value`} className="w-16 text-right font-mono text-xs text-text-primary">
+          {value === null ? 'mặc định' : `${value}%`}
+        </span>
+      </div>
+      <label className="inline-flex min-h-9 items-center gap-2 text-xs text-text-secondary">
+        <input
+          type="checkbox"
+          className="h-5 w-5"
+          checked={value === null}
+          onChange={(e) => onChange(e.target.checked ? null : start)}
+          aria-label={`${label}: dùng mức mặc định`}
+        />
+        dùng mức mặc định
+      </label>
+    </Field>
+  );
+}
+
 function SettingsForm({ collection, onSaved }: { collection: CollectionItem; onSaved: () => void }) {
   const [name, setName] = useState(collection.name);
-  const [bgm, setBgm] = useState(collection.bgm_offset_db === null ? '' : String(collection.bgm_offset_db));
+  const [bgmVolume, setBgmVolume] = useState<number | null>(collection.bgm_volume_pct);
+  const [voiceVolume, setVoiceVolume] = useState<number | null>(collection.original_voice_pct);
   const [captionColor, setCaptionColor] = useState(collection.caption_text_color ?? '');
   const [coverColor, setCoverColor] = useState(collection.cover_color ?? '');
   const [opacity, setOpacity] = useState<number | null>(collection.cover_opacity_pct);
@@ -303,8 +376,11 @@ function SettingsForm({ collection, onSaved }: { collection: CollectionItem; onS
     cover_offset_pct: collection.cover_offset_pct === null ? '' : String(collection.cover_offset_pct),
     cover_width_pct: collection.cover_width_pct === null ? '' : String(collection.cover_width_pct),
     cover_height_pct: collection.cover_height_pct === null ? '' : String(collection.cover_height_pct),
+    caption_size_pct: collection.caption_size_pct === null ? '' : String(collection.caption_size_pct),
   }));
-  const parsed = Object.fromEntries(GEOMETRY_FIELDS.map((f) => [f, parseGeometry(f, geometry[f])])) as Record<GeometryField, { value: number | null; error?: string }>;
+  const parsed = Object.fromEntries(GEOMETRY_FIELDS.map((f) => [f, parseGeometry(f, geometry[f])])) as Record<GeometryField, Parsed>;
+  const [renderSpeed, setRenderSpeed] = useState(collection.render_speed_pct === null ? '' : String(collection.render_speed_pct));
+  const parsedSpeed = parseWhole(RENDER_SPEED, renderSpeed);
   const [errors, setErrors] = useState<Errors>({});
   const [saving, setSaving] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
@@ -320,23 +396,24 @@ function SettingsForm({ collection, onSaved }: { collection: CollectionItem; onS
     };
     const trimmedName = name.trim();
     if (trimmedName === '') found.name = 'Tên không được để trống.';
-    const bgmText = bgm.trim();
-    const bgmValue = bgmText === '' ? null : Number(bgmText);
     const subdir = saveSubdir.trim();
-    if (bgmValue !== null && !Number.isFinite(bgmValue)) found.bgm_offset_db = 'Phải là một số dB.';
     for (const field of GEOMETRY_FIELDS) {
       const error = parsed[field].error;
       if (error) found[field] = error;
     }
+    if (parsedSpeed.error) found.render_speed_pct = parsedSpeed.error;
     const body: UpdateCollectionBody = {
       name: trimmedName,
-      bgm_offset_db: bgmValue,
+      bgm_volume_pct: bgmVolume,
+      original_voice_pct: voiceVolume,
       caption_text_color: color('caption_text_color', captionColor),
       cover_color: color('cover_color', coverColor),
       cover_opacity_pct: opacity,
       cover_offset_pct: parsed.cover_offset_pct.value,
       cover_width_pct: parsed.cover_width_pct.value,
       cover_height_pct: parsed.cover_height_pct.value,
+      caption_size_pct: parsed.caption_size_pct.value,
+      render_speed_pct: parsedSpeed.value,
       save_subdir: subdir === '' ? null : subdir,
     };
     if (Object.keys(found).length > 0) return { errors: found };
@@ -383,19 +460,8 @@ function SettingsForm({ collection, onSaved }: { collection: CollectionItem; onS
           className="field"
         />
       </Field>
-      <Field id="collection-bgm" label="Độ lệch nhạc nền (dB)" error={errors.bgm_offset_db} hint="Từ −24 đến 24, bước 0,5. Để trống: dùng mức chung.">
-        <input
-          id="collection-bgm"
-          type="number"
-          step={0.5}
-          min={-24}
-          max={24}
-          value={bgm}
-          onChange={(e) => setBgm(e.target.value)}
-          aria-describedby={describedBy('collection-bgm', errors.bgm_offset_db)}
-          className="field font-mono"
-        />
-      </Field>
+      <VolumeSlider field="bgm_volume_pct" value={bgmVolume} onChange={setBgmVolume} error={errors.bgm_volume_pct} />
+      <VolumeSlider field="original_voice_pct" value={voiceVolume} onChange={setVoiceVolume} error={errors.original_voice_pct} />
       <ColorField id="collection-caption_text_color" label="Màu chữ" value={captionColor} onChange={setCaptionColor} error={errors.caption_text_color} />
       <ColorField id="collection-cover_color" label="Màu hộp nền" value={coverColor} onChange={setCoverColor} error={errors.cover_color} />
       <Field id="collection-opacity" label="Độ mờ hộp nền" error={errors.cover_opacity_pct}>
@@ -423,6 +489,20 @@ function SettingsForm({ collection, onSaved }: { collection: CollectionItem; onS
           />
           Dùng độ mờ chung
         </label>
+      </Field>
+      <Field id="collection-render_speed_pct" label={RENDER_SPEED.label} error={errors.render_speed_pct} hint={RENDER_SPEED.hint}>
+        <input
+          id="collection-render_speed_pct"
+          type="number"
+          // No native min/max/step, like the geometry fields: the message shows beside the field.
+          step="any"
+          value={renderSpeed}
+          onChange={(e) => setRenderSpeed(e.target.value)}
+          placeholder="100"
+          aria-describedby={describedBy('collection-render_speed_pct', errors.render_speed_pct)}
+          aria-invalid={errors.render_speed_pct ? true : undefined}
+          className="field font-mono"
+        />
       </Field>
       <Field id="collection-save_subdir" label="Thư mục lưu" error={errors.save_subdir} hint="Thư mục con, ví dụ phim/ten-phim. Để trống: chưa lưu được.">
         <div className="flex items-center gap-1">

@@ -52,7 +52,7 @@ export const profiles = pgTable('profiles', {
  * A Douyin 合集 (`mix`), a channel (`channel`) or one made by hand (`manual`).
  * Every video belongs to exactly one, and the collection carries the settings a
  * run of its videos is rendered with and the folder they are saved to on the Mac.
- * Value rules (hex colours, 0.5 dB steps, a relative `save_subdir`) are CHECK
+ * Value rules (hex colours, volume percentages, a relative `save_subdir`) are CHECK
  * constraints in migrations/261114-collections.sql.
  */
 export const collections = pgTable(
@@ -65,7 +65,10 @@ export const collections = pgTable(
     externalId: text('external_id'),
     secUserId: text('sec_user_id').references(() => profiles.secUserId),
     name: text('name').notNull(),
-    bgmOffsetDb: real('bgm_offset_db'),
+    /** Background-music volume, % of the automatic balance (10..200); NULL = 100. */
+    bgmVolumePct: smallint('bgm_volume_pct'),
+    /** Original voice under the dub, % of the dub's loudness (0..100); NULL = worker default. */
+    originalVoicePct: smallint('original_voice_pct'),
     captionTextColor: text('caption_text_color'),
     coverColor: text('cover_color'),
     coverOpacityPct: smallint('cover_opacity_pct'),
@@ -75,6 +78,10 @@ export const collections = pgTable(
     coverWidthPct: smallint('cover_width_pct'),
     /** Cover box height, % of frame height (3..50); NULL = automatic. */
     coverHeightPct: smallint('cover_height_pct'),
+    /** Caption font size, % of frame height (1..10); NULL = derived from the frame height. */
+    captionSizePct: smallint('caption_size_pct'),
+    /** Final render speed, % of the reviewed project (50..300); NULL = 100. */
+    renderSpeedPct: smallint('render_speed_pct'),
     /** Relative to REVIEW_WORKER_EXPORT_ROOT on the Mac. */
     saveSubdir: text('save_subdir'),
     createdAt: tstz('created_at').notNull().defaultNow(),

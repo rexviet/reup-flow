@@ -20,7 +20,9 @@ from localization.activities.assemble_audio import (
     check_length,
     music_gain_db,
     parse_loudnorm,
+    quiet_layer_gain,
     render,
+    vocals_match_db,
 )
 from localization.activities.script_document import read_script
 from localization.contracts import (
@@ -438,9 +440,10 @@ def test_the_music_gain_is_applied_before_the_music_is_ducked() -> None:
 def test_nothing_spoken_leaves_the_music_alone(tmp_path: Path) -> None:
     music = tmp_path / "music.wav"
     music.write_bytes(make_wav(2.0, frequency=MUSIC_HZ, amplitude=0.25))
-    assert (
-        balance_music_gain(bgm=music, clips=[], placements=[], duration_ms=2000, work=tmp_path) == 0
+    balance = balance_music_gain(
+        bgm=music, clips=[], placements=[], duration_ms=2000, work=tmp_path
     )
+    assert balance == (0.0, None)
 
 
 @pytest.mark.parametrize("music_amplitude", [0.05, 0.9])
@@ -453,7 +456,7 @@ def test_the_voice_sits_under_the_music_whatever_the_music_level(
     clip.write_bytes(make_wav(2.0, frequency=VOICE_HZ, amplitude=0.25))
     work = tmp_path / "work"
     work.mkdir()
-    gain = balance_music_gain(
+    gain, voice_lufs = balance_music_gain(
         bgm=music, clips=[clip], placements=[(1000, 1.0)], duration_ms=4000, work=work
     )
     # Loud music is brought down and quiet music up, to the same relative level.
@@ -461,16 +464,34 @@ def test_the_voice_sits_under_the_music_whatever_the_music_level(
     voice = integrated_lufs(work / "balance-voice.wav")
     heard = integrated_lufs(work / "balance-music.wav")
     assert abs((voice - heard) - VOICE_UNDER_MUSIC_DB) < 0.5
+    # The voice's loudness comes back with the gain, for the original voice to match.
+    assert voice_lufs == pytest.approx(voice, abs=0.2)
+
+
+def test_silent_music_still_reports_the_voice_loudness(tmp_path: Path) -> None:
+    music = tmp_path / "music.wav"
+    music.write_bytes(make_wav(4.0, frequency=MUSIC_HZ, amplitude=0.0))
+    clip = tmp_path / "clip.wav"
+    clip.write_bytes(make_wav(2.0, frequency=VOICE_HZ, amplitude=0.25))
+    gain, voice_lufs = balance_music_gain(
+        bgm=music, clips=[clip], placements=[(1000, 1.0)], duration_ms=4000, work=tmp_path
+    )
+    assert gain == 0.0 and voice_lufs is not None
 
 
 # --- the collection's music offset -------------------------------------------------
 
 
-def with_offset(offset_db: float):
+def with_offset(offset_db: float | None = None, *, volume_pct: int | None = None):
+    """A run whose collection sets the music volume, or (`offset_db`) a run started
+    before the volume, whose snapshot carries the old offset."""
     return SPEC.model_copy(
         update={
             "collection": CollectionSnapshot(
-                id="0b6f3c1e-2d4a-4f8e-9a51-7c2e8d9f0a13", name="x", bgm_offset_db=offset_db
+                id="0b6f3c1e-2d4a-4f8e-9a51-7c2e8d9f0a13",
+                name="x",
+                bgm_offset_db=offset_db,
+                bgm_volume_pct=volume_pct,
             )
         }
     )
@@ -489,7 +510,13 @@ async def music_against_voice_db(store, spec) -> float:
     return db(level(samples, 4500, 7500, MUSIC_HZ) / level(samples, 1200, 2800, VOICE_HZ))
 
 
-async def test_the_collection_offset_lowers_the_music_by_that_many_db(store) -> None:
+async def test_half_the_music_volume_lowers_the_music_by_six_db(store) -> None:
+    plain = await music_against_voice_db(store, SPEC)
+    quieter = await music_against_voice_db(store, with_offset(volume_pct=50))
+    assert quieter - plain == pytest.approx(-6.0, abs=1.0)
+
+
+async def test_a_run_started_before_the_volume_keeps_its_offset(store) -> None:
     plain = await music_against_voice_db(store, SPEC)
     quieter = await music_against_voice_db(store, with_offset(-6.0))
     assert quieter - plain == pytest.approx(-6.0, abs=1.0)
@@ -539,7 +566,7 @@ async def test_the_offset_reaches_a_track_where_nobody_speaks(store) -> None:
         return db(level(samples, 1300, 3700, MUSIC_HZ) / level(samples, 1300, 3700, SINGING_HZ))
 
     plain = await music_against_singing(SPEC)
-    quieter = await music_against_singing(with_offset(-6.0))
+    quieter = await music_against_singing(with_offset(volume_pct=50))
     assert quieter - plain == pytest.approx(-6.0, abs=1.0)
 
 
@@ -557,6 +584,112 @@ def test_the_offset_is_added_to_the_balance_and_the_sum_is_held_within_bounds(
     balance, offset, total
 ) -> None:
     assert music_gain_db(balance, offset) == total
+
+
+# --- the original voice under the dub -----------------------------------------------
+
+
+def test_the_vocals_match_is_the_gain_that_makes_them_as_loud_as_the_dub() -> None:
+    assert vocals_match_db(-19.9, -8.6) == pytest.approx(-11.3)
+    assert vocals_match_db(None, -8.6) is None
+    assert vocals_match_db(-19.9, None) is None
+
+
+@pytest.mark.parametrize(
+    ("share", "match", "gain"),
+    [
+        (1.0, 0.0, 1.0),  # as loud as the dub, from a stem as loud as it
+        (0.25, 0.0, 0.25),  # about 12 dB under it
+        (0.25, -20.0, 0.025),  # the stem 20 dB louder than the dub comes down first
+        (0.5, 6.0, 0.5 * 10 ** (6 / 20)),
+        (0.0, -11.3, 0.0),  # 0 leaves the original voice out
+        (0.25, None, 0.0),  # a silent voice or stem: no quiet layer
+    ],
+)
+def test_the_quiet_layer_gain_is_the_share_of_the_dub_loudness(share, match, gain) -> None:
+    assert quiet_layer_gain(share, match) == pytest.approx(gain)
+
+
+class _Graph(Exception):
+    pass
+
+
+@pytest.mark.parametrize(
+    ("levels", "under"),
+    [
+        # Levels measured before the match: the old raw fraction, so the remix is unchanged.
+        (MixLevels(music_balance_db=0.0, loudness_gain_db=1.0), 0.25),
+        (MixLevels(music_balance_db=0.0, loudness_gain_db=1.0, vocals_match_db=-20.0), 0.025),
+    ],
+)
+def test_a_remix_lays_the_vocals_as_its_levels_say(tmp_path, monkeypatch, levels, under) -> None:
+    import localization.activities.assemble_audio as assemble
+
+    seen = {}
+
+    def graph(placements, duration_ms, kept, quiet, music_gain):
+        seen["under"] = quiet
+        raise _Graph
+
+    monkeypatch.setattr(assemble, "build_filter_graph", graph)
+    with pytest.raises(_Graph):
+        render(
+            bgm=tmp_path / "bgm.wav",
+            clips=[],
+            placements=[],
+            duration_ms=1000,
+            out=tmp_path / "out.wav",
+            work=tmp_path,
+            target=LOUDNESS,
+            peak=PEAK,
+            vocals=tmp_path / "vocals.wav",
+            under=0.25,
+            levels=levels,
+        )
+    assert seen["under"] == pytest.approx(under)
+
+
+def _mix_with_vocals(tmp_path: Path, *, vocals_amplitude: float, under: float):
+    """A line of dub from 1 s to 7 s over silent music, and original vocals that run the
+    whole track at `vocals_amplitude` (the dub is 0.05). Returns the levels and the
+    vocals against the dub (dB), both measured while the dub speaks: the loudness pass
+    moves them together there."""
+    vocals_hz = 400  # near the dub's frequency, so K-weighting treats both alike
+    music = tmp_path / "music.wav"
+    music.write_bytes(make_wav(VIDEO_MS / 1000, frequency=MUSIC_HZ, amplitude=0.0))
+    clip = tmp_path / "clip.wav"
+    clip.write_bytes(make_wav(6.0, frequency=VOICE_HZ, amplitude=0.05))
+    vocals = tmp_path / "vocals.wav"
+    vocals.write_bytes(make_wav(VIDEO_MS / 1000, frequency=vocals_hz, amplitude=vocals_amplitude))
+    out = tmp_path / "out.wav"
+    levels = render(
+        bgm=music,
+        clips=[clip],
+        placements=[(1000, 1.0)],
+        duration_ms=VIDEO_MS,
+        out=out,
+        work=tmp_path,
+        target=LOUDNESS,
+        peak=PEAK,
+        vocals=vocals,
+        under=under,
+    )
+    samples = decode(out)
+    quiet_vs_dub = db(level(samples, 2000, 6000, vocals_hz) / level(samples, 2000, 6000, VOICE_HZ))
+    return levels, quiet_vs_dub
+
+
+def test_a_loud_stem_at_a_quarter_share_lands_twelve_db_under_the_dub(tmp_path: Path) -> None:
+    """The separated stem is far louder than the dub (here by 20 dB); a quarter of it
+    would drown the dub. Matched to the dub first, a quarter sits about 12 dB under it."""
+    levels, quiet_vs_dub = _mix_with_vocals(tmp_path, vocals_amplitude=0.5, under=0.25)
+    assert levels.vocals_match_db == pytest.approx(-20.0, abs=1.0)
+    assert quiet_vs_dub == pytest.approx(-12.0, abs=1.5)
+
+
+def test_silent_vocals_lay_no_quiet_layer(tmp_path: Path) -> None:
+    levels, _ = _mix_with_vocals(tmp_path, vocals_amplitude=0.0, under=0.25)
+    assert levels.vocals_match_db is None
 
 
 # --- reusing a full mix's levels ----------------------------------------------------

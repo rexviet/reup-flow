@@ -492,39 +492,44 @@ async def test_the_input_carries_the_collection_settings_read_at_dispatch(
         conn,
         "chan_1",
         name="成名的代价",
-        bgm_offset_db=-6.5,
+        bgm_volume_pct=50,
+        original_voice_pct=40,
         caption_text_color="#00ff88",
         cover_color="#202020",
         cover_opacity_pct=80,
         cover_offset_pct=-4,
         cover_width_pct=100,
         cover_height_pct=12,
+        caption_size_pct=3,
     )
     add_video(conn, "7001", collection=collection)
     assert await starter(info, temporal_client, env).run_once() == Outcome.DISPATCHED
     expected = {
         "id": collection,
         "name": "成名的代价",
-        "bgm_offset_db": -6.5,
+        "bgm_volume_pct": 50,
+        "original_voice_pct": 40,
+        "bgm_offset_db": None,
         "caption_color": "#00ff88",
         "cover_color": "#202020",
         "cover_opacity_pct": 80,
         "cover_offset_pct": -4,
         "cover_width_pct": 100,
         "cover_height_pct": 12,
+        "caption_size_pct": 3,
         "watermarks": [],
     }
     assert (await started_input(temporal_client, workflow_id("7001", 1)))["collection"] == expected
     # Editing the collection afterwards changes runs dispatched afterwards, never this one.
     conn.execute(
-        "UPDATE collections SET caption_text_color = '#ffffff', bgm_offset_db = 3 WHERE id = %s",
+        "UPDATE collections SET caption_text_color = '#ffffff', bgm_volume_pct = 150 WHERE id = %s",
         (collection,),
     )
     add_video(conn, "7002", collection=collection)
     assert await starter(info, temporal_client, env).run_once() == Outcome.DISPATCHED
     assert (await started_input(temporal_client, workflow_id("7001", 1)))["collection"] == expected
     later = (await started_input(temporal_client, workflow_id("7002", 1)))["collection"]
-    assert (later["caption_color"], later["bgm_offset_db"]) == ("#ffffff", 3.0)
+    assert (later["caption_color"], later["bgm_volume_pct"]) == ("#ffffff", 150)
 
 
 def _add_watermark(conn: psycopg.Connection, collection: str, n: int) -> dict:
@@ -564,6 +569,8 @@ async def test_a_collection_without_settings_leaves_every_setting_to_the_default
     got = (await started_input(temporal_client, workflow_id("7001", 1)))["collection"]
     assert got["name"] == "MS4wLjAB-xyz_1"
     assert {k: got[k] for k in got if k not in ("id", "name")} == {
+        "bgm_volume_pct": None,
+        "original_voice_pct": None,
         "bgm_offset_db": None,
         "caption_color": None,
         "cover_color": None,
@@ -571,6 +578,7 @@ async def test_a_collection_without_settings_leaves_every_setting_to_the_default
         "cover_offset_pct": None,
         "cover_width_pct": None,
         "cover_height_pct": None,
+        "caption_size_pct": None,
         "watermarks": [],
     }
 
@@ -740,13 +748,15 @@ async def test_any_id_dispatches_for_a_provider_without_a_list(
 NO_SETTINGS = dict(
     collection_id="0b6f3c1e-2d4a-4f8e-9a51-7c2e8d9f0a13",
     collection_name="channel",
-    bgm_offset_db=None,
+    bgm_volume_pct=None,
+    original_voice_pct=None,
     caption_text_color=None,
     cover_color=None,
     cover_opacity_pct=None,
     cover_offset_pct=None,
     cover_width_pct=None,
     cover_height_pct=None,
+    caption_size_pct=None,
 )
 
 
@@ -788,6 +798,37 @@ def test_delivery_selection_is_frozen_only_for_the_voice_studio_pipeline(provide
     assert spec.delivery_mode == (
         "review_project" if provider in ("voicestudio", "zerotts") else "legacy_render"
     )
+
+
+@pytest.mark.parametrize("provider", ["voicestudio", "zerotts", "vbee", "openai_compat"])
+@pytest.mark.parametrize("flag", [False, True])
+def test_the_sub_track_is_switched_on_per_run_by_the_setting_and_only_for_review_delivery(
+    provider, flag
+):
+    from localization.contracts import VoiceRef
+    from localization.starter.outbox_starter import Claimed
+
+    settings = Settings(localization_delivery_mode="review_project", localization_sub_track=flag)
+    voice = VoiceRef.model_validate(dict(provider=provider, voice_id="voice", settings={}))
+    spec = OutboxStarter._start_input(
+        settings,
+        voice,
+        Claimed("7001", 2, 1),
+        dict(
+            sec_user_id="channel",
+            storage_path=f"s3://{settings.s3_bucket}/source/7001.mp4",
+            **NO_SETTINGS,
+        ),
+    )
+    delivers_review = provider in ("voicestudio", "zerotts")
+    assert spec.sub_track is (flag and delivers_review)
+
+
+def test_the_sub_track_setting_is_off_by_default_and_read_from_the_environment(monkeypatch):
+    monkeypatch.delenv("LOCALIZATION_SUB_TRACK", raising=False)
+    assert Settings().localization_sub_track is False
+    monkeypatch.setenv("LOCALIZATION_SUB_TRACK", "true")
+    assert Settings().localization_sub_track is True
 
 
 async def test_canary_starts_only_new_generation_and_never_changes_outbox(db, temporal_client, env):

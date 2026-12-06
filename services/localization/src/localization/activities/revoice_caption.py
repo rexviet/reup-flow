@@ -15,6 +15,7 @@ from localization.activities.ffmpeg import probe_duration_ms, run_blocking
 from localization.activities.ingest import PREP_ROUND
 from localization.activities.synthesize import background_heartbeat, wav_duration_ms
 from localization.contracts import LocalizedScript, ReviewAsset, ReviewProjectManifest
+from localization.contracts.collection import music_offset_db, original_voice_share
 from localization.review_bridge.repository import Conflict, Repository
 from localization.review_bridge.service import batch_hash, request_hash
 from localization.review_bridge.visual import capture_visual
@@ -274,9 +275,13 @@ class RevoiceActivities:
                 allow_silence=True,
                 vocals=vocals,
                 kept=kept,
-                under=self.under if vocals is not None else 0.0,
-                # The collection's offset, as the first mix of the project had it.
-                music_offset_db=base.bgm_offset_db or 0.0,
+                under=(
+                    original_voice_share(base.original_voice_pct, self.under)
+                    if vocals is not None
+                    else 0.0
+                ),
+                # The collection's music volume, as the first mix of the project had it.
+                music_offset_db=music_offset_db(base.bgm_volume_pct, base.bgm_offset_db),
                 # The levels the project was first mixed with: one pass instead of five.
                 # A project without them is measured once here and keeps them.
                 levels=base.mix_levels,
@@ -286,7 +291,7 @@ class RevoiceActivities:
         self.repo.prepare(
             base,
             cues,
-            capture_visual(self.repo.read_asset(base.html), base.cues),
+            capture_visual(self.repo.read_asset(base.html), base.cues, base.sub_cues),
             revision=revision,
             operation=request["command"]["requestId"],
             mixed=mixed,
