@@ -479,3 +479,47 @@ async def test_a_removed_donation_appeal_is_an_unresolved_line_and_not_a_problem
     assert assessment.problems == {}
     assert assessment.records[1].text_vi == ""
     assert localizer_single.lines_of(assessment).lines[1].status == "unresolved"
+
+
+def _scripted_agent(*answers: LocalizedLines):
+    """A Localizer agent whose model gives `answers` in turn, recording each prompt."""
+    from pydantic_ai import ModelResponse, ToolCallPart
+    from pydantic_ai.models.function import AgentInfo, FunctionModel
+
+    prompts: list[str] = []
+    queue = list(answers)
+
+    async def respond(messages, info: AgentInfo) -> ModelResponse:  # noqa: ANN001
+        prompts.append(str(messages[-1].parts[-1].content))
+        given = queue.pop(0)
+        tool = info.output_tools[0].name
+        return ModelResponse(parts=[ToolCallPart(tool, given.model_dump(mode="json"))])
+
+    agent = localizer_single.build_single_agent(
+        FunctionModel(respond, model_name="scripted"), name="localizer", instructions="x"
+    )
+    return agent, prompts
+
+
+async def test_an_answer_with_a_segment_split_in_two_is_asked_for_again() -> None:
+    """The model split a line, so its last line came back under an id that is no segment:
+    it is told so and asked again, and the run goes on with the corrected answer."""
+    policy = deps().model_copy(update={"contextual": True})
+    agent, prompts = _scripted_agent(
+        lines((0, SHORT), (1, SHORT), (2, SHORT)), lines((0, SHORT), (1, SHORT))
+    )
+    assessment = await localizer_single.localize(agent, agent, policy, await context(FakePorts()))
+    assert assessment.texts == {0: SHORT, 1: SHORT}
+    assert len(prompts) == 2
+    assert "ids that are not segments: [2]" in prompts[1]
+
+
+async def test_an_answer_that_keeps_the_wrong_ids_still_ends_the_run() -> None:
+    from pydantic_ai.exceptions import UnexpectedModelBehavior
+
+    policy = deps().model_copy(update={"contextual": True})
+    wrong = lines((0, SHORT), (1, SHORT), (1, SHORT))
+    agent, prompts = _scripted_agent(*[wrong] * (localizer_single.ID_RETRIES + 1))
+    with pytest.raises(UnexpectedModelBehavior, match="duplicate or unknown"):
+        await localizer_single.localize(agent, agent, policy, await context(FakePorts()))
+    assert len(prompts) == localizer_single.ID_RETRIES + 1

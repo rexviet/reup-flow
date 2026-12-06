@@ -369,9 +369,23 @@ def assess(
     return Assessment(texts, problems, records)
 
 
-def _check_ids(lines: LocalizedLines, wanted: set[int]) -> None:
+def ids_problem(lines: LocalizedLines, wanted: set[int]) -> str | None:
+    """What is wrong with the ids of `lines`, or None when each is a wanted id, once."""
     ids = [line.id for line in lines.lines]
-    if len(set(ids)) != len(ids) or not set(ids) <= wanted:
+    repeated = sorted({i for i in ids if ids.count(i) > 1})
+    unknown = sorted(set(ids) - wanted)
+    if not repeated and not unknown:
+        return None
+    said = []
+    if unknown:
+        said.append(f"ids that are not segments: {unknown}")
+    if repeated:
+        said.append(f"ids given more than once: {repeated}")
+    return "; ".join(said)
+
+
+def _check_ids(lines: LocalizedLines, wanted: set[int]) -> None:
+    if ids_problem(lines, wanted) is not None:
         raise UnexpectedModelBehavior("duplicate or unknown segment id")
 
 
@@ -495,6 +509,8 @@ def build_single_agent(
 # One model request, and one more if the first answer breaks a check. A request whose
 # answer does not parse is retried once by the agent, hence the room.
 SINGLE_USAGE_LIMITS = UsageLimits(request_limit=2)
+# Times an answer with the wrong segment ids is asked for again before the run gives up.
+ID_RETRIES = 2
 
 
 async def localize(
@@ -511,25 +527,44 @@ async def localize(
     the caller decides what an unusable line means. Used by the workflow (on its durable
     agents) and by the eval (on plain ones), so both run the same steps. `check_terms`
     is off only for runs recorded before the glossary check existed."""
-    first = await answer.run(
-        render_prompt(deps, context, feedback), deps=deps, usage_limits=SINGLE_USAGE_LIMITS
+    lines = await _answer_with_ids(
+        answer, render_prompt(deps, context, feedback), deps, set(deps.expected_ids())
     )
-    lines = first.output
     assessment = assess(deps, context, lines, check_terms=check_terms)
     if assessment.problems:
         asked = set(assessment.problems)
-        repaired = await repair.run(
-            render_repair_prompt(deps, context, assessment),
-            deps=deps,
-            usage_limits=SINGLE_USAGE_LIMITS,
+        repaired = await _answer_with_ids(
+            repair, render_repair_prompt(deps, context, assessment), deps, asked
         )
         assessment = assess(
             deps,
             context,
-            merge(lines, repaired.output, asked, contextual=deps.contextual),
+            merge(lines, repaired, asked, contextual=deps.contextual),
             check_terms=check_terms,
         )
     return assessment
+
+
+async def _answer_with_ids(
+    agent: Agent[LocalizerDeps, LocalizedLines], prompt: str, deps: LocalizerDeps, wanted: set[int]
+) -> LocalizedLines:
+    """The agent's lines. In a review run, an answer whose ids are not the segments asked
+    for (a segment split in two, the rest shifted by one) is asked for again, told what was
+    wrong, up to `ID_RETRIES` times, before the run gives up."""
+    note = ""
+    for attempt in range(ID_RETRIES + 1):
+        result = await agent.run(prompt + note, deps=deps, usage_limits=SINGLE_USAGE_LIMITS)
+        problem = ids_problem(result.output, wanted) if deps.contextual else None
+        if problem is None:
+            return result.output
+        if attempt == ID_RETRIES:
+            break
+        note = (
+            f"\n\nYour last answer was rejected: {problem}. Give exactly one line for each "
+            f"of the segment ids {sorted(wanted)}, with its own id: never split or merge "
+            "segments, never add or repeat an id."
+        )
+    raise UnexpectedModelBehavior("duplicate or unknown segment id")
 
 
 def lines_of(assessment: Assessment) -> LocalizedLines:
