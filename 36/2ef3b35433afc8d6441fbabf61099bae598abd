@@ -1,0 +1,51 @@
+plans/261206-0932-notifications-and-channel-follow/phase-01-schema.md
+  s_2646449ddba5cb::t_e19ad711531f5a 1-74
+plans/261206-0932-notifications-and-channel-follow/phase-02-notifications-module.md
+  s_2646449ddba5cb::t_f21986759d25fb 1-123
+plans/261206-0932-notifications-and-channel-follow/phase-03-attention-notifier.md
+  s_2646449ddba5cb::t_bd1eafb9b2b5f2 1-92
+plans/261206-0932-notifications-and-channel-follow/phase-04-channel-follow.md
+  s_2646449ddba5cb::t_34b28364e2dc13 1-90
+plans/261206-0932-notifications-and-channel-follow/phase-05-web.md
+  s_2646449ddba5cb::t_4eb6a1ac83612e 1-73
+plans/261206-0932-notifications-and-channel-follow/phase-06-docs-and-e2e.md
+  s_2646449ddba5cb::t_b66768980d0ce0 1-50
+plans/261206-0932-notifications-and-channel-follow/plan.md
+  s_2646449ddba5cb::t_6821e47c4fafb7 1-96
+plans/journals/2026-12-06-attention-keys-per-step-no-dirty-and-one-snapshot-for-the-no.md
+  s_2646449ddba5cb::t_899e7ed147419b 1-57
+plans/journals/2026-12-06-attentionnotifier-sweep-attention-into-notifications.md
+  s_2646449ddba5cb::t_c8916f837361c6 1-49
+plans/journals/2026-12-06-channel-follow-patch-switch-and-follow-lane.md
+  s_2646449ddba5cb::t_5887bd1845f536 1-68
+plans/journals/2026-12-06-notifications-and-channel-follow-docs-and-a-real-run-on-the.md
+  s_2646449ddba5cb::t_9a5bf813cf66e5 1-59
+plans/journals/2026-12-06-notifications-module-inotifiable-repository-and-api.md
+  s_2646449ddba5cb::t_cd231354ab02cf 1-44
+plans/journals/2026-12-06-notifications-schema-and-channel-follow-columns.md
+  s_2646449ddba5cb::t_8771847d7ca3ce 1-33
+plans/journals/2026-12-06-notifications-under-localization-sub-track-step-mapping-and.md
+  s_2646449ddba5cb::t_a75e5e030dcc12 1-53
+plans/journals/2026-12-06-web-notifications-card-notifications-page-and-follow-switch.md
+  s_2646449ddba5cb::t_398da0abfddfba 1-59
+plans/reports/brainstorm-261206-0932-notifications-and-channel-follow.md
+  s_2646449ddba5cb::t_312c4f2bffcee7 1-149
+plans/reports/e2e-261206-notifications-and-channel-follow.md
+  s_2646449ddba5cb::t_4f8a0b72bce496 1-52
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "362ef3b35433afc8d6441fbabf61099bae598abd",
+  "prompts": {},
+  "sessions": {
+    "s_2646449ddba5cb": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "da42d26f-799c-4b5c-a4bd-2ae662f4e3f0",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Viet Phung <vietphung@everfit.io>"
+    }
+  }
+}
