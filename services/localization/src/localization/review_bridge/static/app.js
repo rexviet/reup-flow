@@ -139,9 +139,10 @@ function jobKey() {
 function draftKey() {
   return `review-draft:${project.aweme_id}:g${project.generation}`;
 }
-// Unsaved edits survive a lost session, a reload or a closed tab.
+// Unsaved edits survive a lost session, a reload or a closed tab; only projects with their own
+// subtitle track keep drafts, voice projects behave as before.
 function persistDrafts() {
-  if (!project) return;
+  if (project?.caption_mode !== 'source_sub') return;
   if (!edits.size && !subEdits.size) localStorage.removeItem(draftKey());
   else
     localStorage.setItem(
@@ -150,7 +151,7 @@ function persistDrafts() {
     );
 }
 function restoreDrafts() {
-  if (edits.size || subEdits.size) return;
+  if (project.caption_mode !== 'source_sub' || edits.size || subEdits.size) return;
   try {
     const saved = JSON.parse(localStorage.getItem(draftKey()) || 'null');
     for (const [id, v] of saved?.edits || []) edits.set(id, v);
