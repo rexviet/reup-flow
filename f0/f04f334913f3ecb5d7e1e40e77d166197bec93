@@ -1,0 +1,168 @@
+services/downloader/src/dashboard/dashboard.stage.ts
+  s_2646449ddba5cb::t_42f5833188b3ed 129-131
+  s_2646449ddba5cb::t_6f3bbd67e03c64 1,125-128,132-150,186,229-230,289-294,297
+services/downloader/test/dashboard/attention.notifier.sub-track.spec.ts
+  s_2646449ddba5cb::t_a5fccfe00cb1e1 1-189,191
+  s_2646449ddba5cb::t_0b35e6e7f1dd81 190,192-201
+services/downloader/test/dashboard/dashboard.stage.spec.ts
+  s_2646449ddba5cb::t_090d6bdda64259 71-104,109,120,125,130,302
+  s_2646449ddba5cb::t_723f907e0b49c9 105-108,110-119,121-124,126-129,131-133,301,303-307
+.env.example
+  s_2646449ddba5cb::t_7d6a56902060d7 28-35
+.env.lite.example
+  s_2646449ddba5cb::t_2cabb448b78c28 53-63
+.eslintrc.json
+  s_2646449ddba5cb::t_b85a0f049e8f1e 54-55
+docker-compose.yml
+  s_2646449ddba5cb::t_ef4de8b41b0eeb 67-73
+docs/admin-dashboard.md
+  s_2646449ddba5cb::t_fa6127fb862641 8-11,15,34,58,60-101,112-114,118-152
+scripts/apply-migrations.sh
+  s_2646449ddba5cb::t_a6a714e60b86c0 37
+scripts/migration-evidence.sql
+  s_2646449ddba5cb::t_d1ab5747509a80 188-196
+scripts/tests/apply-migrations.test.sh
+  s_2646449ddba5cb::t_d43b765a29ad0e 13,15,29-32,48,50,52
+services/downloader/migrations/261206-notifications.down.sql
+  s_2646449ddba5cb::t_d9f273f902596e 1-13
+services/downloader/migrations/261206-notifications.sql
+  s_2646449ddba5cb::t_350c0f476e768a 1-43
+services/downloader/src/app.module.ts
+  s_2646449ddba5cb::t_6c819f3d0e883c 21,66
+services/downloader/src/config/env.ts
+  s_2646449ddba5cb::t_6a7267aa725d5b 178-193
+services/downloader/src/dashboard/attention.notifier.ts
+  s_2646449ddba5cb::t_ca8a05ddae9c52 1-148
+services/downloader/src/dashboard/dashboard.module.ts
+  s_2646449ddba5cb::t_ac0b55161a1d63 21-24,32,59-65
+services/downloader/src/dashboard/dashboard.repository.ts
+  s_2646449ddba5cb::t_3e3040f1e47fe2 173-174,407,420
+services/downloader/src/dashboard/dashboard.service.ts
+  s_2646449ddba5cb::t_bf2d3ad8c2139d 246,266-269,305
+services/downloader/src/dashboard/intake.repository.ts
+  s_2646449ddba5cb::t_e35753d7d42b3f 83-112
+services/downloader/src/dashboard/profiles.controller.ts
+  s_2646449ddba5cb::t_b7fb047f7ab5ac 7,9-13,16-25,34-40
+services/downloader/src/db/follow.repository.ts
+  s_2646449ddba5cb::t_df15f2be601244 1-62
+services/downloader/src/db/schema.ts
+  s_2646449ddba5cb::t_55928df4c3d827 49-52,605-641,645
+services/downloader/src/jobs/jobs.schemas.ts
+  s_2646449ddba5cb::t_c300e72fbc605f 32-37
+services/downloader/src/lanes/channel-follow.lane.ts
+  s_2646449ddba5cb::t_96601f8aee34a9 1-170
+services/downloader/src/lanes/lane.runner.ts
+  s_2646449ddba5cb::t_11a424dfdcb6c5 245-253
+services/downloader/src/lanes/lanes.module.ts
+  s_2646449ddba5cb::t_6d49a17bab103f 13-16,24-48,69-70,149-155,158,179-181,186-187
+services/downloader/src/notifications/notifiable.ts
+  s_2646449ddba5cb::t_43d53a3a6b9ec2 1-27
+services/downloader/src/notifications/notifications.controller.ts
+  s_2646449ddba5cb::t_f96b532989f919 1-33
+services/downloader/src/notifications/notifications.module.ts
+  s_2646449ddba5cb::t_2e6e9648f69c2c 1-24
+services/downloader/src/notifications/notifications.repository.ts
+  s_2646449ddba5cb::t_5dc9fd4a9976f3 1-181
+services/downloader/src/notifications/notifications.schemas.ts
+  s_2646449ddba5cb::t_edc30a5ab3f716 1-42
+services/downloader/src/notifications/notifications.service.ts
+  s_2646449ddba5cb::t_9cea00cec9a73b 1-121
+services/downloader/src/workspace/workspace.steps.ts
+  s_2646449ddba5cb::t_53ee17e17fd4b0 7-11,23,26,28,32
+services/downloader/test/architecture/http-lane-boundary.spec.ts
+  s_2646449ddba5cb::t_73b6c77f693938 135,232-233
+services/downloader/test/dashboard/attention.notifier.dashboard.spec.ts
+  s_2646449ddba5cb::t_b0427e5f7453fa 1-65
+services/downloader/test/dashboard/attention.notifier.spec.ts
+  s_2646449ddba5cb::t_2b9ba96116dc25 1-479
+services/downloader/test/dashboard/dashboard.repository.spec.ts
+  s_2646449ddba5cb::t_23ec796172799d 213-219
+services/downloader/test/dashboard/dashboard.service.spec.ts
+  s_2646449ddba5cb::t_bac0627d8e765a 242-257,264-266,276
+services/downloader/test/dashboard/profiles.controller.e2e-spec.ts
+  s_2646449ddba5cb::t_4ec4a74407f6a3 79,101-146
+services/downloader/test/db/schema-migration.spec.ts
+  s_2646449ddba5cb::t_5d51ffc5974363 12-15,23,35,43-44,48-52,72,75-92,98-104,117,131,136-155,159,170,186,200-202,209,219-220,223,226,237-238,242,248-270,285,297-298,304-306,308-310,315-367,373-375,380-382,384,391,402,411-412,415,417,420-425
+services/downloader/test/env.spec.ts
+  s_2646449ddba5cb::t_1701dde251c11d 407-444
+services/downloader/test/lanes/channel-follow.lane.spec.ts
+  s_2646449ddba5cb::t_97493509561239 1-429
+services/downloader/test/lanes/channel-follow.wiring.spec.ts
+  s_2646449ddba5cb::t_991ee8f56ab979 1-34
+services/downloader/test/lanes/lanes.module.spec.ts
+  s_2646449ddba5cb::t_bf4c06e22c9f0b 26,109-116,120,155
+services/downloader/test/mutations/phase-04.sh
+  s_2646449ddba5cb::t_9301c89719b255 605,614-615,620,625
+services/downloader/test/notifications/notifications.controller.e2e-spec.ts
+  s_2646449ddba5cb::t_b022a3e9fe8113 1-190
+services/downloader/test/notifications/notifications.repository.spec.ts
+  s_2646449ddba5cb::t_6e2edf24e9f243 1-366
+services/downloader/test/notifications/notifications.service.spec.ts
+  s_2646449ddba5cb::t_8a7f1d34672fc8 1-75
+services/downloader/test/support/db.ts
+  s_2646449ddba5cb::t_35f8fa752b6f83 35,153-154
+services/downloader/test/support/fixed-env.ts
+  s_2646449ddba5cb::t_7086552583e78a 24-27
+services/downloader/test/workspace/workspace.steps.spec.ts
+  s_2646449ddba5cb::t_948062d8fc95e7 14-18,43,45,47,54,102
+services/web/eslint.config.js
+  s_2646449ddba5cb::t_fc6af4effe4550 30
+services/web/src/App.test.tsx
+  s_2646449ddba5cb::t_cbc8ed7dc3cd74 5,14,59-67,71,75-77,85-109
+services/web/src/App.tsx
+  s_2646449ddba5cb::t_e36ccb90e53dee 6,12-18,20-23,28,35,42-43,51
+services/web/src/api/client.test.ts
+  s_2646449ddba5cb::t_eb86871656c6b2 26-29,299-332
+services/web/src/api/client.ts
+  s_2646449ddba5cb::t_0c52cbb4956260 26,189-202,255-261
+services/web/src/api/types.ts
+  s_2646449ddba5cb::t_cb82cca128f6d1 159-160,175-201
+services/web/src/components/AppShell.test.tsx
+  s_2646449ddba5cb::t_7a9cc00a18824f 6,8-10,12-19,23,25-26,30-31
+services/web/src/components/AppShell.tsx
+  s_2646449ddba5cb::t_711440d62d0e6e 14-15,21,25
+services/web/src/components/Icon.tsx
+  s_2646449ddba5cb::t_29d9a81ef1295c 25
+services/web/src/dashboard/ChannelsPanel.test.tsx
+  s_2646449ddba5cb::t_fae46b2ee0d65b 1-143
+services/web/src/dashboard/ChannelsPanel.tsx
+  s_2646449ddba5cb::t_383daad2d7b896 1-2,16-17,20-23,26-41,115-170
+services/web/src/dashboard/DashboardPage.test.tsx
+  s_2646449ddba5cb::t_5c4eb93ee57d54 7,20,396,399,433,442,444-457,459
+services/web/src/dashboard/DashboardPage.tsx
+  s_2646449ddba5cb::t_757da6f3b54d50 2,5,13,29-30,53,111,151
+services/web/src/dashboard/test-fixtures.ts
+  s_2646449ddba5cb::t_650a0209278e03 5,73
+services/web/src/notifications/NotificationRow.tsx
+  s_2646449ddba5cb::t_919ebfdf35504c 1-41
+services/web/src/notifications/NotificationsCard.test.tsx
+  s_2646449ddba5cb::t_1525f8e138d6aa 1-188
+services/web/src/notifications/NotificationsCard.tsx
+  s_2646449ddba5cb::t_25d20297074e23 1-4,6,8-20,22,24-44,46-49,51-55,58-79
+services/web/src/notifications/NotificationsPage.test.tsx
+  s_2646449ddba5cb::t_03999d664386d9 1-194
+services/web/src/notifications/NotificationsPage.tsx
+  s_2646449ddba5cb::t_f9122e176300d1 1-24
+services/web/src/notifications/fake-notifications-server.ts
+  s_2646449ddba5cb::t_28c6360d753163 1-190
+services/web/src/notifications/open-notification.ts
+  s_2646449ddba5cb::t_1901844b71e297 1-49
+services/web/src/notifications/useNotifications.ts
+  s_2646449ddba5cb::t_5d40c7d18cab4a 1-186
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "f0f04f334913f3ecb5d7e1e40e77d166197bec93",
+  "prompts": {},
+  "sessions": {
+    "s_2646449ddba5cb": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "da42d26f-799c-4b5c-a4bd-2ae662f4e3f0",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Viet Phung <vietphung@everfit.io>"
+    }
+  }
+}
