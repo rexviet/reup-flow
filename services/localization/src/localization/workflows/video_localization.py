@@ -6,8 +6,8 @@ Any change to the ORDER of the commands this workflow issues must be guarded wit
 `workflow.patched("<name>")`, or a run that is already in flight breaks on replay.
 """
 
-from collections.abc import Callable
 import math
+from collections.abc import Callable
 from datetime import timedelta
 
 from pydantic_ai.exceptions import AgentRunError
@@ -274,6 +274,13 @@ ASSEMBLE_AUDIO = dict(
     heartbeat_timeout=timedelta(minutes=2),
     retry_policy=_retry(3, 10, 120),
 )
+
+
+def transcribe_options(duration_ms: int) -> dict:
+    """`TRANSCRIBE`, with room for a long video: a 36-minute one ran past 30 minutes on
+    every attempt. Each attempt may take three times the video's length."""
+    minutes = max(30, math.ceil(3 * duration_ms / 60_000))
+    return {**TRANSCRIBE, "start_to_close_timeout": timedelta(minutes=minutes)}
 
 
 def assemble_audio_options(duration_ms: int) -> dict:
@@ -712,7 +719,7 @@ class VideoLocalizationWorkflow:
                     "transcribe",
                     args=[spec, prep.ingest.vocals_key],
                     result_type=Transcript,
-                    **TRANSCRIBE,
+                    **transcribe_options(prep.ingest.duration_ms),
                 )
 
             transcript = await self._settle(start(), start, spec)
@@ -819,7 +826,10 @@ class VideoLocalizationWorkflow:
             ingest = await self._ingest(spec)
         # 2a and 2b are independent; both are started before either is awaited.
         transcribing = workflow.start_activity(
-            "transcribe", args=[spec, ingest.vocals_key], result_type=Transcript, **TRANSCRIBE
+            "transcribe",
+            args=[spec, ingest.vocals_key],
+            result_type=Transcript,
+            **transcribe_options(ingest.duration_ms),
         )
         detecting = workflow.start_activity(
             "detect_subtitles", spec, result_type=SubtitleTrack, **DETECT_SUBTITLES
@@ -831,7 +841,7 @@ class VideoLocalizationWorkflow:
                     "transcribe",
                     args=[spec, ingest.vocals_key],
                     result_type=Transcript,
-                    **TRANSCRIBE,
+                    **transcribe_options(ingest.duration_ms),
                 ),
             ),
             "detect": (

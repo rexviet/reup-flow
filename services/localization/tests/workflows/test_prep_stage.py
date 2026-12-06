@@ -1302,3 +1302,12 @@ async def test_a_collection_without_images_looks_for_no_watermark(
     assert fakes.calls["detect_watermarks"] == 0
     assert result.prep.subtitles.watermarks == ()
     assert "detect_watermarks" not in [n for n, _ in await _scheduled(handle)]
+
+
+def test_a_long_video_gets_three_times_its_length_to_be_transcribed():
+    from datetime import timedelta
+
+    from localization.workflows.video_localization import transcribe_options
+
+    assert transcribe_options(3 * 60_000)["start_to_close_timeout"] == timedelta(minutes=30)
+    assert transcribe_options(36 * 60_000)["start_to_close_timeout"] == timedelta(minutes=108)

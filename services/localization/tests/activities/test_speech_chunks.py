@@ -192,10 +192,71 @@ async def test_language_metadata_and_legacy_transcripts_reach_localizer_ports():
 
     class Store:
         def get_bytes(self, key, *, produced_by):
-            return json.dumps({'language': None, 'duration_ms': 4000, 'words': [], 'segments': [
-                {'id': 7, 'start_ms': 0, 'end_ms': 1000, 'text': '안녕', 'language': 'ko'},
-                {'id': 8, 'start_ms': 2000, 'end_ms': 3000, 'text': '你好'},
-            ]}).encode()
+            return json.dumps(
+                {
+                    "language": None,
+                    "duration_ms": 4000,
+                    "words": [],
+                    "segments": [
+                        {"id": 7, "start_ms": 0, "end_ms": 1000, "text": "안녕", "language": "ko"},
+                        {"id": 8, "start_ms": 2000, "end_ms": 3000, "text": "你好"},
+                    ],
+                }
+            ).encode()
 
-    segments = await StorePorts(Store(), None).segments('work/7001/r0/transcript.json')
-    assert [(s.id, s.language) for s in segments] == [(0, 'ko'), (1, None)]
+    segments = await StorePorts(Store(), None).segments("work/7001/r0/transcript.json")
+    assert [(s.id, s.language) for s in segments] == [(0, "ko"), (1, None)]
+
+
+class _DictStore:
+    def __init__(self):
+        self.objects = {}
+
+    def exists(self, key):
+        return key in self.objects
+
+    def get_bytes(self, key, *, produced_by):
+        return self.objects[key]
+
+    def put_bytes(self, key, body, *, content_type):
+        self.objects[key] = body
+
+
+async def test_a_retry_reads_only_the_chunks_the_last_attempt_did_not_finish(monkeypatch):
+    monkeypatch.setattr(
+        speech_chunks,
+        "speech_spans",
+        lambda pcm: [{"start": 16000, "end": 32000}, {"start": 160000, "end": 176000}],
+    )
+    monkeypatch.setattr(transcribe_module, "CHUNK_RETRY_SECONDS", 0)
+
+    def doc(text):
+        return TranscriptDocument(
+            language="zh",
+            duration_ms=1400,
+            segments=(SttSegment(id=0, start_ms=0, end_ms=1400, text=text),),
+            words=(SttWord(text=text, start_ms=100, end_ms=700),),
+        )
+
+    # Distinct samples, so the two chunks' audio (and keys) differ.
+    out = io.BytesIO()
+    with wave.open(out, "wb") as f:
+        f.setnchannels(1)
+        f.setsampwidth(2)
+        f.setframerate(16000)
+        f.writeframes(bytes(i % 251 for i in range(30 * 32000)))
+    audio = out.getvalue()
+    store = _DictStore()
+    activity = TranscribeActivity(store, AsyncMock(), chunked=True)
+    cache = lambda audio: f"work/1/stt-chunk-{hash(audio)}.json"  # noqa: E731
+    # The first attempt reads chunk 0, then is cut off on chunk 1.
+    activity._stt.transcribe.side_effect = [doc("你好"), RuntimeError("timed out")]
+    with pytest.raises(RuntimeError):
+        await activity._transcribe_chunks(audio, cache)
+    assert len(store.objects) == 1
+    # The next asks only for chunk 1.
+    activity._stt.transcribe.reset_mock(side_effect=True)
+    activity._stt.transcribe.side_effect = [doc("再见")]
+    result = await activity._transcribe_chunks(audio, cache)
+    assert activity._stt.transcribe.await_count == 1
+    assert [s.text for s in result.segments] == ["你好", "再见"]

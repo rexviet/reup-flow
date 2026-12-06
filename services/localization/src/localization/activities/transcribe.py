@@ -1,11 +1,13 @@
 """Step 2a: speech to text on the isolated vocals, regrouped by silence."""
 
 import asyncio
+import hashlib
 import io
 import re
 import tempfile
 import wave
 from collections import Counter
+from collections.abc import Callable
 from pathlib import Path
 
 from temporalio import activity
@@ -259,6 +261,16 @@ def _for_stt(stem: bytes) -> bytes:
         return converted.read_bytes()
 
 
+# Where one chunk's transcript is kept, by the chunk's audio: a long video's chunks take
+# minutes each, and an attempt cut off by its timeout keeps the ones it finished, so the
+# next attempt asks only for the rest.
+ChunkCache = Callable[[bytes], str]
+
+
+def _chunk_key(spec: LocalizationInput, audio: bytes) -> str:
+    return work_key_for(spec, 0, f"stt-chunk-{hashlib.sha256(audio).hexdigest()}.json")
+
+
 class TranscribeActivity:
     def __init__(self, store: ObjectStore, stt: SttProvider, *, chunked: bool = False) -> None:
         self._store = store
@@ -274,7 +286,7 @@ class TranscribeActivity:
         with provider_errors():
             audio = await run_blocking(_for_stt, stem)
             doc = (
-                await self._transcribe_chunks(audio)
+                await self._transcribe_chunks(audio, lambda chunk: _chunk_key(spec, chunk))
                 if self._chunked
                 else regroup(await self._stt.transcribe(audio, filename="vocals.wav"))
             )
@@ -282,10 +294,19 @@ class TranscribeActivity:
         await asyncio.to_thread(put_json, self._store, key, doc)
         return Transcript(transcript_key=key, segment_count=len(doc.segments))
 
-    async def _transcribe_chunk(self, audio: bytes, index: int) -> TranscriptDocument:
+    async def _transcribe_chunk(
+        self, audio: bytes, index: int, cache: ChunkCache | None = None
+    ) -> TranscriptDocument:
+        key = cache(audio) if cache else None
+        if key and await asyncio.to_thread(self._store.exists, key):
+            body = await asyncio.to_thread(self._store.get_bytes, key, produced_by="transcribe")
+            return TranscriptDocument.model_validate_json(body)
         for attempt in range(1, CHUNK_ATTEMPTS + 1):
             try:
-                return await self._stt.transcribe(audio, filename=f"chunk-{index}.wav")
+                doc = await self._stt.transcribe(audio, filename=f"chunk-{index}.wav")
+                if key:
+                    await asyncio.to_thread(put_json, self._store, key, doc)
+                return doc
             except TransientProviderError as error:
                 if attempt == CHUNK_ATTEMPTS:
                     raise
@@ -298,7 +319,9 @@ class TranscribeActivity:
                 )
                 await asyncio.sleep(CHUNK_RETRY_SECONDS)
 
-    async def _read_chunks(self, chunks) -> list[TranscriptDocument]:
+    async def _read_chunks(
+        self, chunks, cache: ChunkCache | None = None
+    ) -> list[TranscriptDocument]:
         """Every chunk's transcript, in order. A chunk the provider keeps failing on is asked
         again in the language the readable chunks share; if that fails too, so does the
         activity: dropping it would silently cut lines out of a video."""
@@ -307,7 +330,7 @@ class TranscribeActivity:
         unreadable = 0
         for index, chunk in enumerate(chunks):
             try:
-                docs.append(regroup(await self._transcribe_chunk(chunk.audio, index)))
+                docs.append(regroup(await self._transcribe_chunk(chunk.audio, index, cache)))
             except TransientProviderError as error:
                 first_error = first_error or error
                 unreadable += 1
@@ -332,14 +355,16 @@ class TranscribeActivity:
                 )
         return docs
 
-    async def _transcribe_chunks(self, audio: bytes) -> TranscriptDocument:
+    async def _transcribe_chunks(
+        self, audio: bytes, cache: ChunkCache | None = None
+    ) -> TranscriptDocument:
         from localization.activities.speech_chunks import split_speech
 
         chunks = await run_blocking(split_speech, audio)
         with wave.open(io.BytesIO(audio)) as wav:
             duration = round(wav.getnframes() / wav.getframerate() * 1000)
         segments, words, languages = [], [], set()
-        for chunk, doc in zip(chunks, await self._read_chunks(chunks), strict=True):
+        for chunk, doc in zip(chunks, await self._read_chunks(chunks, cache), strict=True):
             if doc.language:
                 languages.add(doc.language)
             for segment in doc.segments:
