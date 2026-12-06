@@ -1,4 +1,5 @@
 import base64
+import logging
 import json
 import re
 
@@ -7,7 +8,11 @@ from pydantic import BaseModel, ValidationError
 
 from localization.config import BBoxFormat, Settings
 from localization.contracts.geometry import BBox
-from localization.contracts.source_evidence import SubtitleReading, SubtitleReadings
+from localization.contracts.source_evidence import (
+    MAX_READ_FRAMES,
+    SubtitleReading,
+    SubtitleReadings,
+)
 from localization.providers.base import OpenAICompatClient
 from localization.providers.bbox import normalize_bbox
 from localization.providers.errors import (
@@ -94,10 +99,10 @@ def _mime(image: bytes) -> str:
 async def read_timestamped(
     chat: VisionChat, samples: list[tuple[int, bytes]], prompt: str, schema=SubtitleReadings
 ):
-    """Asks `chat` to read one to eight timestamped frames; the answer must hold exactly
-    one reading per frame, in the order sent."""
-    if not 1 <= len(samples) <= 8:
-        raise ValueError("source reading requires one to eight samples")
+    """Asks `chat` to read one to MAX_READ_FRAMES timestamped frames; the answer must hold
+    exactly one reading per frame, in the order sent."""
+    if not 1 <= len(samples) <= MAX_READ_FRAMES:
+        raise ValueError(f"source reading requires one to {MAX_READ_FRAMES} samples")
     content = [{"type": "text", "text": prompt}]
     for time_ms, frame in samples:
         content.extend(
@@ -135,13 +140,23 @@ class SubtitleReader:
     def model_id(self) -> str:
         return self._chat.model_id
 
+    @property
+    def frames_per_read(self) -> int:
+        return self._chat.frames_per_read
+
     async def read_subtitles(self, samples: list[tuple[int, bytes]]) -> SubtitleReadings:
         return await read_timestamped(self._chat, samples, SUBTITLES_PROMPT)
 
     @classmethod
-    def from_settings(
-        cls, settings: Settings, http: httpx.AsyncClient | None = None
-    ) -> "SubtitleReader":
+    def from_settings(cls, settings: Settings, http: httpx.AsyncClient | None = None):
+        """The reader `SUBTITLE_READER` names: one chat service, or RapidOCR on the host
+        with muse2api for the frames it is unsure of (`hybrid`)."""
+        logging.getLogger(__name__).info("subtitle reader: %s", settings.subtitle_reader)
+        if settings.subtitle_reader == "hybrid":
+            # Imported here: host_ocr builds on this module.
+            from localization.providers.host_ocr import HybridSubtitleReader
+
+            return HybridSubtitleReader.from_settings(settings, http)
         return cls(subtitle_chat_from_settings(settings, http))
 
 

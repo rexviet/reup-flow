@@ -48,6 +48,21 @@ module.exports = {
       time: true,
     },
     {
+      // Reads subtitle frames with RapidOCR on this Mac's CPU for the hybrid subtitle reader
+      // (SUBTITLE_READER=hybrid in the agents container, which calls it on HOST_OCR_URL). It
+      // must be running whenever that reader is on, or subtitle reads retry until it is.
+      // Needs scripts/setup-host-ocr.sh to have been run once.
+      name: 'reup-host-ocr',
+      script: 'scripts/host-ocr-server.py',
+      interpreter: `${__dirname}/services/localization/.host-ocr/env/bin/python`,
+      cwd: __dirname,
+      autorestart: true,
+      min_uptime: '20s',
+      max_restarts: 10,
+      restart_delay: 5000,
+      time: true,
+    },
+    {
       // Opens HyperFrames Studio for each project that becomes ready for review.
       name: 'reup-review-auto-open',
       script: 'scripts/review-auto-open.mjs',

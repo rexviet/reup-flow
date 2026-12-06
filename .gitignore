@@ -13,6 +13,8 @@ dist/
 
 # Demucs for the host ingest worker (scripts/setup-host-demucs.sh): its Python, weights and command.
 services/localization/.host-demucs/
+# RapidOCR for the host OCR server (scripts/setup-host-ocr.sh).
+services/localization/.host-ocr/
 
 # Agent scratch notes -- internal, and this tree feeds a public fork.
 .claude/agent-memory/

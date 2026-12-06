@@ -239,8 +239,9 @@ describe("docker-compose.yml localization infra", () => {
       "REVIEWER_MODEL",
       "OCR_MODEL",
       "OCR_BBOX_FORMAT",
-      // Who reads the dialogue subtitles: muse2api (its API key only) or OpenRouter.
-      "SUBTITLE_READER", "MUSE2API_BASE_URL", "MUSE2API_API_KEY", "MUSE2API_MODEL", "MUSE2API_CONCURRENCY",
+      // Who reads the dialogue subtitles: RapidOCR on the host with muse2api (its API key
+      // only), muse2api alone, or OpenRouter.
+      "SUBTITLE_READER", "HOST_OCR_URL", "HOST_OCR_MIN_SCORE", "MUSE2API_BASE_URL", "MUSE2API_API_KEY", "MUSE2API_MODEL", "MUSE2API_CONCURRENCY",
       "VOICESTUDIO_URL",
       "VOICESTUDIO_API_KEY",
       "VOICESTUDIO_ALLOW_PRIVATE_HTTP_CIDRS",

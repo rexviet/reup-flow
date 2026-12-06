@@ -33,7 +33,7 @@ ReasoningMode = Literal["off", "default"]
 # (VoiceStudio STT and TTS, the Localizer, the Dubber, the Jev review). `vbee`:
 # VbeeDubbingWorkflow (Vbee STT that answers in Vietnamese, and Vbee's cloned voice).
 Pipeline = Literal["voicestudio", "vbee"]
-SubtitleReaderKind = Literal["openrouter", "muse"]
+SubtitleReaderKind = Literal["openrouter", "muse", "hybrid"]
 
 
 def default_caption_font(module_path: Path) -> Path:
@@ -118,8 +118,16 @@ class Settings(BaseSettings):
     # Which service reads the dialogue subtitle burned into the frames (the whole
     # subtitle band, and again around each line for the Localizer). `openrouter` asks
     # OCR_MODEL; `muse` asks muse2api, the muse.ai web chat behind an OpenAI-compatible
-    # API. Finding the subtitle band and reading lyrics stay on OCR_MODEL.
+    # API; `hybrid` reads every frame with RapidOCR on the host (HOST_OCR_URL) and asks
+    # muse2api only about the frames it is unsure of (a line in the subtitle rows scored
+    # under HOST_OCR_MIN_SCORE). Finding the subtitle band and reading lyrics stay on
+    # OCR_MODEL.
     subtitle_reader: SubtitleReaderKind = "openrouter"
+    # The host OCR server (scripts/host-ocr-server.py, pm2 `reup-host-ocr`). Docker
+    # Desktop's host.docker.internal reaches the Mac's loopback; it never leaves the machine.
+    host_ocr_url: str = "http://host.docker.internal:18620"
+    host_ocr_min_score: float = Field(default=0.9, ge=0.0, le=1.0)
+    host_ocr_timeout_seconds: float = Field(default=300.0, gt=0.0, le=1800.0)
     # muse2api: a Compose service name over plain http is accepted (see
     # `check_endpoint_url`). Each muse.ai account answers one request at a time, so
     # requests queue in the worker, MUSE2API_CONCURRENCY at once; the timeout bounds one
@@ -155,7 +163,7 @@ class Settings(BaseSettings):
     # the host, one video at a time.
     watermark_threads: Concurrency = 4
     llm_concurrency: Concurrency = 8
-    io_concurrency: Concurrency = 2
+    io_concurrency: Concurrency = 8
     voice_check_concurrency: Concurrency = 2
     max_open_workflows: Concurrency = 5
     outbox_max_attempts: Concurrency = 5
@@ -242,9 +250,13 @@ class Settings(BaseSettings):
             check_endpoint_url("VOICESTUDIO_URL", self.voicestudio_url, cidrs)
         check_endpoint_url("OPENROUTER_BASE_URL", self.openrouter_base_url, cidrs)
         check_endpoint_url("VBEE_BASE_URL", self.vbee_base_url, cidrs)
-        if self.subtitle_reader == "muse":
+        if self.subtitle_reader in ("muse", "hybrid"):
             check_endpoint_url(
                 "MUSE2API_BASE_URL", self.muse2api_base_url, cidrs, allow_service_name=True
+            )
+        if self.subtitle_reader == "hybrid":
+            check_endpoint_url(
+                "HOST_OCR_URL", self.host_ocr_url, cidrs, allow_service_name=True
             )
 
 
@@ -256,7 +268,8 @@ def check_endpoint_url(
     the wire in the clear. Anything else refuses to start.
 
     `allow_service_name` also accepts a bare one-label hostname (`muse2api`): a Compose
-    service, which resolves only on the stack's own network, never across the internet."""
+    service, which resolves only on the stack's own network, never across the internet;
+    and `host.docker.internal`, Docker Desktop's name for the host's own loopback."""
     parts = urlsplit(url)
     if parts.username is not None or parts.password is not None:
         raise ConfigError(f"{name} must not embed credentials")
@@ -265,7 +278,9 @@ def check_endpoint_url(
         raise ConfigError(f"{name} must be an http(s) URL with a host")
     if parts.scheme == "https":
         return
-    if allow_service_name and "." not in host and ":" not in host:
+    if allow_service_name and (
+        ("." not in host and ":" not in host) or host == "host.docker.internal"
+    ):
         return
     try:
         address = ipaddress.ip_address(host)

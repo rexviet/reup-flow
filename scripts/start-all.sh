@@ -12,6 +12,8 @@
 #           reup-voice-worker      the stt and tts queues, next to VoiceStudio
 #           reup-ingest-worker     the ingest queue: Demucs on the GPU (run
 #                                  scripts/setup-host-demucs.sh once first)
+#           reup-host-ocr          RapidOCR for the hybrid subtitle reader (run
+#                                  scripts/setup-host-ocr.sh once first)
 #           reup-review-auto-open  opens HyperFrames Studio for each ready project
 #           reup-review-worker     final renders of approved projects, review scans,
 #                                  dashboard "open Studio" requests and the heartbeat
@@ -53,7 +55,7 @@ die() { echo "error: $*" >&2; exit 1; }
 # Postgres, Redis, Temporal and MinIO through `depends_on`.
 SERVICES=(localization-starter worker-agents worker-media review-bridge)
 DC=(docker compose --profile review)
-HOST_APPS=(reup-voice-worker reup-ingest-worker reup-review-auto-open reup-review-worker)
+HOST_APPS=(reup-voice-worker reup-ingest-worker reup-host-ocr reup-review-auto-open reup-review-worker)
 VOICESTUDIO_URL=http://127.0.0.1:3900/.well-known/voicestudio-speech
 LAUNCH_AGENT=com.reup-flow.review-auto-open
 
