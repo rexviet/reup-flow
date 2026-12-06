@@ -145,6 +145,11 @@ class HybridSubtitleReader:
         self._min_score = min_score
 
     @property
+    def ocr(self) -> HostOcr:
+        """Reads whole frames too: lines with their boxes."""
+        return self._ocr
+
+    @property
     def model_id(self) -> str:
         return f"hybrid/rapidocr-3.10.0@{self._min_score}/marks-1+{self._muse.model_id}"
 

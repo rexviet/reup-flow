@@ -493,3 +493,98 @@ def test_a_reading_of_dashes_only_is_no_line() -> None:
         reading(3000, "一一我来了"),
     ]
     assert [text for *_, text in lines_from_readings(readings, 5000)] == ["一一我来了"]
+
+
+# --- the band, checked against what is heard ---------------------------------------------
+
+
+class Locator:
+    """The host OCR reading whole frames: `found` maps a time to (text, top, bottom)."""
+
+    def __init__(self, found=None) -> None:
+        self.found = found or {}
+        self.calls = 0
+
+    async def read(self, frames):
+        self.calls += 1
+        return [
+            {
+                "height": 1920,
+                "width": 1080,
+                "lines": [
+                    {"text": text, "score": 0.99, "box": [0, top, 1000, bottom]}
+                    for text, top, bottom in [self.found.get(i, ("", 0, 0))]
+                    if text
+                ],
+            }
+            for i, _ in enumerate(frames)
+        ]
+
+
+@pytest.fixture
+def any_frames(monkeypatch):
+    bands: list = []
+
+    def frame(video, time_ms, output, band=None):
+        bands.append(band)
+        return b"frame"
+
+    monkeypatch.setattr(module, "source_frame", frame)
+    return bands
+
+
+HEARD = (seg(0, 1000, 3000, "快徒儿快放手吧"), seg(1, 5000, 7000, "你以为在拍电影吗"))
+
+
+def run_checked(store, reader, locator):
+    activity = CompleteTranscriptActivity(store, reader, locator)
+    return ActivityEnvironment().run(
+        activity.complete_transcript,
+        SPEC,
+        Transcript(transcript_key=TRANSCRIPT_KEY, segment_count=2),
+        SubtitleTrack(subtitle_key=SUBTITLE_KEY, region=None),
+    )
+
+
+async def test_a_band_that_shows_what_is_heard_is_read_as_detected(review_store, any_frames):
+    put_inputs(review_store, HEARD, ())
+    reader = Reader(
+        text_at=timeline((1000, 3000, "快徒儿 快放手吧"), (5000, 7000, "你以为在拍电影吗"))
+    )
+    locator = Locator()
+    await run_checked(review_store, reader, locator)
+    assert locator.calls == 0
+    assert set(any_frames) == {(1450, 200)}
+
+
+async def test_a_band_that_does_not_show_what_is_heard_moves_to_where_it_is(
+    review_store, any_frames
+):
+    # The detected band holds a disclaimer that stays all video; the dialogue is higher up.
+    put_inputs(review_store, HEARD, ())
+    reader = Reader(text_at=lambda t: "剧情演绎 无不良引导")
+    locator = Locator({0: ("快徒儿快放手吧", 850, 918), 1: ("你以为在拍电影吗", 852, 920)})
+    await run_checked(review_store, reader, locator)
+    assert locator.calls == 1
+    probes, scans, whole = any_frames[:2], any_frames[2:4], any_frames[4:]
+    assert probes == [(1450, 200)] * 2 and scans == [None, None]
+    assert set(whole) == {(817, 136)}
+
+
+async def test_heard_words_found_nowhere_on_screen_leave_the_transcript_as_heard(
+    review_store, any_frames
+):
+    put_inputs(review_store, HEARD, ())
+    transcript = Transcript(transcript_key=TRANSCRIPT_KEY, segment_count=2)
+    result = await run_checked(review_store, Reader(text_at=lambda t: "剧情演绎"), Locator())
+    assert result == transcript
+    assert len(any_frames) == 4  # two probes in the band, two whole frames; nothing more
+
+
+async def test_speech_with_too_few_chinese_words_to_check_reads_the_band_as_detected(
+    review_store, any_frames
+):
+    put_inputs(review_store, (seg(0, 1000, 3000, "Hello there"), seg(1, 5000, 7000, "好")), ())
+    locator = Locator()
+    await run_checked(review_store, Reader(), locator)
+    assert locator.calls == 0

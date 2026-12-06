@@ -20,8 +20,10 @@ import difflib
 import hashlib
 import json
 import re
+import statistics
 import tempfile
 import unicodedata
+from collections import Counter
 from collections.abc import Sequence
 from pathlib import Path
 
@@ -86,6 +88,27 @@ SUBTITLE_LAG_MS = FULL_STEP_MS
 MIN_PIECE_MS = 300
 
 _NOT_TEXT = re.compile(r"[\W_]+")
+_HAN = re.compile(r"[\u4e00-\u9fff]")
+
+# Before the whole band is read, it is checked against what is heard: the first PROBES
+# segments heard with at least PROBE_MIN_HAN Chinese characters are looked for in the band,
+# a little into each (a subtitle shows 0.2-0.3 s after its words start). One of them found
+# there confirms the band. None found, the whole frame is scanned at the same moments and
+# the row where they are found is read instead (the band can be a disclaimer or a title
+# that stays on screen: one series showed its dialogue far above a footer disclaimer). Not
+# found anywhere, the screen cannot be trusted to show the dialogue and the transcript stays
+# as it was heard. Fewer than MIN_PROBES such segments (speech in another language) leave
+# the band as detected.
+PROBES = 6
+MIN_PROBES = 2
+PROBE_MIN_HAN = 2
+PROBE_INTO_MS = 600
+# A reading shows a heard segment when it shares at least this many of its Chinese
+# characters, and at least this share of them (speech-to-text mishears a few).
+SHOWS_MIN_SHARED = 2
+SHOWS_MIN_SHARE = 0.3
+# A line found by scanning the whole frame counts only at this confidence.
+SCAN_MIN_SCORE = 0.8
 
 
 def uncovered_spans(
@@ -120,6 +143,43 @@ def _no_words(text: str) -> bool:
 
 def _alike(a: str, b: str) -> float:
     return difflib.SequenceMatcher(None, _plain(a), _plain(b)).ratio()
+
+
+def _han(text: str) -> Counter:
+    return Counter(_HAN.findall(text))
+
+
+def shows(reading: str, heard: str) -> bool:
+    """Whether a reading of the screen shows the words of a heard segment."""
+    said = _han(heard)
+    shared = sum((said & _han(reading)).values())
+    return shared >= SHOWS_MIN_SHARED and shared >= SHOWS_MIN_SHARE * sum(said.values())
+
+
+def probe_segments(doc: TranscriptDocument) -> list[SttSegment]:
+    """The first heard segments the band is checked against (see PROBES)."""
+    heard = [
+        s
+        for s in doc.segments
+        if s.source == "speech"
+        and s.kind == "speech"
+        and len(_HAN.findall(s.text)) >= PROBE_MIN_HAN
+    ]
+    return heard[:PROBES]
+
+
+def probe_time(segment: SttSegment) -> int:
+    return segment.start_ms + min(PROBE_INTO_MS, (segment.end_ms - segment.start_ms) // 2)
+
+
+def band_of_rows(rows: Sequence[tuple[int, int]], frame_height: int) -> tuple[int, int]:
+    """The band (top, height) around the rows (top, bottom) a line was found on, padded as
+    `subtitle_band` pads a detected region."""
+    top = round(statistics.median(a for a, _ in rows))
+    bottom = round(statistics.median(b for _, b in rows))
+    padding = max(16, (bottom - top) // 2)
+    start = max(0, top - padding)
+    return (start, min(frame_height, bottom + padding) - start)
 
 
 def full_band_times(duration_ms: int) -> list[int]:
@@ -274,10 +334,13 @@ def with_screen_text(
 
 
 class CompleteTranscriptActivity:
-    def __init__(self, store: ObjectStore, reader) -> None:
-        """`reader` reads subtitles from frames (`VisionOcr.read_subtitles`)."""
+    def __init__(self, store: ObjectStore, reader, locator=None) -> None:
+        """`reader` reads subtitles from frames (`VisionOcr.read_subtitles`). `locator`
+        reads every line of a whole frame with its box (`HostOcr.read`); without one the
+        detected band is read unchecked."""
         self._store = store
         self._reader = reader
+        self._locator = locator
 
     @activity.defn(name="complete_transcript")
     async def complete_transcript(
@@ -295,6 +358,10 @@ class CompleteTranscriptActivity:
         band = subtitle_band(subs)
         if band is None:
             return transcript
+        if self._locator is not None:
+            band = await self._checked_band(spec, doc, subs, band)
+            if band is None:
+                return transcript
         duration = (
             subs.duration_ms or doc.duration_ms or max((c.end_ms for c in subs.cues), default=0)
         )
@@ -305,6 +372,52 @@ class CompleteTranscriptActivity:
         results = await self._read(spec, transcript, band, plans)
         readings = [r for result in results for r in result.readings]
         return await self._commit(spec, transcript, doc, lines_from_readings(readings, duration))
+
+    async def _checked_band(self, spec, doc, subs, band) -> tuple[int, int] | None:
+        """The band to read, checked against what is heard (see PROBES): the detected one,
+        the row the heard words were found on, or None when they are found nowhere."""
+        probes = probe_segments(doc)
+        if len(probes) < MIN_PROBES:
+            return band
+        times = [probe_time(s) for s in probes]
+        with provider_errors(), tempfile.TemporaryDirectory(prefix="subtitle-check-") as temp:
+            root = Path(temp)
+            video = root / "source.mp4"
+            async with background_heartbeat():
+                await run_blocking(download_source, self._store, source_video_key(spec), video)
+                samples = [
+                    (t, await run_blocking(source_frame, video, t, root / f"b{t}.jpg", band))
+                    for t in times
+                ]
+                read = await self._reader.read_subtitles(samples)
+                texts = {r.time_ms: r.text for r in read.readings}
+                if any(shows(texts.get(t, ""), s.text) for t, s in zip(times, probes, strict=True)):
+                    return band
+                frames = [
+                    await run_blocking(source_frame, video, t, root / f"f{t}.jpg") for t in times
+                ]
+                results = await self._locator.read(frames)
+        rows = []
+        for result, probe in zip(results, probes, strict=True):
+            scale = subs.height / max(1, result.get("height") or subs.height)
+            for line in result.get("lines") or ():
+                if line["score"] >= SCAN_MIN_SCORE and shows(line["text"], probe.text):
+                    rows.append((round(line["box"][1] * scale), round(line["box"][3] * scale)))
+        if not rows:
+            activity.logger.warning(
+                "the heard words are not on screen at %s: the transcript stays as heard", times
+            )
+            return None
+        found = band_of_rows(rows, subs.height)
+        activity.logger.warning(
+            "the detected subtitle band %s does not show the heard words; reading %s, "
+            "where %d of %d were found",
+            band,
+            found,
+            len(rows),
+            len(probes),
+        )
+        return found
 
     async def _read(self, spec, transcript, band, plans) -> list[SubtitleReadings]:
         """The readings of each (span, times) plan, in order: each read once, from the

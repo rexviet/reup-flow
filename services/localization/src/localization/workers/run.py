@@ -274,7 +274,11 @@ def queue_specs(
         ]
         agent_context = AgentContextActivities(settings.localizer_mode, settings.dubber_mode)
         source_evidence = SourceEvidenceActivity(store, providers.subtitles)
-        complete = CompleteTranscriptActivity(store, providers.subtitles)
+        # The hybrid reader's host OCR also finds where the dialogue is when the detected
+        # band does not show what is heard.
+        complete = CompleteTranscriptActivity(
+            store, providers.subtitles, getattr(providers.subtitles, "ocr", None)
+        )
         lyrics = ReadLyricsActivity(store, providers.ocr)
         singing = DetectSingingActivity(
             store,
