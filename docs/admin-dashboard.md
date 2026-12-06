@@ -161,6 +161,23 @@ quả giống nhau (SNR 98 đến 100 dB khi tắt dịch ngẫu nhiên).
   `reup-voice-worker`) và badge "Tách nhạc (GPU)" đỏ. Run bắt đầu trước khi có queue này vẫn gửi
   `ingest` sang queue `media`, nên container `worker-media` vẫn phục vụ `ingest` cho chúng.
 
+## Logo của phim mới
+
+Logo hoặc watermark chữ của kênh (ví dụ `亥时` ở góc trái) không phải lời thoại. Lời dặn
+"bỏ qua logo" trong prompt đọc phụ đề không đủ chắc, nên mỗi phim mới đi theo quy trình
+người dùng đã chốt ngày 2026-12-06:
+
+1. Khi bắt đầu một phim mới, ở tập 1, nhắn người dùng: "Chuẩn bị dịch phim mới [tên phim],
+   logo ở đâu?"
+2. Người dùng chụp màn hình tập đầu tiên và chỉ logo nằm ở đâu.
+3. Ghi chữ của logo và vị trí vào bảng dưới (hoặc vào hồ sơ riêng của phim, nếu có).
+4. Ở tất cả các tập của phim, chữ logo đó không được dịch, không hiện phụ đề và không lồng
+   tiếng. Câu chỉ có chữ logo thì xoá; câu có lời thật thì chỉ bỏ chữ logo rồi tạo lại giọng.
+
+| Phim / collection | Chữ logo | Vị trí |
+|---|---|---|
+| `亥时` (`5fa5b636-37f5-4344-a8d4-2da34ebfd32c`) | `亥时` (dịch nhầm thành "Giờ Hợi") | góc trên trái và góc dưới trái, chữ thư pháp mờ |
+
 ## Chạy tuần tự các video đang giữ
 
 Nếu cần duyệt thử một tập trước khi xử lý cả bộ, chỉ nhập tập thử vào `videos` và outbox.
