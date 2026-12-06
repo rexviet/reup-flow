@@ -6,6 +6,7 @@ import time
 from pathlib import Path
 
 import pytest
+from psycopg.rows import dict_row, tuple_row
 from psycopg.types.json import Jsonb
 from pydantic import ValidationError
 
@@ -21,8 +22,15 @@ from localization.review_worker.final_render import (
 )
 from localization.review_worker.version import REVIEW_PROTOCOL
 from localization.storage.object_store import project_head_key
+from tests.review_worker.conftest import RENDER_TABLES, worker_db
+from tests.support.scratch_db import add_channel_collection
 
 REV = "a" * 32
+
+
+@pytest.fixture
+def db():
+    yield from worker_db(*RENDER_TABLES)
 
 
 def ok_runner(content=b"mp4-bytes"):
@@ -122,6 +130,128 @@ def test_success_uploads_mp4_and_srt_for_the_approved_revision(db, cfg, project,
     expected = repo.read_asset(repo.manifest("7001", 1, revision).srt)
     assert repo.store.get_bytes(base + ".srt", produced_by="t") == expected
     assert not folder_seen[0].exists()
+
+
+def in_collection(db, aweme="7001", **settings) -> None:
+    db.admin.row_factory = tuple_row  # the helper reads rows by position
+    try:
+        collection = add_channel_collection(db.admin, "chan", **settings)
+    finally:
+        db.admin.row_factory = dict_row
+    db.admin.execute(
+        "INSERT INTO videos (aweme_id, sec_user_id, create_time, status, collection_id) "
+        "VALUES (%s, 'chan', now(), 'done', %s)",
+        (aweme, collection),
+    )
+
+
+def speed_runner(seen):
+    """The render writes `mp4-bytes`; the ffmpeg speed step (no `-o`) writes `sped` to its
+    last argument, after checking it reads the render's output."""
+
+    def runner(command, **kwargs):
+        seen.append(command)
+        if "-o" in command:
+            ok_runner()(command, **kwargs)
+            return
+        src = Path(command[command.index("-i") + 1])
+        assert src.read_bytes() == b"mp4-bytes"
+        assert kwargs["cancelled"] is not None and callable(kwargs["renew"])
+        Path(command[-1]).write_bytes(b"sped")
+
+    return runner
+
+
+def test_render_speed_uploads_the_sped_video_and_a_rescaled_srt(
+    db, cfg, project, cancelled, monkeypatch
+):
+    repo, revision = project
+    in_collection(db, render_speed_pct=150)
+    db.approve("7001", 1, revision)
+    conn = db.worker()
+    row = claim(conn, cfg)
+    monkeypatch.setattr(final_render.posters, "find_ffmpeg", lambda _: "/opt/ffmpeg")
+    posters_of = []
+    monkeypatch.setattr(
+        final_render, "_upload_poster", lambda store, video, key, work: posters_of.append(
+            video.read_bytes()
+        ),
+    )  # fmt: skip
+    seen: list[list[str]] = []
+    outcome = render_claimed(
+        row, conn=conn, store=repo.store, repo=repo, cfg=cfg, cancelled=cancelled,
+        runner=speed_runner(seen),
+    )  # fmt: skip
+    assert outcome == "rendered", db.render_row()["error"]
+    assert len(seen) == 2 and seen[1][0] == "/opt/ffmpeg"
+    assert "setpts=PTS/1.5,fps=25" in seen[1] and "atempo=1.5" in seen[1]
+    base = f"output/review/7001/g1/{revision}"
+    assert repo.store.get_bytes(base + ".mp4", produced_by="t") == b"sped"
+    assert posters_of == [b"sped"]
+    original = repo.read_asset(repo.manifest("7001", 1, revision).srt).decode()
+    uploaded = repo.store.get_bytes(base + ".srt", produced_by="t").decode()
+    assert uploaded == final_render.render_speed.rescale_srt(original, 150, 2000 * 100 // 150)
+    assert uploaded != original and "-->" in uploaded
+
+
+@pytest.mark.parametrize("pct", [None, 100])
+def test_no_render_speed_or_100_uploads_the_render_unchanged(db, cfg, project, cancelled, pct):
+    repo, revision = project
+    in_collection(db, render_speed_pct=pct)
+    db.approve("7001", 1, revision)
+    conn = db.worker()
+    row = claim(conn, cfg)
+    seen: list[list[str]] = []
+    outcome = render_claimed(
+        row, conn=conn, store=repo.store, repo=repo, cfg=cfg, cancelled=cancelled,
+        runner=speed_runner(seen),
+    )  # fmt: skip
+    base = f"output/review/7001/g1/{revision}"
+    assert outcome == "rendered" and len(seen) == 1
+    assert repo.store.get_bytes(base + ".mp4", produced_by="t") == b"mp4-bytes"
+    expected = repo.read_asset(repo.manifest("7001", 1, revision).srt)
+    assert repo.store.get_bytes(base + ".srt", produced_by="t") == expected
+
+
+def test_a_failed_speed_step_goes_through_the_render_retry(
+    db, cfg, project, cancelled, monkeypatch
+):
+    repo, revision = project
+    in_collection(db, render_speed_pct=200)
+    db.approve("7001", 1, revision)
+    conn = db.worker()
+    row = claim(conn, cfg)
+    monkeypatch.setattr(final_render.posters, "find_ffmpeg", lambda _: None)
+    outcome = render_claimed(
+        row, conn=conn, store=repo.store, repo=repo, cfg=cfg, cancelled=cancelled,
+        runner=ok_runner(),
+    )  # fmt: skip
+    after = db.render_row()
+    assert outcome == "queued" and after["state"] == "queued"
+    assert "ffmpeg" in after["error"]
+    assert not repo.store.exists(f"output/review/7001/g1/{revision}.mp4")
+
+
+def test_cancel_during_the_speed_step_requeues(db, cfg, project, cancelled, monkeypatch):
+    repo, revision = project
+    in_collection(db, render_speed_pct=150)
+    db.approve("7001", 1, revision)
+    conn = db.worker()
+    row = claim(conn, cfg)
+    monkeypatch.setattr(final_render.posters, "find_ffmpeg", lambda _: "/opt/ffmpeg")
+
+    def runner(command, **kwargs):
+        if "-o" in command:
+            ok_runner()(command, **kwargs)
+        else:
+            cancelled.set()
+            raise Cancelled()
+
+    outcome = render_claimed(
+        row, conn=conn, store=repo.store, repo=repo, cfg=cfg, cancelled=cancelled, runner=runner
+    )
+    assert outcome == "queued" and db.render_row()["attempts"] == 0
+    assert not repo.store.exists(f"output/review/7001/g1/{revision}.mp4")
 
 
 def test_head_changed_after_approval_fails_without_rendering(db, cfg, project, cancelled):

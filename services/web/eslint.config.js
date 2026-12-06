@@ -37,6 +37,8 @@ export default [
         Blob: 'readonly',
         MouseEvent: 'readonly',
         File: 'readonly',
+        FileList: 'readonly',
+        FormData: 'readonly',
         ImageBitmap: 'readonly',
         createImageBitmap: 'readonly',
         CanvasRenderingContext2D: 'readonly',

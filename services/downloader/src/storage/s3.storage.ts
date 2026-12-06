@@ -223,6 +223,15 @@ export class S3Storage implements Storage {
    * has finished, and listing errors propagate at once: a sweep that cannot see
    * or cannot reclaim must not report success.
    */
+  /**
+   * One authenticated read of the bucket, for the health page. ListMultipartUploads is
+   * granted to the downloader key on MinIO (without a prefix condition) and to an R2 token
+   * scoped to the bucket, so it proves both the endpoint and the credential.
+   */
+  async ping(): Promise<void> {
+    await this.client.send(new ListMultipartUploadsCommand({ Bucket: this.opts.bucket, MaxUploads: 1 }));
+  }
+
   async removeStaleTemp(olderThanMs: number): Promise<string[]> {
     const threshold = Math.max(olderThanMs, this.opts.staleUploadMs);
     const cutoff = this.now() - threshold;

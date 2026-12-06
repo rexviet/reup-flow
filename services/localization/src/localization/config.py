@@ -74,6 +74,8 @@ class Settings(BaseSettings):
     voicestudio_url: str | None = None
     voicestudio_allow_private_http_cidrs: str = "100.64.0.0/10"
     voicestudio_api_key: SecretStr | None = None
+    # The PIN of a VoiceStudio shared on the LAN: it refuses every request without it.
+    voicestudio_pin: SecretStr | None = None
     voice_provider: Provider = "voicestudio"
     voice_id: str | None = None
     voice_settings_json: str = "{}"
@@ -96,6 +98,11 @@ class Settings(BaseSettings):
     dubber_reasoning: ReasoningMode = "off"
     reviewer_model: str | None = None
     localization_delivery_mode: Literal["legacy_render", "review_project"] = "legacy_render"
+    # Read and translate the video's burned-in subtitle as a track of its own. Frozen into
+    # each run's input when it is dispatched; only review delivery uses it.
+    localization_sub_track: bool = False
+    # The model that translates the subtitle track; unset, the Localizer's.
+    subtitle_translator_model: str | None = None
     reviewer_mode: ReviewerMode = "jev"
     # Jev is reached through OpenRouter's `/systemone`; the key and base URL are the
     # OpenRouter ones. Pinned, so a model that moves under an alias cannot change what
@@ -157,8 +164,9 @@ class Settings(BaseSettings):
     cover_opacity: float = Field(default=0.92, ge=0.0, le=1.0)
 
     loudness_lufs: float = Field(default=-14.0, le=0.0, ge=-40.0)
-    # The original voice under the dubbed one, as a fraction of its own level (0.3 is 70%
-    # quieter, about -10 dB); 0 leaves it out. Sung spans keep it at full level regardless.
+    # The original voice under the dubbed one, as a share of the dub's loudness (1 is as
+    # loud as the dub, 0.25 about 12 dB under it); 0 leaves it out. A collection's
+    # `original_voice_pct` overrides it. Sung spans keep it at full level regardless.
     original_voice_gain: float = Field(default=0.25, ge=0.0, le=1.0)
     true_peak_dbtp: float = Field(default=-1.5, le=0.0, ge=-9.0)
 
@@ -250,6 +258,12 @@ def check_endpoint_url(name: str, url: str, allow_private_http_cidrs: str) -> No
 
 def check_voicestudio_url(url: str, allow_private_http_cidrs: str) -> None:
     check_endpoint_url("VOICESTUDIO_URL", url, allow_private_http_cidrs)
+
+
+def voicestudio_credentials(settings: Settings) -> tuple[str | None, str | None]:
+    """The API key and the share PIN VoiceStudio is called with, as plain strings."""
+    key, pin = settings.voicestudio_api_key, settings.voicestudio_pin
+    return (key.get_secret_value() if key else None, pin.get_secret_value() if pin else None)
 
 
 def load_settings() -> Settings:

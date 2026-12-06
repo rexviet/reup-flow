@@ -170,6 +170,7 @@ export const COLLECTION_KIND_LABELS: Record<CollectionKind, string> = {
   channel: 'Kênh',
   mix: '合集',
   manual: 'Tạo tay',
+  product: 'Sản phẩm',
 };
 
 /** "Phim A · Tập 3" for a 合集 episode, the bare name otherwise. */
@@ -206,4 +207,9 @@ export function fieldErrorsOf(err: unknown, fields: readonly string[]): Record<s
     out[key] = out[key] ? `${out[key]}; ${text}` : text;
   }
   return out;
+}
+
+/** The same signed media URL, answered as an attachment (`Content-Disposition`); works across origins, unlike `<a download>`. */
+export function withDownload(url: string): string {
+  return `${url}${url.includes('?') ? '&' : '?'}download=1`;
 }

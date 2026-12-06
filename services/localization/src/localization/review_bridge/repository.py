@@ -13,6 +13,7 @@ from localization.activities.review_project import (
     archive_html_dependencies,
     asset_filename,
     checksum,
+    flag_overflowing_sub_cues,
     project_html,
     read_manifest,
     resolve_project,
@@ -115,11 +116,14 @@ class Repository:
         watermarks=None,
         watermark_templates=None,
         watermark_method=0,
+        sub_cues=None,
     ):
         """`geometry` replaces the cover box `base` keeps (a cover relayout); without it the
         new revision draws the box as `base` does. `watermarks`, with the sha256 of the
         images they were found with and the search that found them, replace the blur `base`
-        keeps (a watermark relayout)."""
+        keeps (a watermark relayout). `sub_cues` replace the subtitle cues `base` keeps (saving
+        the subtitle); every other revision carries them over untouched, except that a line
+        that no longer fits in two lines in the new box is flagged, never cut."""
         # Source masks and native timing stay generated, while visual edits use cue IDs.
         from localization.review_bridge.visual import apply_visual
 
@@ -135,6 +139,9 @@ class Repository:
         with tempfile.TemporaryDirectory(prefix="review-caption-font-") as temp:
             font_path = Path(temp) / "caption.ttf"
             font_path.write_bytes(self.read_asset(base.font))
+            sub_cues = flag_overflowing_sub_cues(
+                base.sub_cues if sub_cues is None else sub_cues, base, font_path, geometry
+            )
             source = apply_visual(
                 project_html(
                     cues,
@@ -150,6 +157,8 @@ class Repository:
                     cover_opacity_pct=base.cover_opacity_pct,
                     geometry=geometry,
                     watermarks=watermarks,
+                    caption_mode=base.caption_mode,
+                    sub_cues=sub_cues,
                 ),
                 visual,
             )
@@ -162,11 +171,17 @@ class Repository:
                 "mixed_audio": mixed,
                 "mix_levels": levels or base.mix_levels,
                 "html": self.asset(base, source, ".html"),
-                "srt": self.asset(base, srt_document(cues), ".srt"),
+                "sub_cues": sub_cues,
+                "srt": self.asset(
+                    base,
+                    srt_document(sub_cues if base.caption_mode == "source_sub" else cues),
+                    ".srt",
+                ),
                 "studio_files": base.studio_files if studio_files is None else studio_files,
                 "cover_offset_pct": geometry.offset_pct,
                 "cover_width_pct": geometry.width_pct,
                 "cover_height_pct": geometry.height_pct,
+                "caption_size_pct": geometry.size_pct,
                 "watermarks": tuple(watermarks),
                 "watermark_templates": tuple(watermark_templates or ()),
                 "watermark_method": watermark_method,

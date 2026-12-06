@@ -22,6 +22,8 @@ ALLOWED = (
     "localization.agents.temporal",
     # Pure: which stage a failed review sends a run back to.
     "localization.workflows.review_routing",
+    # Pure: the cover box settings of a collection, as the activities read them.
+    "localization.activities.cover_geometry",
     # The other workflow's queues, retry policies and pure helpers, shared by the Vbee
     # workflow. It is a workflow module itself, scanned against these same rules.
     "localization.workflows.video_localization",

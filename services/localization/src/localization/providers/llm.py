@@ -8,7 +8,7 @@ from pydantic_ai.providers.openai import OpenAIProvider
 from localization.config import ConfigError, Settings
 from localization.observability.llm_usage import Recorder, make_response_hook
 
-Role = Literal["localizer", "dubber", "reviewer", "judge"]
+Role = Literal["localizer", "dubber", "reviewer", "judge", "subtitle_translator"]
 
 # How long one model request may wait for the provider to answer. A reply is not streamed,
 # so the first byte comes when the whole answer is done: this is the longest answer we wait
@@ -43,9 +43,10 @@ def model_for(
     """The chat model for an agent role, behind the configured OpenAI-compatible
     base URL (OpenRouter). The env value may carry pydantic-ai's `openai:` prefix."""
     name = getattr(settings, f"{role}_model")
-    if not name and role == "dubber":
-        # The Dubber shortens lines the Localizer wrote: until it has a model of its
-        # own it uses the Localizer's, so an env file from before it existed starts.
+    if not name and role in ("dubber", "subtitle_translator"):
+        # The Dubber shortens lines the Localizer wrote, and the subtitle translator does the
+        # Localizer's work on another text: until either has a model of its own it uses the
+        # Localizer's, so an env file from before it existed starts.
         name = settings.localizer_model
     if not name:
         raise ConfigError(f"{role.upper()}_MODEL is not set")

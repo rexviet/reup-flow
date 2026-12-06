@@ -12,6 +12,7 @@ import type { Pool } from 'pg';
 import { PG_POOL } from '../db/db.module';
 import { createS3MediaReader, DashboardMediaService, MEDIA_READER, type MediaReader } from './dashboard.media';
 import { DashboardMediaController } from './dashboard.media.controller';
+import { createStoredFileReader, STORED_FILE_READER } from './stored-file-reader';
 import { DashboardController } from './dashboard.controller';
 import { DashboardHealthService } from './dashboard.health.service';
 import { DashboardRepository } from './dashboard.repository';
@@ -39,11 +40,12 @@ import { ProfilesController } from './profiles.controller';
     DashboardActionsService,
     {
       provide: DashboardMediaService,
-      inject: [PG_POOL, ENV, MEDIA_READER],
-      useFactory: (pool: Pool, env: Env, reader: MediaReader | null) =>
-        new DashboardMediaService(pool, env, reader, Date.now),
+      inject: [PG_POOL, ENV, MEDIA_READER, STORED_FILE_READER],
+      useFactory: (pool: Pool, env: Env, reader: MediaReader | null, stored: MediaReader) =>
+        new DashboardMediaService(pool, env, reader, Date.now, stored),
     },
     { provide: MEDIA_READER, inject: [ENV], useFactory: createS3MediaReader },
+    { provide: STORED_FILE_READER, inject: [ENV, MEDIA_READER], useFactory: createStoredFileReader },
     {
       provide: DashboardService,
       inject: [DashboardRepository, DASHBOARD_TEMPORAL, ENV],
@@ -51,7 +53,8 @@ import { ProfilesController } from './profiles.controller';
         new DashboardService(repo, temporal, env.DASHBOARD_STUCK_MINUTES),
     },
   ],
-  // The collection cover preview reads review manifests and signs source links with these.
-  exports: [DashboardMediaService, MEDIA_READER],
+  // The collection cover preview reads review manifests and signs source links with these;
+  // the outfit worker routes read their inputs through the stored-file reader.
+  exports: [DashboardMediaService, MEDIA_READER, STORED_FILE_READER],
 })
 export class DashboardModule {}

@@ -7,6 +7,7 @@ import json
 from temporalio.common import WorkflowIDReusePolicy
 from temporalio.exceptions import WorkflowAlreadyStartedError
 
+from localization.activities.review_project import OVERFLOW_REASON
 from localization.review_bridge.models import (
     CueEdit,
     RevoiceCue,
@@ -25,6 +26,10 @@ class QueueFull(Exception):
     pass
 
 
+class SubEditRefused(ValueError):
+    """A subtitle edit that cannot be saved; the message is written for the reviewer."""
+
+
 class Service:
     def __init__(self, repository, temporal=None):
         self.repo = repository
@@ -40,6 +45,8 @@ class Service:
             "headETag": etag,
             "duration_ms": project.duration_ms,
             "cues": [dict(c.model_dump(mode="json"), mismatch=mismatch(c)) for c in project.cues],
+            "caption_mode": project.caption_mode,
+            "sub_cues": [c.model_dump(mode="json") for c in project.sub_cues],
         }
 
     def save(self, aweme, generation, cue_id, command: SaveCue):
@@ -50,8 +57,9 @@ class Service:
             aweme, generation, command.expectedRevision, command.headETag, (edit,)
         )
 
-    def save_edits(self, aweme, generation, expected_revision, head_etag, edits):
-        """Saves every edit as one revision; nothing is saved if any edit is refused."""
+    def save_edits(self, aweme, generation, expected_revision, head_etag, edits, sub_edits=()):
+        """Saves every voice-cue and subtitle edit as one revision; nothing is saved if any
+        edit is refused."""
         with self.repo.lock(aweme, generation) as folder:
             _, base, etag = self.repo.current(aweme, generation)
             if (base.revision_id, etag) != (expected_revision, head_etag):
@@ -83,6 +91,7 @@ class Service:
                         and cue.end_ms > other.start_ms
                     ):
                         raise ValueError("cue overlaps a neighbor")
+            sub_cues, edited_subs, retyped = self.edited_sub_cues(base, sub_edits)
             self.repo.adopt_marker(folder, base)
             before = self.repo.projection(folder)
             marker = safe_path(folder, ".projection.json")
@@ -96,19 +105,32 @@ class Service:
             if dirty:
                 local_html = before.get("index.html", self.repo.read_asset(base.html))
                 try:
-                    require_visual_only(local_html, self.repo.read_asset(base.html), base.cues)
+                    require_visual_only(
+                        local_html, self.repo.read_asset(base.html), base.cues, base.sub_cues
+                    )
                 except ValueError as exc:
                     raise Conflict(base.revision_id, str(exc)) from None
-                visual = capture_visual(local_html, base.cues)
+                visual = capture_visual(local_html, base.cues, base.sub_cues)
                 extras = {
                     name: self.repo.asset(base, data, safe_path(folder, name).suffix)
                     for name, data in before.items()
                     if name != "index.html"
                 }
             else:
-                visual = capture_visual(self.repo.read_asset(base.html), base.cues)
+                visual = capture_visual(self.repo.read_asset(base.html), base.cues, base.sub_cues)
                 extras = {n: a for n, a in base.studio_files.items() if not n.startswith(RENDERS)}
-            candidate = self.repo.prepare(base, cues, visual, studio_files=extras)
+            candidate = self.repo.prepare(
+                base,
+                cues,
+                visual,
+                studio_files=extras,
+                sub_cues=sub_cues if edited_subs else None,
+            )
+            for line in candidate.sub_cues:
+                if line.id in retyped and line.reason == OVERFLOW_REASON:
+                    raise SubEditRefused(
+                        f"Dòng phụ đề #{line.id} dài quá 2 dòng trong khung hình. Hãy rút gọn."
+                    )
             if before != self.repo.projection(folder):
                 raise Conflict(base.revision_id, "Studio changed during save; retry merge")
             self.repo.activate(candidate, etag)
@@ -123,6 +145,47 @@ class Service:
             )
         self.repo.materialize(aweme, generation)
         return self.project(aweme, generation)
+
+    @staticmethod
+    def edited_sub_cues(base, sub_edits):
+        """The subtitle lines with the reviewer's edits applied, the ids that really changed
+        and the ids whose text did. A retyped line is `translated` again so the save
+        re-measures it (a retimed or unchanged line keeps its flag); the two-line limit is checked
+        on retyped text only."""
+        by_id = {c.id: c for c in base.sub_cues}
+        changed, retyped = {}, set()
+        for edit in sub_edits:
+            line = by_id.get(edit.subId)
+            if line is None:
+                raise SubEditRefused(f"Không có dòng phụ đề #{edit.subId}.")
+            text = edit.text.strip()
+            if (text, edit.start_ms, edit.end_ms) == (
+                line.text_vi,
+                line.start_ms,
+                line.end_ms,
+            ):
+                continue
+            if edit.end_ms > base.duration_ms:
+                raise SubEditRefused(f"Dòng phụ đề #{line.id} kết thúc sau khi video hết.")
+            update = {"start_ms": edit.start_ms, "end_ms": edit.end_ms}
+            if text != line.text_vi:
+                retyped.add(line.id)
+                update |= {
+                    "text_vi": text,
+                    "status": "translated" if text else "unresolved",
+                    "reason": None if text else "Blank subtitle saved by reviewer",
+                }
+            changed[line.id] = line.model_copy(update=update)
+        lines = tuple(changed.get(c.id, c) for c in base.sub_cues)
+        for line in changed.values():
+            for other in lines:
+                if (
+                    other.id != line.id
+                    and line.start_ms < other.end_ms
+                    and line.end_ms > other.start_ms
+                ):
+                    raise SubEditRefused(f"Dòng phụ đề #{line.id} chồng giờ với dòng #{other.id}.")
+        return lines, frozenset(changed), frozenset(retyped)
 
     def reserve(self, aweme, generation, command, key):
         with self.repo.lock(aweme, generation) as folder:
@@ -217,6 +280,7 @@ class Service:
                     command.expectedRevision,
                     command.headETag,
                     command.edits,
+                    command.subEdits,
                 )
                 edited = {e.cueId for e in command.edits}
                 ids = tuple(c["id"] for c in state["cues"] if c["id"] in edited and voiced(c))

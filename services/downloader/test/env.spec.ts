@@ -369,3 +369,38 @@ describe("DASHBOARD_MEDIA_SECRET", () => {
     expect(() => parseEnv(base({ DASHBOARD_MEDIA_SECRET: "short" }))).toThrow(/DASHBOARD_MEDIA_SECRET/);
   });
 });
+
+describe("outfit tool settings", () => {
+  it("defaults both providers to muse2api and the upload limit to 20 MB", () => {
+    const env = parseEnv(validEnv({}));
+    expect(env.OUTFIT_DEFAULT_IMAGE_PROVIDER).toBe("muse2api");
+    expect(env.OUTFIT_DEFAULT_VIDEO_PROVIDER).toBe("muse2api");
+    expect(env.OUTFIT_UPLOAD_MAX_BYTES).toBe(20 * 1024 * 1024);
+  });
+
+  it("takes other provider ids and refuses one that is not an id", () => {
+    expect(parseEnv(validEnv({ OUTFIT_DEFAULT_VIDEO_PROVIDER: "veo" })).OUTFIT_DEFAULT_VIDEO_PROVIDER).toBe("veo");
+    expect(() => parseEnv(validEnv({ OUTFIT_DEFAULT_IMAGE_PROVIDER: "Muse 2" }))).toThrow(/OUTFIT_DEFAULT_IMAGE_PROVIDER/);
+    expect(() => parseEnv(validEnv({ OUTFIT_UPLOAD_MAX_BYTES: "0" }))).toThrow(/OUTFIT_UPLOAD_MAX_BYTES/);
+  });
+});
+
+describe("ADD_LIVE_TAG_API_KEY", () => {
+  it("is optional, and a blank value counts as unset", () => {
+    expect(parseEnv(validEnv({})).ADD_LIVE_TAG_API_KEY).toBeUndefined();
+    expect(parseEnv(validEnv({ ADD_LIVE_TAG_API_KEY: "" })).ADD_LIVE_TAG_API_KEY).toBeUndefined();
+  });
+
+  it("accepts 16 or more characters and rejects a shorter one without echoing it", () => {
+    expect(parseEnv(validEnv({ ADD_LIVE_TAG_API_KEY: "a".repeat(16) })).ADD_LIVE_TAG_API_KEY).toBe("a".repeat(16));
+    const short = "altcanary9f3";
+    let message = "";
+    try {
+      parseEnv(validEnv({ ADD_LIVE_TAG_API_KEY: short }));
+    } catch (err) {
+      message = (err as Error).message;
+    }
+    expect(message).toMatch(/ADD_LIVE_TAG_API_KEY/);
+    expect(message).not.toContain(short);
+  });
+});

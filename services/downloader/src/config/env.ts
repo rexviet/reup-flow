@@ -42,6 +42,13 @@ function blankAsUnset() {
     .transform((value) => (value === undefined || value === "" ? undefined : value));
 }
 
+/** An outfit provider id, as the host worker's registry names it (`muse2api`, `veo`). */
+export const PROVIDER_ID_PATTERN = /^[a-z0-9][a-z0-9_-]{0,39}$/;
+
+function providerId(label: string) {
+  return z.string().regex(PROVIDER_ID_PATTERN, `${label} must be a provider id like muse2api`);
+}
+
 /**
  * An env var read as a boolean.
  *
@@ -176,6 +183,23 @@ export const envSchema = z
     DASHBOARD_MEDIA_SECRET: blankAsUnset().refine((v) => v === undefined || v.length >= 32, {
       message: "DASHBOARD_MEDIA_SECRET must be at least 32 characters",
     }),
+    /**
+     * Key of addlivetag's Shopee data API, for the product pages (suggestions, lookup).
+     * Unset means those routes answer 503 and nothing else changes. Required to be at
+     * least as long as the redactor's floor so it can always be registered as a secret;
+     * the message never echoes the value.
+     */
+    ADD_LIVE_TAG_API_KEY: blankAsUnset().refine((v) => v === undefined || v.length >= 16, {
+      message: "ADD_LIVE_TAG_API_KEY must be at least 16 characters",
+    }),
+    /**
+     * Provider ids a new outfit project starts with (the host worker's registry resolves
+     * them). Editable per project afterwards.
+     */
+    OUTFIT_DEFAULT_IMAGE_PROVIDER: providerId("OUTFIT_DEFAULT_IMAGE_PROVIDER").default("muse2api"),
+    OUTFIT_DEFAULT_VIDEO_PROVIDER: providerId("OUTFIT_DEFAULT_VIDEO_PROVIDER").default("muse2api"),
+    /** Largest character, outfit or background image an outfit project accepts. */
+    OUTFIT_UPLOAD_MAX_BYTES: positiveInt("OUTFIT_UPLOAD_MAX_BYTES").default(20 * 1024 * 1024),
     DATA_DIR: z.string().min(1, "DATA_DIR must not be empty").default("/data"),
     DOWNLOAD_CONCURRENCY: positiveInt("DOWNLOAD_CONCURRENCY").default(6),
     ENUMERATE_SLEEP_MS_MIN: positiveInt("ENUMERATE_SLEEP_MS_MIN").default(3000),

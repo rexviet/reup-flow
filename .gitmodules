@@ -1,3 +1,9 @@
 [submodule "src/Douyin_TikTok_Download_API"]
 	path = src/Douyin_TikTok_Download_API
 	url = https://github.com/rexviet/Douyin_TikTok_Download_API.git
+[submodule "src/Douyin_Spider"]
+	path = src/Douyin_Spider
+	url = https://github.com/cv-cat/Douyin_Spider
+[submodule "src/muse2api"]
+	path = src/muse2api
+	url = https://github.com/rexviet/muse2api.git

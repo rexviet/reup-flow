@@ -76,9 +76,8 @@ export interface HealthDeps {
   pingRedis(): Promise<void>;
   cookieStatus(): Promise<CookieStatus>;
   queueProbe: TaskQueueProbe;
-  /** `undefined` when no S3 endpoint is configured. */
-  minioEndpoint: string | undefined;
-  fetchImpl: typeof fetch;
+  /** One authenticated S3 read of the bucket (MinIO, R2 or S3); `undefined` without an S3 backend. */
+  pingObjectStore: (() => Promise<void>) | undefined;
   hostWorkers(): Promise<HostWorkerRow[]>;
 }
 
@@ -210,14 +209,9 @@ export async function buildHealth(deps: HealthDeps): Promise<HealthReport> {
     check(async () => (await deps.pingPostgres(), OK), 'Postgres không trả lời.'),
     check(async () => (await deps.pingRedis(), OK), 'Redis không trả lời.'),
     check(async () => cookieHealth(await deps.cookieStatus()), 'Không đọc được cookie từ Redis.'),
-    deps.minioEndpoint === undefined
+    deps.pingObjectStore === undefined
       ? Promise.resolve<HealthItem>({ status: 'unknown', reason: 'Không dùng object store S3.' })
-      : check(async () => {
-          const res = await deps.fetchImpl(`${deps.minioEndpoint}/minio/health/ready`, {
-            signal: AbortSignal.timeout(PROBE_TIMEOUT_MS),
-          });
-          return res.ok ? OK : { status: 'down' as const, reason: `MinIO trả mã ${res.status}.` };
-        }, 'MinIO không trả lời.'),
+      : check(async () => (await deps.pingObjectStore?.(), OK), 'Object store không trả lời hoặc từ chối key.'),
     (async () => {
       try {
         const rows = await withTimeout(deps.hostWorkers(), PROBE_TIMEOUT_MS);

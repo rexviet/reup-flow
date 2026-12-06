@@ -22,8 +22,14 @@ STYLE = {
 }
 
 
-def capture_visual(source: bytes, cues) -> dict:
-    ids = {f"cue-{c.id}" for c in cues}
+def caption_ids(cues, sub_cues=()) -> set[str]:
+    """The stable IDs of the captions Studio may style: the voice cues' (`cue-N`) in a voice
+    project, the subtitle cues' (`sub-N`) in a source_sub one, which draws no voice caption."""
+    return {f"cue-{c.id}" for c in cues} | {f"sub-{c.id}" for c in sub_cues}
+
+
+def capture_visual(source: bytes, cues, sub_cues=()) -> dict:
+    ids = caption_ids(cues, sub_cues)
     styles = {}
 
     class Parser(HTMLParser):
@@ -59,9 +65,9 @@ def apply_visual(source: bytes, visual: dict) -> bytes:
     return text.encode()
 
 
-def require_visual_only(source: bytes, baseline: bytes, cues):
+def require_visual_only(source: bytes, baseline: bytes, cues, sub_cues=()):
     """Never discard source edits that the stable-ID importer does not understand."""
-    identities = {f"cue-{cue.id}" for cue in cues}
+    identities = caption_ids(cues, sub_cues)
 
     def normalized(document):
         tokens = []

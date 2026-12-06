@@ -9,12 +9,17 @@ from psycopg.rows import dict_row
 from localization.review_bridge.repository import Repository
 from localization.review_worker.config import WorkerConfig
 from tests.support.review_project import project_inputs
-from tests.support.scratch_db import DASHBOARD_INTAKE, INIT, OUTBOX, scratch_database
+from tests.support.scratch_db import COLLECTIONS, DASHBOARD_INTAKE, INIT, OUTBOX, scratch_database
 
 MIGRATIONS = Path(__file__).resolve().parents[2] / "migrations"
 CORE = (MIGRATIONS / "261026-localization-core.sql").read_text()
 PROJECT_KEY = (MIGRATIONS / "261108-review-project-key.sql").read_text()
 DELIVERY = (MIGRATIONS / "261112-review-delivery.sql").read_text()
+# What a final render also reads: its collection's speed, joined on `videos.aweme_id`.
+RENDER_TABLES = (
+    (MIGRATIONS / "261026-outbox-starter-grants.sql").read_text(),
+    COLLECTIONS,
+)
 
 
 class Db:
@@ -57,16 +62,20 @@ class Db:
         ).fetchone()
 
 
-@pytest.fixture
-def db() -> Iterator[Db]:
+def worker_db(*extra: str) -> Iterator[Db]:
     for info, admin in scratch_database(
-        INIT, OUTBOX, DASHBOARD_INTAKE, CORE, PROJECT_KEY, DELIVERY
+        INIT, OUTBOX, DASHBOARD_INTAKE, CORE, PROJECT_KEY, DELIVERY, *extra
     ):
         admin.row_factory = dict_row
         state = Db(info, admin)
         yield state
         for conn in state.opened:
             conn.close()
+
+
+@pytest.fixture
+def db() -> Iterator[Db]:
+    yield from worker_db()
 
 
 @pytest.fixture

@@ -6,11 +6,18 @@ import subprocess
 import threading
 from pathlib import Path
 
+import pytest
 from botocore.exceptions import ClientError
 
 from localization.review_worker import posters
 from localization.review_worker.final_render import claim, render_claimed
 from localization.review_worker.posters import backfill, make_poster, poster_key
+from tests.review_worker.conftest import RENDER_TABLES, worker_db
+
+
+@pytest.fixture
+def db():
+    yield from worker_db(*RENDER_TABLES)
 
 
 def real_mp4(path: Path, seconds: float = 2.0) -> Path:

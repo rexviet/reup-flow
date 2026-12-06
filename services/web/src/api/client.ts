@@ -1,5 +1,6 @@
 import type {
   ActionRequest,
+  ApproveResult,
   ActionResult,
   AttentionResponse,
   AutoQueueStatus,
@@ -10,16 +11,41 @@ import type {
   CollectionWatermark,
   CollectionWatermarkListResponse,
   RenderCostReport,
+  SuggestionsQuery,
+  SuggestionsResponse,
   CookieStatus,
   CoverPreview,
   CreateCollectionBody,
+  CreateMatchBody,
   GlossaryResponse,
   GlossaryTerm,
   HealthReport,
   JobListResponse,
   JobResponse,
   MediaKind,
+  MatchDetail,
   MediaLink,
+  OutfitAcceptResult,
+  OutfitClipsResult,
+  OutfitCutResult,
+  OutfitDeleteResult,
+  OutfitEdgeResult,
+  OutfitInputNodeType,
+  OutfitJob,
+  OutfitMediaLink,
+  OutfitMediaRequest,
+  OutfitNodePatch,
+  OutfitNodeResult,
+  OutfitPatch,
+  OutfitProject,
+  OutfitProjectFields,
+  OutfitProjectSummary,
+  OutfitPromptDefaults,
+  OutfitRunResult,
+  OutfitSlot,
+  OutfitWorkNodeType,
+  ProductInfo,
+  ProductMatch,
   UpdateCollectionBody,
   VideoDetailResponse,
   VideoListQuery,
@@ -63,7 +89,8 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
     ...init,
     headers: {
       'X-Api-Key': import.meta.env.VITE_API_KEY,
-      ...(init?.body ? { 'Content-Type': 'application/json' } : {}),
+      // A FormData body gets its multipart boundary from the browser.
+      ...(init?.body && !(init.body instanceof FormData) ? { 'Content-Type': 'application/json' } : {}),
       ...init?.headers,
     },
   });
@@ -142,9 +169,9 @@ export async function getCookieStatus(): Promise<CookieStatus> {
   return request<CookieStatus>('/internal/cookie/status');
 }
 
-function queryString(query: VideoListQuery): string {
+function queryString(query: VideoListQuery | SuggestionsQuery): string {
   const params = new URLSearchParams();
-  for (const [key, value] of Object.entries(query)) {
+  for (const [key, value] of Object.entries(query) as Array<[string, unknown]>) {
     if (value !== undefined && value !== '') params.set(key, String(value));
   }
   const text = params.toString();
@@ -297,4 +324,167 @@ export async function moveCollection(awemeIds: string[], collectionId: string): 
     method: 'PATCH',
     body: JSON.stringify({ aweme_ids: awemeIds, collection_id: collectionId }),
   });
+}
+
+/** Scored Shopee products of a niche (addlivetag). An addlivetag failure arrives as its own status and words. */
+export async function getProductSuggestions(query: SuggestionsQuery): Promise<SuggestionsResponse> {
+  return request<SuggestionsResponse>(`/api/products/suggestions${queryString(query)}`);
+}
+
+/** One product by Shopee link (short links included). */
+export async function lookupProduct(url: string): Promise<ProductInfo> {
+  return request<ProductInfo>('/api/products/lookup', { method: 'POST', body: JSON.stringify({ url }) });
+}
+
+/** Opens a Douyin match request, or answers the one already open for this product. */
+export async function createProductMatch(body: CreateMatchBody): Promise<ProductMatch> {
+  return request<ProductMatch>('/api/products/matches', { method: 'POST', body: JSON.stringify(body) });
+}
+
+/** Newest first; at most 100 (the server's limit). */
+export async function listProductMatches(limit = 100): Promise<{ items: ProductMatch[] }> {
+  return request<{ items: ProductMatch[] }>(`/api/products/matches?limit=${limit}`);
+}
+
+/** The request with its ranked candidates; each signed cover link is prefixed like `getMediaLinks`. */
+export async function getProductMatch(id: string): Promise<MatchDetail> {
+  const res = await request<MatchDetail>(`/api/products/matches/${encodeURIComponent(id)}`);
+  return {
+    ...res,
+    candidates: res.candidates.map((c) => (c.cover_url ? { ...c, cover_url: `${baseUrl()}${c.cover_url}` } : c)),
+  };
+}
+
+/** Queues the ticked videos into the product's collection with localization on; one result per video. */
+export async function approveProductMatch(id: string, awemeIds: string[]): Promise<ApproveResult> {
+  return request<ApproveResult>(`/api/products/matches/${encodeURIComponent(id)}/approve`, {
+    method: 'POST',
+    body: JSON.stringify({ aweme_ids: awemeIds }),
+  });
+}
+
+// ---- outfit tool (`#/outfit`) ----
+
+const outfitPath = '/api/dashboard/outfit';
+const enc = encodeURIComponent;
+
+export async function listOutfitProjects(): Promise<{ items: OutfitProjectSummary[] }> {
+  return request<{ items: OutfitProjectSummary[] }>(`${outfitPath}/projects`);
+}
+
+export async function getOutfitProject(id: string): Promise<OutfitProject> {
+  return request<OutfitProject>(`${outfitPath}/projects/${enc(id)}`);
+}
+
+export interface NewOutfitProject {
+  name: string;
+  character: File;
+  /** In the order the outfits are worn. */
+  outfits: File[];
+  background?: File | null;
+}
+
+/**
+ * One multipart call: `outfits` repeated in order. The server seeds the graph: the character in
+ * her own outfit first, then one swap segment per outfit, and a join.
+ */
+export async function createOutfitProject(p: NewOutfitProject): Promise<OutfitProject> {
+  const form = new FormData();
+  form.append('name', p.name);
+  form.append('character', p.character);
+  for (const outfit of p.outfits) form.append('outfits', outfit);
+  if (p.background) form.append('background', p.background);
+  return request<OutfitProject>(`${outfitPath}/projects`, { method: 'POST', body: form });
+}
+
+/** Name or providers; jobs already queued keep what they were given. */
+export async function patchOutfitProject(id: string, body: OutfitPatch): Promise<OutfitProjectFields> {
+  return request<OutfitProjectFields>(`${outfitPath}/projects/${enc(id)}`, { method: 'PATCH', body: JSON.stringify(body) });
+}
+
+export async function deleteOutfitProject(id: string): Promise<void> {
+  await request<void>(`${outfitPath}/projects/${enc(id)}`, { method: 'DELETE' });
+}
+
+export async function getOutfitPromptDefaults(): Promise<OutfitPromptDefaults> {
+  return request<OutfitPromptDefaults>(`${outfitPath}/prompt-defaults`);
+}
+
+/** An `image`, `video`, `frame` or `concat` node; a prompted one without `prompt` gets the server's default. */
+export async function createOutfitWorkNode(
+  projectId: string,
+  body: { type: OutfitWorkNodeType; x: number; y: number; prompt?: string },
+): Promise<OutfitNodeResult> {
+  return request<OutfitNodeResult>(`${outfitPath}/projects/${enc(projectId)}/nodes`, { method: 'POST', body: JSON.stringify(body) });
+}
+
+/** A `character`, `outfit` or `background` node with its image, as multipart. */
+export async function createOutfitInputNode(
+  projectId: string,
+  body: { type: OutfitInputNodeType; x: number; y: number; file: File },
+): Promise<OutfitNodeResult> {
+  const form = new FormData();
+  form.append('type', body.type);
+  form.append('x', String(body.x));
+  form.append('y', String(body.y));
+  form.append('file', body.file);
+  return request<OutfitNodeResult>(`${outfitPath}/projects/${enc(projectId)}/nodes`, { method: 'POST', body: form });
+}
+
+/** Position, prompt or transition; resets nothing. */
+export async function patchOutfitNode(nodeId: string, body: OutfitNodePatch): Promise<OutfitNodeResult> {
+  return request<OutfitNodeResult>(`${outfitPath}/nodes/${enc(nodeId)}`, { method: 'PATCH', body: JSON.stringify(body) });
+}
+
+/** 409 while the node has an open job; otherwise what it fed is reset. */
+export async function deleteOutfitNode(nodeId: string): Promise<OutfitDeleteResult> {
+  return request<OutfitDeleteResult>(`${outfitPath}/nodes/${enc(nodeId)}`, { method: 'DELETE' });
+}
+
+/** Resets the target and everything downstream of it. */
+export async function createOutfitEdge(
+  projectId: string,
+  body: { source_id: string; target_id: string; slot: OutfitSlot },
+): Promise<OutfitEdgeResult> {
+  return request<OutfitEdgeResult>(`${outfitPath}/projects/${enc(projectId)}/edges`, { method: 'POST', body: JSON.stringify(body) });
+}
+
+export async function deleteOutfitEdge(edgeId: string): Promise<OutfitDeleteResult> {
+  return request<OutfitDeleteResult>(`${outfitPath}/edges/${enc(edgeId)}`, { method: 'DELETE' });
+}
+
+/** The full new order of a join's clip edges. */
+export async function setOutfitClipOrder(nodeId: string, edgeIds: string[]): Promise<OutfitClipsResult> {
+  return request<OutfitClipsResult>(`${outfitPath}/nodes/${enc(nodeId)}/clips`, {
+    method: 'PUT',
+    body: JSON.stringify({ edge_ids: edgeIds }),
+  });
+}
+
+/** The only call that queues paid work: one job of an image, video or join node. */
+export async function runOutfitNode(nodeId: string): Promise<OutfitRunResult> {
+  return request<OutfitRunResult>(`${outfitPath}/nodes/${enc(nodeId)}/run`, { method: 'POST' });
+}
+
+/** A frame node's cut; queues its (free) frame job. `null` removes the cut and the frame. */
+export async function setOutfitCut(nodeId: string, seconds: number | null): Promise<OutfitCutResult> {
+  return request<OutfitCutResult>(`${outfitPath}/nodes/${enc(nodeId)}/cut`, { method: 'PUT', body: JSON.stringify({ seconds }) });
+}
+
+/** 409 for a variant built from inputs that are no longer the node's inputs. */
+export async function acceptOutfitJob(jobId: string): Promise<OutfitAcceptResult> {
+  return request<OutfitAcceptResult>(`${outfitPath}/jobs/${enc(jobId)}/accept`, { method: 'POST' });
+}
+
+export async function cancelOutfitJob(jobId: string): Promise<OutfitJob> {
+  return request<OutfitJob>(`${outfitPath}/jobs/${enc(jobId)}/cancel`, { method: 'POST' });
+}
+
+/** Signed links for job outputs and uploads (at most 200 per call), prefixed like `getMediaLinks`. */
+export async function getOutfitMediaLinks(items: OutfitMediaRequest[]): Promise<OutfitMediaLink[]> {
+  const res = await request<{ links: OutfitMediaLink[] }>('/api/dashboard/media-links/outfit', {
+    method: 'POST',
+    body: JSON.stringify({ items }),
+  });
+  return res.links.map((l) => (l.url ? { ...l, url: `${baseUrl()}${l.url}` } : l));
 }

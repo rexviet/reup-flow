@@ -11,8 +11,7 @@ function deps(over: Partial<HealthDeps> = {}): HealthDeps {
     pingRedis: async () => undefined,
     cookieStatus: async () => ({ present: true, age_seconds: 60, last_ok_at: null }),
     queueProbe: { freshPollers: async () => 1 },
-    minioEndpoint: 'http://minio:9000',
-    fetchImpl: (async () => new Response('ok', { status: 200 })) as typeof fetch,
+    pingObjectStore: async () => undefined,
     hostWorkers: async () => [
       {
         name: 'review-worker',
@@ -60,13 +59,13 @@ describe('buildHealth', () => {
     expect(Object.values(h.queues).every((q) => q.status === 'unknown')).toBe(true);
   });
 
-  it('marks postgres, redis, cookie and MinIO down independently, each with a reason', async () => {
+  it('marks postgres, redis, cookie and the object store down independently, each with a reason', async () => {
     const h = await buildHealth(
       deps({
         pingPostgres: async () => { throw new Error('x'); },
         pingRedis: async () => { throw new Error('x'); },
         cookieStatus: async () => { throw new Error('x'); },
-        fetchImpl: (async () => { throw new Error('refused'); }) as typeof fetch,
+        pingObjectStore: async () => { throw new Error('refused'); },
       }),
     );
     for (const key of ['postgres', 'redis', 'cookie', 'minio'] as const) {
@@ -76,10 +75,11 @@ describe('buildHealth', () => {
     expect(h.temporal.status).toBe('ok');
   });
 
-  it('treats a non-2xx MinIO answer as down and a missing endpoint as unknown', async () => {
-    const bad = await buildHealth(deps({ fetchImpl: (async () => new Response('', { status: 503 })) as typeof fetch }));
-    expect(bad.minio.status).toBe('down');
-    const none = await buildHealth(deps({ minioEndpoint: undefined }));
+  it('reads the object store through the S3 API, so a hosted store (R2) is graded too', async () => {
+    const ping = jest.fn(async () => undefined);
+    expect((await buildHealth(deps({ pingObjectStore: ping }))).minio.status).toBe('ok');
+    expect(ping).toHaveBeenCalledTimes(1);
+    const none = await buildHealth(deps({ pingObjectStore: undefined }));
     expect(none.minio.status).toBe('unknown');
   });
 
@@ -88,16 +88,13 @@ describe('buildHealth', () => {
     expect((await buildHealth(deps({ cookieStatus: async () => ({ present: true, age_seconds: 20 * 3600, last_ok_at: null }) }))).cookie.status).toBe('degraded');
   });
 
-  it('shows VoiceStudio down from the worker probe, never from a direct call', async () => {
-    const fetchImpl = jest.fn(async () => new Response('ok')) as unknown as typeof fetch;
+  it('shows VoiceStudio down from the worker probe', async () => {
     const h = await buildHealth(
       deps({
-        fetchImpl,
         hostWorkers: async () => [{ name: 'review-worker', seenAtMs: NOW, info: { voicestudio: { ok: false }, disk_free_bytes: 50 * GIB } }],
       }),
     );
     expect(h.voicestudio.status).toBe('down');
-    expect(fetchImpl).toHaveBeenCalledTimes(1); // only MinIO
   });
 
   it('grades the disk by free space', async () => {

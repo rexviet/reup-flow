@@ -113,17 +113,37 @@ from localization.contracts.review_project import (
     ReviewCue,
     ReviewHead,
     ReviewProjectManifest,
+    ReviewSubCue,
     SourceSnapshot,
+    SubProjectRef,
+)
+from localization.contracts.source_subtitles import (
+    SourceSubtitleLine,
+    SourceSubtitlesRef,
+    SourceSubtitleTrack,
+    SubtitleScript,
+    SubtitleScriptLine,
+    SubtitleScriptRef,
+    SubTrack,
 )
 
 __all__ += [
     "MixLevels",
     "ProjectRef",
+    "SubProjectRef",
     "ReviewAsset",
     "ReviewCue",
     "ReviewHead",
     "ReviewProjectManifest",
+    "ReviewSubCue",
     "SourceSnapshot",
+    "SourceSubtitleLine",
+    "SourceSubtitlesRef",
+    "SourceSubtitleTrack",
+    "SubtitleScript",
+    "SubtitleScriptLine",
+    "SubtitleScriptRef",
+    "SubTrack",
     "DEFAULT_CAPTION_COLOR",
     "CollectionSnapshot",
 ]

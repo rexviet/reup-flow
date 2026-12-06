@@ -20,6 +20,12 @@ import {
   folderExports,
   jobs,
   localizationOutbox,
+  outfitEdges,
+  outfitJobs,
+  outfitNodes,
+  outfitProjects,
+  productMatchCandidates,
+  productMatches,
   profiles,
   publications,
   reviewDecisions,
@@ -53,6 +59,12 @@ const ALL_TABLES = [
   collections,
   folderExports,
   collectionWatermarks,
+  productMatches,
+  productMatchCandidates,
+  outfitProjects,
+  outfitNodes,
+  outfitEdges,
+  outfitJobs,
 ];
 const EXPECTED_TABLES = [
   'collection_watermarks',
@@ -61,6 +73,12 @@ const EXPECTED_TABLES = [
   'folder_exports',
   'jobs',
   'localization_outbox',
+  'outfit_edges',
+  'outfit_jobs',
+  'outfit_nodes',
+  'outfit_projects',
+  'product_match_candidates',
+  'product_matches',
   'profiles',
   'publications',
   'review_decisions',
@@ -114,6 +132,12 @@ describe('phase 1: init migration and schema.ts agree', () => {
     ['collections', collections],
     ['folder_exports', folderExports],
     ['collection_watermarks', collectionWatermarks],
+    ['product_matches', productMatches],
+    ['product_match_candidates', productMatchCandidates],
+    ['outfit_projects', outfitProjects],
+    ['outfit_nodes', outfitNodes],
+    ['outfit_edges', outfitEdges],
+    ['outfit_jobs', outfitJobs],
   ])('%s columns match the migration', (tableName, table) => {
     it('has the same column set, types and nullability in both directions', async () => {
       const { rows } = await pool.query<{
@@ -178,6 +202,11 @@ describe('phase 1: init migration and schema.ts agree', () => {
       localization_outbox_due_idx: "state = 'pending'",
       folder_exports_open_idx: "state = ANY (ARRAY['pending', 'exporting'])",
       folder_exports_one_open_idx: "state = ANY (ARRAY['pending', 'exporting'])",
+      product_matches_open_idx: "state = ANY (ARRAY['pending', 'running'])",
+      product_matches_one_open_idx: "state = ANY (ARRAY['pending', 'running'])",
+      product_match_candidates_aweme_idx: 'cover_key IS NOT NULL',
+      outfit_jobs_open_idx: "state = ANY (ARRAY['pending', 'running'])",
+      outfit_jobs_one_open_idx: "state = ANY (ARRAY['pending', 'running'])",
     };
 
     const { rows } = await pool.query<{ indexname: string; indexdef: string }>(
@@ -211,6 +240,14 @@ describe('phase 1: init migration and schema.ts agree', () => {
       folder_exports_open_idx: '(id)',
       folder_exports_one_open_idx: '(aweme_id, generation)',
       collection_watermarks_collection_idx: '(collection_id, created_at, id)',
+      product_matches_open_idx: '(created_at)',
+      product_matches_one_open_idx: 'UNIQUE INDEX product_matches_one_open_idx ON',
+      product_matches_item_idx: '(item_id, created_at DESC)',
+      product_match_candidates_aweme_idx: '(aweme_id)',
+      outfit_jobs_open_idx: '(created_at)',
+      outfit_jobs_one_open_idx: 'UNIQUE INDEX outfit_jobs_one_open_idx ON',
+      outfit_jobs_node_idx: '(node_id, created_at DESC)',
+      outfit_jobs_project_idx: '(project_id, created_at DESC)',
     };
 
     const { rows } = await pool.query<{ indexname: string; indexdef: string }>(

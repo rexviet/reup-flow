@@ -9,11 +9,26 @@ export interface NavEntry {
   current: boolean;
 }
 
-/** One entry per real route: the dashboard and, while open, the video being looked at. */
-export function navEntries(awemeId: string | null): NavEntry[] {
+/** The pages of the hash router (`routeFromHash` in App.tsx). */
+export type Route =
+  | { page: 'dashboard' }
+  | { page: 'video'; awemeId: string }
+  | { page: 'products' }
+  | { page: 'match'; matchId: string }
+  | { page: 'outfit'; projectId?: string };
+
+/** One entry per real route: the dashboard, products and, while open, the video or match being looked at. */
+export function navEntries(route: Route): NavEntry[] {
   return [
-    { href: '#/', label: 'Bảng điều khiển', icon: 'dashboard', current: awemeId === null },
-    ...(awemeId ? [{ href: `#/video/${awemeId}`, label: `Video ${awemeId}`, icon: 'video' as const, current: true }] : []),
+    { href: '#/', label: 'Bảng điều khiển', icon: 'dashboard', current: route.page === 'dashboard' },
+    { href: '#/products', label: 'Sản phẩm', icon: 'tag', current: route.page === 'products' },
+    { href: '#/outfit', label: 'Đổi trang phục', icon: 'user', current: route.page === 'outfit' },
+    ...(route.page === 'video'
+      ? [{ href: `#/video/${route.awemeId}`, label: `Video ${route.awemeId}`, icon: 'video' as const, current: true }]
+      : []),
+    ...(route.page === 'match'
+      ? [{ href: `#/products/match/${route.matchId}`, label: 'Duyệt video Douyin', icon: 'search' as const, current: true }]
+      : []),
   ];
 }
 
@@ -41,8 +56,8 @@ function NavLinks({ entries, orientation }: { entries: NavEntry[]; orientation: 
 }
 
 /** Top bar everywhere, a left sidebar from `lg` up and the same links under the top bar below it. */
-export function AppShell({ awemeId, children }: { awemeId: string | null; children: ReactNode }) {
-  const entries = navEntries(awemeId);
+export function AppShell({ route, children }: { route: Route; children: ReactNode }) {
+  const entries = navEntries(route);
   return (
     <div className="min-h-screen bg-surface text-on-surface">
       <header className="fixed inset-x-0 top-0 z-30 flex h-14 items-center justify-between gap-3 bg-surface-container-low/95 px-4 shadow-[0_1px_8px_rgba(0,0,0,0.4)] backdrop-blur-md">

@@ -1,11 +1,15 @@
 import "reflect-metadata";
 import { NestFactory } from "@nestjs/core";
 import type { INestApplication } from "@nestjs/common";
+import type { NestExpressApplication } from "@nestjs/platform-express";
 import { AppModule } from "./app.module";
 import { parseEnv, type Env } from "./config/env";
 import { installStdioRedaction } from "./redaction/stdio-redaction";
 import { redactor } from "./redaction/redactor";
 import { RedactingLogger } from "./logging/redact.logger";
+
+/** JSON request bodies; see `configureApp`. */
+export const JSON_BODY_LIMIT = "2mb";
 
 // Installed at MODULE scope, not inside createApp(), so it runs as soon as
 // this module's own top-level code executes -- before `parseEnv`, before
@@ -62,6 +66,9 @@ export async function createApp(): Promise<{ app: INestApplication; env: Env }> 
   if (env.DASHBOARD_MEDIA_SECRET) {
     redactor.registerSecret(env.DASHBOARD_MEDIA_SECRET);
   }
+  if (env.ADD_LIVE_TAG_API_KEY) {
+    redactor.registerSecret(env.ADD_LIVE_TAG_API_KEY);
+  }
   if (process.env.DOUYIN_COOKIE_FALLBACK) {
     redactor.registerSecret(process.env.DOUYIN_COOKIE_FALLBACK);
   }
@@ -97,6 +104,10 @@ export function configureApp(
   corsAllowedOrigins: readonly string[] = [],
 ): void {
   app.enableShutdownHooks();
+
+  // Above Express's 100 kB default: a product-match result carries up to a few hundred
+  // candidates, each with a signed cover URL and a caption (about 1.3 kB apiece as JSON).
+  (app as NestExpressApplication).useBodyParser('json', { limit: JSON_BODY_LIMIT });
 
   // Empty by default so the only caller that does NOT serve a browser
   // (test/support/lane-shutdown-child.ts) keeps working unchanged, and so a

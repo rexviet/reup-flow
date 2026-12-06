@@ -23,7 +23,7 @@ OPERATION = "cover-relayout"
 # `review_decisions` and its own `final_renders`.
 AWAITING_SQL = """
 SELECT r.aweme_id, r.generation,
-       c.cover_offset_pct, c.cover_width_pct, c.cover_height_pct
+       c.cover_offset_pct, c.cover_width_pct, c.cover_height_pct, c.caption_size_pct
   FROM localization.runs r
   JOIN videos v ON v.aweme_id = r.aweme_id
   JOIN collections c ON c.id = v.collection_id
@@ -47,7 +47,7 @@ def relayout_one(repo, aweme: str, generation: int, geometry: CoverGeometry) -> 
     candidate = repo.prepare(
         project,
         project.cues,
-        capture_visual(repo.read_asset(project.html), project.cues),
+        capture_visual(repo.read_asset(project.html), project.cues, project.sub_cues),
         operation=OPERATION,
         geometry=geometry,
     )
@@ -77,6 +77,7 @@ def relayout(conn, repo) -> int:
             offset_pct=row["cover_offset_pct"],
             width_pct=row["cover_width_pct"],
             height_pct=row["cover_height_pct"],
+            size_pct=row["caption_size_pct"],
         )
         try:
             if relayout_one(repo, row["aweme_id"], row["generation"], geometry) is not None:

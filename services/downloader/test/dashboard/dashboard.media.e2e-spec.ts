@@ -35,7 +35,7 @@ const VIDEO = Buffer.from(Array.from({ length: 1000 }, (_, i) => i % 256));
 
 class MemoryReader implements MediaReader {
   readonly opened: string[] = [];
-  constructor(private readonly objects: Map<string, Buffer>) {}
+  constructor(readonly objects: Map<string, Buffer>) {}
   async open(key: string, range?: string) {
     this.opened.push(key);
     const data = this.objects.get(key);
@@ -336,6 +336,73 @@ describe('POST /api/dashboard/media-links/batch', () => {
   it('answers 401 for an expired thumb token', async () => {
     const token = signMediaToken(SIGNING_KEY, { awemeId: '100', generation: 0, kind: 'thumb', expiresAtMs: Date.now() - 1000 });
     expect((await request(app.getHttpServer()).get(`/api/dashboard/media/${token}`)).status).toBe(401);
+  });
+});
+
+const COVER_MATCH = '0b6a3c1e-5f1e-4c1a-9d1e-0a0b0c0d0e0f';
+const COVER_UPLOAD = '9c1d2e3f-4a5b-4c6d-8e7f-0a1b2c3d4e5f';
+
+describe('product_cover tokens', () => {
+  beforeEach(async () => {
+    await pool.query(`TRUNCATE product_matches, product_match_candidates CASCADE`);
+    await pool.query(
+      `INSERT INTO product_matches (id, item_id, product, state) VALUES ($1, '26293993569', '{"name":"x"}', 'done')`,
+      [COVER_MATCH],
+    );
+    // 300: a saved cover. 301: a row naming a source video. 302, 304: dot segments. 303: no cover saved.
+    // 305: a cover-shaped key in another folder under source/.
+    await pool.query(
+      `INSERT INTO product_match_candidates (match_id, aweme_id, rank, score, text_tier, cover_key)
+       VALUES ($1, '300', 1, 1, 1, $2), ($1, '301', 2, 1, 1, 'source/a/1.mp4'),
+              ($1, '302', 3, 1, 1, $3), ($1, '303', 4, 1, 1, NULL), ($1, '304', 5, 1, 1, $4),
+              ($1, '305', 6, 1, 1, $5)`,
+      [
+        COVER_MATCH,
+        `source/product-covers/${COVER_MATCH}/${COVER_UPLOAD}/300.jpg`,
+        `source/product-covers/../a/302.jpg`,
+        `source/../product-covers/${COVER_MATCH}/${COVER_UPLOAD}/304.jpg`,
+        `source/watermarks/${COVER_MATCH}/${COVER_UPLOAD}/305.jpg`,
+      ],
+    );
+    reader.opened.length = 0;
+  });
+
+  const cover = (awemeId: string) =>
+    request(app.getHttpServer()).get(
+      `/api/dashboard/media/${signMediaToken(SIGNING_KEY, { awemeId, generation: 0, kind: 'product_cover', expiresAtMs: Date.now() + 60_000 })}`,
+    );
+
+  it('serves a saved cover as a cacheable JPEG, without the API key', async () => {
+    const objects = (reader as unknown as { objects: Map<string, Buffer> }).objects;
+    objects.set(`source/product-covers/${COVER_MATCH}/${COVER_UPLOAD}/300.jpg`, Buffer.from([0xff, 0xd8, 0xff, 0xe0]));
+    const res = await cover('300').buffer(true).parse(collect as never);
+    expect(res.status).toBe(200);
+    expect(res.headers['content-type']).toBe('image/jpeg');
+    expect(res.headers['cache-control']).toBe('private, max-age=600');
+    expect(reader.opened).toEqual([`source/product-covers/${COVER_MATCH}/${COVER_UPLOAD}/300.jpg`]);
+  });
+
+  it('never opens a key outside product-covers/, whatever the row says', async () => {
+    expect((await cover('301')).status).toBe(404);
+    expect((await cover('302')).status).toBe(404);
+    expect((await cover('304')).status).toBe(404);
+    expect((await cover('305')).status).toBe(404);
+    expect(reader.opened).toEqual([]);
+  });
+
+  it('answers 404 for a video with no saved cover, and for one that is no candidate', async () => {
+    expect((await cover('303')).status).toBe(404);
+    expect((await cover('100')).status).toBe(404);
+    expect(reader.opened).toEqual([]);
+  });
+
+  it('resolves only from the candidate row, never from the video of the same id', async () => {
+    await expect(resolveMediaKey(pool, BUCKET, '300', 0, 'product_cover')).resolves.toEqual({
+      key: `source/product-covers/${COVER_MATCH}/${COVER_UPLOAD}/300.jpg`,
+      ext: 'jpg',
+    });
+    // Video 100 is downloaded and has a thumbnail, but no product candidate names it.
+    await expect(resolveMediaKey(pool, BUCKET, '100', 0, 'product_cover')).resolves.toBeNull();
   });
 });
 

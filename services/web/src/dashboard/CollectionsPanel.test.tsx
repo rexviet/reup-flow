@@ -138,15 +138,49 @@ describe('CollectionsPanel settings', () => {
     await userEvent.clear(screen.getByLabelText('Màu chữ'));
     await userEvent.click(screen.getByLabelText('Dùng độ mờ chung'));
     fireEvent.change(screen.getByLabelText('Độ mờ hộp nền'), { target: { value: '40' } });
-    await userEvent.type(screen.getByLabelText('Độ lệch nhạc nền (dB)'), '-3.5');
     await userEvent.click(screen.getByRole('button', { name: 'Lưu setting' }));
     await flush();
     // Only what changed, so an edit made elsewhere since the form opened is not reverted.
     expect(client.updateCollection).toHaveBeenCalledWith(COLLECTION_ID, {
-      bgm_offset_db: -3.5,
       caption_text_color: null,
       cover_opacity_pct: 40,
     });
+  });
+
+  it('the two volume sliders start at their defaults and send whole percentages', async () => {
+    await openEditor();
+    const music = screen.getByLabelText('Âm lượng nhạc nền (%)');
+    const voice = screen.getByLabelText('Âm lượng giọng gốc (%)');
+    expect(music).toBeDisabled();
+    expect(voice).toBeDisabled();
+    expect(screen.getByTestId('bgm_volume_pct-value')).toHaveTextContent('mặc định');
+    expect(screen.getByText('100% = mức tự cân hiện tại; thấp hơn thì nhạc nhỏ đi')).toBeInTheDocument();
+    expect(screen.getByText(/100% = to bằng giọng Việt, 25% = nhỏ hơn khoảng 12 dB/)).toBeInTheDocument();
+    await userEvent.click(screen.getByLabelText('Âm lượng nhạc nền (%): dùng mức mặc định'));
+    await userEvent.click(screen.getByLabelText('Âm lượng giọng gốc (%): dùng mức mặc định'));
+    expect(music).toHaveValue('100');
+    expect(voice).toHaveValue('25');
+    fireEvent.change(music, { target: { value: '60' } });
+    fireEvent.change(voice, { target: { value: '0' } });
+    expect(screen.getByTestId('bgm_volume_pct-value')).toHaveTextContent('60%');
+    expect(screen.getByTestId('original_voice_pct-value')).toHaveTextContent('0%');
+    await userEvent.click(screen.getByRole('button', { name: 'Lưu setting' }));
+    await flush();
+    expect(client.updateCollection).toHaveBeenCalledWith(COLLECTION_ID, {
+      bgm_volume_pct: 60,
+      original_voice_pct: 0,
+    });
+  });
+
+  it('ticking the default checkbox again sends null for a set volume', async () => {
+    render(<CollectionsPanel collections={[{ ...mix, bgm_volume_pct: 150 }]} onChanged={() => {}} />);
+    await userEvent.click(screen.getByRole('button', { name: 'Sửa Phim A' }));
+    await flush();
+    expect(screen.getByLabelText('Âm lượng nhạc nền (%)')).toHaveValue('150');
+    await userEvent.click(screen.getByLabelText('Âm lượng nhạc nền (%): dùng mức mặc định'));
+    await userEvent.click(screen.getByRole('button', { name: 'Lưu setting' }));
+    await flush();
+    expect(client.updateCollection).toHaveBeenCalledWith(COLLECTION_ID, { bgm_volume_pct: null });
   });
 
   it('sends nothing when nothing changed', async () => {
@@ -220,7 +254,29 @@ describe('CollectionsPanel settings', () => {
     });
   });
 
+  it('sends the render speed as a whole number, and an emptied one as null (unchanged speed)', async () => {
+    vi.mocked(client.updateCollection).mockResolvedValue(mix);
+    render(<CollectionsPanel collections={[{ ...mix, render_speed_pct: 120 }]} onChanged={() => {}} />);
+    await userEvent.click(screen.getByRole('button', { name: 'Sửa Phim A' }));
+    await flush();
+    const field = screen.getByLabelText('Tốc độ render (%)');
+    expect(field).toHaveValue(120);
+    expect(screen.getByText(/100 = giữ nguyên; 150 = nhanh gấp 1,5 lần/)).toBeInTheDocument();
+    await userEvent.clear(field);
+    await userEvent.type(field, '150');
+    await userEvent.click(screen.getByRole('button', { name: 'Lưu setting' }));
+    await flush();
+    expect(client.updateCollection).toHaveBeenLastCalledWith(COLLECTION_ID, { render_speed_pct: 150 });
+    await userEvent.clear(field);
+    await userEvent.click(screen.getByRole('button', { name: 'Lưu setting' }));
+    await flush();
+    expect(client.updateCollection).toHaveBeenLastCalledWith(COLLECTION_ID, { render_speed_pct: null });
+  });
+
   it.each([
+    ['Tốc độ render (%)', '301', /từ 50 đến 300/],
+    ['Tốc độ render (%)', '49', /từ 50 đến 300/],
+    ['Tốc độ render (%)', '150.5', /từ 50 đến 300/],
     ['Dời hộp nền theo chiều dọc (%)', '51', /từ −50 đến 50/],
     ['Chiều rộng hộp nền (%)', '19', /từ 20 đến 100/],
     ['Chiều cao hộp nền (%)', '12.5', /từ 3 đến 50/],

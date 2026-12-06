@@ -48,18 +48,40 @@ class CueEdit(Contract):
         return self
 
 
+class SubEdit(Contract):
+    """One subtitle line the reviewer changed: text and timing only, never a voice."""
+
+    subId: CueId
+    text: Annotated[str, Field(max_length=1000)]
+    start_ms: Annotated[int, Field(strict=True, ge=0)]
+    end_ms: Annotated[int, Field(strict=True, gt=0)]
+
+    @model_validator(mode="after")
+    def timing(self):
+        if self.start_ms >= self.end_ms:
+            raise ValueError("start must precede end")
+        return self
+
+
 class SaveAndRevoice(Contract):
-    """The lines a reviewer changed: saved as one revision, then revoiced as one."""
+    """The lines a reviewer changed: saved as one revision (voice cues and subtitle lines
+    together), then the voice cues whose voice no longer matches revoiced as one. Subtitle
+    edits alone, or edits that leave every voice in place, revoice nothing."""
 
     requestId: RequestId
     expectedRevision: RevisionId
     headETag: Annotated[str, Field(min_length=1, max_length=200)]
-    edits: Annotated[tuple[CueEdit, ...], Field(min_length=1, max_length=MAX_BATCH)]
+    edits: Annotated[tuple[CueEdit, ...], Field(max_length=MAX_BATCH)] = ()
+    subEdits: Annotated[tuple[SubEdit, ...], Field(max_length=MAX_BATCH)] = ()
 
     @model_validator(mode="after")
     def distinct(self):
+        if not self.edits and not self.subEdits:
+            raise ValueError("nothing to save")
         if len({e.cueId for e in self.edits}) != len(self.edits):
             raise ValueError("a cue is edited twice")
+        if len({e.subId for e in self.subEdits}) != len(self.subEdits):
+            raise ValueError("a subtitle line is edited twice")
         return self
 
 

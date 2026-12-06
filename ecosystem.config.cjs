@@ -77,16 +77,82 @@ module.exports = {
       // before the worker can wait for it and return the row to the queue.
       treekill: false,
       time: true,
-      // The Windows PC renders (docs/windows-render-worker.md), so this worker does everything
-      // else. To render here again, comment this line out and restart the app (section 7).
+      // The full stack leaves rendering to the Windows PC (docs/windows-render-worker.md), so this
+      // worker does everything else. scripts/lite.sh sets REVIEW_WORKER_ROLES=all: the lite stack
+      // has one machine and renders here.
       // "Save to folder" writes only under REVIEW_WORKER_EXPORT_ROOT (an existing absolute
       // directory), taken from the shell that runs start-all.sh; unset, those requests wait.
       env: {
-        REVIEW_WORKER_ROLES: 'studio',
+        REVIEW_WORKER_ROLES: process.env.REVIEW_WORKER_ROLES || 'studio',
         ...(process.env.REVIEW_WORKER_EXPORT_ROOT
           ? { REVIEW_WORKER_EXPORT_ROOT: process.env.REVIEW_WORKER_EXPORT_ROOT }
           : {}),
       },
     },
+    {
+      // Product match requests from the dashboard's product page: Chinese keywords from the
+      // Localizer's LLM, a Douyin search with the parser's cookie, SigLIP on this Mac's GPU.
+      // One request at a time, one instance (it holds a lock). Needs `uv sync` in
+      // services/product-match and the src/Douyin_Spider submodule. Settings come from
+      // `docker compose config` (services/product-match/src/product_match/worker.py).
+      name: 'reup-product-match-worker',
+      script: 'services/product-match/.venv/bin/product-match-worker',
+      interpreter: 'services/product-match/.venv/bin/python',
+      cwd: __dirname,
+      instances: 1,
+      exec_mode: 'fork',
+      autorestart: true,
+      // Loading SigLIP and OWLv2 takes a while, longer the first time (download).
+      min_uptime: '60s',
+      max_restarts: 10,
+      restart_delay: 5000,
+      // On SIGINT the worker finishes the request in hand and posts it before it leaves, so a
+      // stop or reload of this app can take minutes. After 10 minutes (the downloader's lease)
+      // pm2 kills it; the request is then handed out again, which is safe.
+      kill_timeout: 600000,
+      time: true,
+      env: { PYTHONUNBUFFERED: '1' },
+    },
+    {
+      // Outfit tool jobs from the dashboard's #/outfit tab: image edits and image-to-video
+      // through the project's provider (muse2api), cut frames and the final join with ffmpeg.
+      // One job at a time, one instance (it holds a lock). Needs `uv sync` in
+      // services/localization, MUSE2API_API_KEY in .env and muse2api running
+      // (`docker compose up -d muse2api`). Settings come from `docker compose --profile
+      // outfit config` (services/localization/src/localization/outfit/worker.py).
+      name: 'reup-outfit-worker',
+      script: 'services/localization/.venv/bin/outfit-worker',
+      interpreter: 'services/localization/.venv/bin/python',
+      cwd: __dirname,
+      instances: 1,
+      exec_mode: 'fork',
+      autorestart: true,
+      min_uptime: '20s',
+      max_restarts: 10,
+      restart_delay: 5000,
+      // On SIGINT the worker finishes the job in hand (a video can take 20 minutes) and posts
+      // it before it leaves. After 30 minutes (the downloader's lease) pm2 kills it; the job
+      // is then handed out again.
+      kill_timeout: 1800000,
+      time: true,
+      env: { PYTHONUNBUFFERED: '1' },
+    },
+    // The agents and media workers, in place of their containers. Only the lite stack runs
+    // them here: scripts/start-all.sh starts them when REUP_LOC_WORKERS_ON_HOST=1
+    // (scripts/lite.sh sets it), and the full stack keeps them in Docker.
+    ...['agents', 'media'].map(role => ({
+      name: `reup-${role}-worker`,
+      script: 'scripts/host-localization-worker.mjs',
+      args: [role],
+      interpreter,
+      cwd: __dirname,
+      autorestart: true,
+      min_uptime: '20s',
+      max_restarts: 10,
+      restart_delay: 5000,
+      // The worker drains running activities for up to 90 s on SIGTERM; give it longer.
+      kill_timeout: 100000,
+      time: true,
+    })),
   ],
 };

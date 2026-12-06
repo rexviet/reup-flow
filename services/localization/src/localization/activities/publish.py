@@ -154,6 +154,7 @@ class PublishActivity:
                 raise _refuse("project provenance differs from workflow input")
             if request.outcome == "ready_for_review" and (
                 any(c.status != "translated" or c.overflow_unresolved for c in manifest.cues)
+                or any(c.status != "translated" for c in manifest.sub_cues)
                 or request.verdict.issues
             ):
                 raise _refuse("flagged project requires human review")

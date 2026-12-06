@@ -16,6 +16,8 @@ import { TemporalModule } from "./temporal/temporal.module";
 import { DashboardModule } from "./dashboard/dashboard.module";
 import { WorkspaceModule } from "./workspace/workspace.module";
 import { CollectionsModule } from "./collections/collections.module";
+import { ProductsModule } from "./products/products.module";
+import { OutfitModule } from "./outfit/outfit.module";
 
 /**
  * `ApiKeyGuard` is registered here as `APP_GUARD` -- the one place that
@@ -58,6 +60,8 @@ import { CollectionsModule } from "./collections/collections.module";
     WorkspaceModule,
     DashboardModule,
     CollectionsModule,
+    ProductsModule,
+    OutfitModule,
   ],
   controllers: [HealthController],
   providers: [{ provide: APP_GUARD, useClass: ApiKeyGuard }],

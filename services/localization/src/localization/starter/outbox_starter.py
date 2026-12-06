@@ -79,8 +79,9 @@ RETURNING aweme_id, generation, dispatch_attempts, bypass_skips
 # watermark images come in the order they were added, so one set is always one list.
 VIDEO_SQL = """
 SELECT v.storage_path, v.sec_user_id, c.id::text AS collection_id, c.name AS collection_name,
-       c.bgm_offset_db, c.caption_text_color, c.cover_color, c.cover_opacity_pct,
-       c.cover_offset_pct, c.cover_width_pct, c.cover_height_pct,
+       c.bgm_volume_pct, c.original_voice_pct, c.caption_text_color, c.cover_color,
+       c.cover_opacity_pct, c.cover_offset_pct, c.cover_width_pct, c.cover_height_pct,
+       c.caption_size_pct,
        COALESCE((SELECT json_agg(json_build_object('key', w.image_key,
                                                    'sha256', w.image_sha256,
                                                    'frame_height', w.frame_height)
@@ -341,22 +342,26 @@ class OutboxStarter:
         settings: Settings, voice: VoiceRef, claimed: Claimed, row: dict
     ) -> LocalizationInput:
         try:
+            delivery_mode = (
+                settings.localization_delivery_mode
+                if voice.provider in REVIEW_PROVIDERS
+                else "legacy_render"
+            )
             return LocalizationInput(
-                delivery_mode=(
-                    settings.localization_delivery_mode
-                    if voice.provider in REVIEW_PROVIDERS
-                    else "legacy_render"
-                ),
+                delivery_mode=delivery_mode,
+                sub_track=settings.localization_sub_track and delivery_mode == "review_project",
                 collection=CollectionSnapshot(
                     id=row["collection_id"],
                     name=row["collection_name"],
-                    bgm_offset_db=row["bgm_offset_db"],
+                    bgm_volume_pct=row["bgm_volume_pct"],
+                    original_voice_pct=row["original_voice_pct"],
                     caption_color=row["caption_text_color"],
                     cover_color=row["cover_color"],
                     cover_opacity_pct=row["cover_opacity_pct"],
                     cover_offset_pct=row["cover_offset_pct"],
                     cover_width_pct=row["cover_width_pct"],
                     cover_height_pct=row["cover_height_pct"],
+                    caption_size_pct=row["caption_size_pct"],
                     watermarks=row.get("watermarks") or (),
                 ),
                 aweme_id=claimed.aweme_id,

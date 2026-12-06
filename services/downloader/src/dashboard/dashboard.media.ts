@@ -20,9 +20,13 @@ import {
   signMediaToken,
   verifyMediaToken,
   windowedExpiry,
+  type BatchMediaKind,
   type GenerationMediaKind,
   type MediaKind,
+  type OutfitMediaKind,
+  isOutfitMediaKind,
 } from './media-token';
+import { OUTFIT_CONTENT_TYPES, outfitKeyExt, type OutfitFileExt } from '../outfit/outfit-keys';
 
 const log = new Logger('DashboardMedia');
 
@@ -102,26 +106,31 @@ export function createS3MediaReader(env: Env): MediaReader | null {
 const THUMB_PREFIX = 'output/thumbs/';
 const AWEME_ID = /^\d{1,32}$/;
 const SOURCE_KEY = /^source\/[A-Za-z0-9._-]+(?:\/[A-Za-z0-9._-]+)*$/;
+// `<S3_KEY_PREFIX>product-covers/<match uuid>/<upload uuid>/<aweme>.jpg`; the prefix sits under `source/`.
+const PRODUCT_COVER_KEY =
+  /^source\/(?:[A-Za-z0-9._-]+\/)*product-covers\/[0-9a-f-]{36}\/[0-9a-f-]{36}\/\d{1,32}\.jpg$/;
 const noDotSegments = (key: string): boolean => key.split('/').every((s) => s !== '.' && s !== '..');
 
 const MEDIA_CONTENT_TYPES = {
-  mp4: 'video/mp4',
+  ...OUTFIT_CONTENT_TYPES,
   srt: 'application/x-subrip; charset=utf-8',
-  jpg: 'image/jpeg',
 } as const;
 
 export interface ResolvedKey {
   key: string;
-  ext: 'mp4' | 'srt' | 'jpg';
+  ext: 'srt' | OutfitFileExt;
   /** Shown to the admin next to the link. */
   note?: string;
+  /** A `Storage` key (read through the stored-file reader) rather than a bucket key. */
+  stored?: true;
 }
 
 /**
  * Rebuilds the object key from the database (or, for a thumbnail, from the checked video id)
  * and accepts only the known shapes: `source/...` of this bucket,
  * `output/review/<aweme>/g<gen>/<file>`, the legacy `output/<aweme>.mp4`, and
- * `output/thumbs/<aweme>.jpg`. A key anywhere else in the bucket is never served, whatever a
+ * `output/thumbs/<aweme>.jpg`, and a product cover `source/.../product-covers/<match>/<upload>/<aweme>.jpg`
+ * named by `product_match_candidates`. A key anywhere else in the bucket is never served, whatever a
  * row says, and a kind this function does not know resolves to nothing.
  */
 export async function resolveMediaKey(
@@ -150,9 +159,46 @@ export async function resolveMediaKey(
   if (kind === 'final' || kind === 'srt' || kind === 'poster') {
     return resolveRenderKey(pool, awemeId, generation, kind);
   }
+  if (kind === 'product_cover') {
+    // Any match's copy will do: it is the same video's cover.
+    const { rows } = await pool.query(
+      `SELECT c.cover_key FROM product_match_candidates c JOIN product_matches m ON m.id = c.match_id
+        WHERE c.aweme_id = $1 AND c.cover_key IS NOT NULL
+        ORDER BY m.created_at DESC LIMIT 1`,
+      [awemeId],
+    );
+    const key: unknown = rows[0]?.cover_key;
+    return typeof key === 'string' && PRODUCT_COVER_KEY.test(key) && noDotSegments(key) ? { key, ext: 'jpg' } : null;
+  }
+  if (kind === 'outfit_job' || kind === 'outfit_upload') {
+    return resolveOutfitKey(pool, awemeId, generation, kind);
+  }
   const unknown: never = kind;
   log.warn(`refused to resolve unknown media kind ${String(unknown)}`);
   return null;
+}
+
+/**
+ * An outfit job's output (only once it is `done`) or an input node's uploaded image, both at
+ * generation 0. The key must have the outfit shape and lie under the row's own project.
+ */
+async function resolveOutfitKey(
+  pool: Pick<Pool, 'query'>,
+  id: string,
+  generation: number,
+  kind: OutfitMediaKind,
+): Promise<ResolvedKey | null> {
+  if (generation !== 0) return null;
+  const sql =
+    kind === 'outfit_job'
+      ? `SELECT output_key AS key, project_id FROM outfit_jobs WHERE id = $1 AND state = 'done'`
+      : `SELECT upload_key AS key, project_id FROM outfit_nodes WHERE id = $1`;
+  const { rows } = await pool.query<{ key: unknown; project_id: unknown }>(sql, [id]);
+  const row = rows[0];
+  const key = row?.key;
+  if (typeof key !== 'string' || !key.startsWith(`outfit/${String(row?.project_id)}/`)) return null;
+  const ext = outfitKeyExt(key);
+  return ext ? { key, ext, stored: true } : null;
 }
 
 /**
@@ -219,6 +265,15 @@ export interface BatchMediaLink {
   expires_at: string;
 }
 
+/** A link of the outfit tool's `media-links` request. */
+export interface OutfitMediaLink {
+  kind: OutfitMediaKind;
+  id: string;
+  available: boolean;
+  url?: string;
+  expires_at?: string;
+}
+
 /** Only a single `bytes=a-b` range is forwarded; anything else is a plain full read. */
 export function sanitizeRange(header: unknown): string | undefined {
   return typeof header === 'string' && /^bytes=\d*-\d*$/.test(header) && header !== 'bytes=-' ? header : undefined;
@@ -231,16 +286,47 @@ export class DashboardMediaService {
     @Inject(ENV) private readonly env: Env,
     @Inject(MEDIA_READER) private readonly reader: MediaReader | null,
     private readonly clock: () => number,
+    /** Reads `Storage` keys on either backend (the outfit tool's files); null leaves those kinds off. */
+    private readonly stored: MediaReader | null = null,
   ) {}
 
-  private secret(): string {
-    if (this.reader === null) {
+  /** The review media are bucket keys, so they need S3; the outfit files work on either backend. */
+  private secret(outfit = false): string {
+    if ((outfit ? this.stored : this.reader) === null) {
       throw new ServiceUnavailableException('Media cần STORAGE_BACKEND=s3.');
     }
     if (this.env.DASHBOARD_MEDIA_SECRET === undefined) {
       throw new ServiceUnavailableException('Chưa đặt DASHBOARD_MEDIA_SECRET.');
     }
     return this.env.DASHBOARD_MEDIA_SECRET;
+  }
+
+  /**
+   * Signed links for the outfit tab: job outputs and uploaded images. A job that is not done,
+   * or an id that names nothing, comes back `available: false`.
+   */
+  async outfitLinks(
+    requests: ReadonlyArray<{ kind: OutfitMediaKind; id: string }>,
+  ): Promise<{ links: OutfitMediaLink[] }> {
+    const secret = this.secret(true);
+    const expiresAtMs = this.clock() + MEDIA_TOKEN_TTL_MS;
+    const links: OutfitMediaLink[] = [];
+    for (const r of requests) {
+      const base = { kind: r.kind, id: r.id };
+      const resolved = await resolveOutfitKey(this.pool, r.id, 0, r.kind);
+      if (!resolved) {
+        links.push({ ...base, available: false });
+        continue;
+      }
+      const token = signMediaToken(secret, { awemeId: r.id, generation: 0, kind: r.kind, expiresAtMs });
+      links.push({
+        ...base,
+        available: true,
+        url: `/api/dashboard/media/${token}`,
+        expires_at: new Date(expiresAtMs).toISOString(),
+      });
+    }
+    return { links };
   }
 
   /** One signed URL per requested kind that exists; the rest come back `available: false`. */
@@ -271,7 +357,7 @@ export class DashboardMediaService {
    * found out when the browser opens it (404, and the page shows a placeholder). The expiry is
    * rounded to a window, so the same video gets the same URL until the window ends.
    */
-  batchLinks(awemeIds: readonly string[], kinds: readonly 'thumb'[]): { links: BatchMediaLink[] } {
+  batchLinks(awemeIds: readonly string[], kinds: readonly BatchMediaKind[]): { links: BatchMediaLink[] } {
     const secret = this.secret();
     const expiresAtMs = windowedExpiry(this.clock());
     const expires_at = new Date(expiresAtMs).toISOString();
@@ -287,9 +373,11 @@ export class DashboardMediaService {
 
   /** Opens the object a valid token names. The guard has already checked the signature; this re-checks it. */
   async open(token: string, rangeHeader: unknown): Promise<MediaStream> {
-    const secret = this.secret();
-    const claims = verifyMediaToken(secret, token, this.clock());
+    // Either reader will do to read the token; the one its kind needs is checked next.
+    const claims = verifyMediaToken(this.secret(this.reader === null), token, this.clock());
     if (!claims) throw new HttpException('Unauthorized', HttpStatus.UNAUTHORIZED);
+    const outfit = isOutfitMediaKind(claims.kind);
+    this.secret(outfit);
     const resolved = await resolveMediaKey(
       this.pool,
       this.env.S3_BUCKET,
@@ -300,7 +388,8 @@ export class DashboardMediaService {
     if (!resolved) throw new NotFoundException('Không có tệp này.');
     let object: MediaObject | null;
     try {
-      object = await (this.reader as MediaReader).open(resolved.key, sanitizeRange(rangeHeader));
+      const reader = (resolved.stored ? this.stored : this.reader) as MediaReader;
+      object = await reader.open(resolved.key, sanitizeRange(rangeHeader));
     } catch (err) {
       if (err instanceof RangeNotSatisfiableError) {
         throw new HttpException('Range Not Satisfiable', HttpStatus.REQUESTED_RANGE_NOT_SATISFIABLE);
@@ -310,7 +399,11 @@ export class DashboardMediaService {
     if (!object) throw new NotFoundException('Không có tệp này.');
     return {
       object,
-      filename: claims.kind === 'thumb' ? `${claims.awemeId}-thumb.jpg` : `${claims.awemeId}-g${claims.generation}.${resolved.ext}`,
+      filename: outfit
+        ? `outfit-${claims.awemeId}.${resolved.ext}`
+        : claims.kind === 'thumb' || claims.kind === 'product_cover'
+          ? `${claims.awemeId}-${claims.kind === 'thumb' ? 'thumb' : 'cover'}.jpg`
+          : `${claims.awemeId}-g${claims.generation}.${resolved.ext}`,
       // From the file kind, never from the object's metadata: uploads set none, and a stored
       // type must not decide what the dashboard's origin serves.
       contentType: MEDIA_CONTENT_TYPES[resolved.ext],

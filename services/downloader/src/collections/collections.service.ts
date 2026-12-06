@@ -18,7 +18,10 @@ export interface CollectionView {
   /** The channel the collection belongs to; null for a manual one made without a channel. */
   channel: { sec_user_id: string; nickname: string | null } | null;
   video_count: number;
-  bgm_offset_db: number | null;
+  /** Background-music volume, % of the automatic balance; null = 100. */
+  bgm_volume_pct: number | null;
+  /** Original voice under the dub, % of the dub's loudness; null = the worker's default. */
+  original_voice_pct: number | null;
   caption_text_color: string | null;
   cover_color: string | null;
   cover_opacity_pct: number | null;
@@ -28,6 +31,10 @@ export interface CollectionView {
   cover_width_pct: number | null;
   /** Cover box height, % of frame height; null = automatic. */
   cover_height_pct: number | null;
+  /** Caption font size, % of frame height; null = derived from the frame height. */
+  caption_size_pct: number | null;
+  /** Final render speed, % of the reviewed project (150 = 1.5x faster); null = 100. */
+  render_speed_pct: number | null;
   save_subdir: string | null;
   created_at: string;
   updated_at: string;
@@ -58,8 +65,9 @@ export function isForeignKeyViolation(err: unknown, constraint?: string): boolea
 
 const SELECT_COLLECTIONS = `
   SELECT c.id, c.kind, c.external_id, c.name, c.sec_user_id, p.nickname,
-         c.bgm_offset_db, c.caption_text_color, c.cover_color, c.cover_opacity_pct,
-         c.cover_offset_pct, c.cover_width_pct, c.cover_height_pct, c.save_subdir,
+         c.bgm_volume_pct, c.original_voice_pct, c.caption_text_color, c.cover_color, c.cover_opacity_pct,
+         c.cover_offset_pct, c.cover_width_pct, c.cover_height_pct, c.caption_size_pct, c.render_speed_pct,
+         c.save_subdir,
          c.created_at, c.updated_at,
          (SELECT count(*)::int FROM videos v WHERE v.collection_id = c.id) AS video_count
     FROM collections c
@@ -75,13 +83,16 @@ function toCollection(r: Record<string, any>): CollectionView {
     name: r.name,
     channel: r.sec_user_id === null ? null : { sec_user_id: r.sec_user_id, nickname: r.nickname },
     video_count: r.video_count,
-    bgm_offset_db: r.bgm_offset_db,
+    bgm_volume_pct: r.bgm_volume_pct,
+    original_voice_pct: r.original_voice_pct,
     caption_text_color: r.caption_text_color,
     cover_color: r.cover_color,
     cover_opacity_pct: r.cover_opacity_pct,
     cover_offset_pct: r.cover_offset_pct,
     cover_width_pct: r.cover_width_pct,
     cover_height_pct: r.cover_height_pct,
+    caption_size_pct: r.caption_size_pct,
+    render_speed_pct: r.render_speed_pct,
     save_subdir: r.save_subdir,
     created_at: r.created_at.toISOString(),
     updated_at: r.updated_at.toISOString(),
@@ -134,20 +145,24 @@ export class CollectionsService {
     let id: string;
     try {
       const { rows } = await this.pool.query<{ id: string }>(
-        `INSERT INTO collections (kind, name, sec_user_id, bgm_offset_db, caption_text_color, cover_color,
-                                  cover_opacity_pct, cover_offset_pct, cover_width_pct, cover_height_pct,
+        `INSERT INTO collections (kind, name, sec_user_id, bgm_volume_pct, original_voice_pct,
+                                  caption_text_color, cover_color, cover_opacity_pct, cover_offset_pct,
+                                  cover_width_pct, cover_height_pct, caption_size_pct, render_speed_pct,
                                   save_subdir)
-         VALUES ('manual', $1, $2, $3, $4, $5, $6, $7, $8, $9, $10) RETURNING id`,
+         VALUES ('manual', $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13) RETURNING id`,
         [
           body.name,
           body.sec_user_id ?? null,
-          body.bgm_offset_db ?? null,
+          body.bgm_volume_pct ?? null,
+          body.original_voice_pct ?? null,
           body.caption_text_color ?? null,
           body.cover_color ?? null,
           body.cover_opacity_pct ?? null,
           body.cover_offset_pct ?? null,
           body.cover_width_pct ?? null,
           body.cover_height_pct ?? null,
+          body.caption_size_pct ?? null,
+          body.render_speed_pct ?? null,
           body.save_subdir ?? null,
         ],
       );

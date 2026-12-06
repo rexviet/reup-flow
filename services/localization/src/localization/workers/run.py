@@ -41,6 +41,7 @@ from localization.activities.localizer_ports import StorePorts
 from localization.activities.persist import PersistActivity
 from localization.activities.plan_slots import PlanSlotsActivity
 from localization.activities.publish import PublishActivity, RunStore
+from localization.activities.read_source_subtitles import ReadSourceSubtitlesActivity
 from localization.activities.render import RenderActivity
 from localization.activities.review_project import ReviewProjectActivity
 from localization.activities.review_render import ReviewRenderActivity
@@ -50,6 +51,7 @@ from localization.activities.slot_script import SlotScriptActivity
 from localization.activities.source_evidence import SourceEvidenceActivity
 from localization.activities.synthesize import SynthesizeActivities, Synthesizer
 from localization.activities.transcribe import TranscribeActivity
+from localization.activities.translate_subtitles import TranslateSubtitlesActivity
 from localization.activities.vbee_stt import VbeeSttActivity
 from localization.activities.voice_rate import VoiceRateActivity, VoiceRateStore
 from localization.agents import dubber as dubber_module
@@ -230,6 +232,15 @@ def queue_specs(
             recorder=recorder,
             font_path=settings.caption_font_path,
         )
+        translate_subtitles = TranslateSubtitlesActivity(
+            store,
+            GlossaryStore(database_url),
+            lambda: AnswerOnlyModel(
+                model_for("subtitle_translator", settings, llm_http),
+                reasoning_off=settings.localizer_reasoning == "off",
+            ),
+            font_path=settings.caption_font_path,
+        )
         classify = ClassifyVideoActivity(
             store,
             jev,
@@ -271,6 +282,7 @@ def queue_specs(
         agent_context = AgentContextActivities(settings.localizer_mode, settings.dubber_mode)
         source_evidence = SourceEvidenceActivity(store, providers.ocr)
         complete = CompleteTranscriptActivity(store, providers.ocr)
+        source_subtitles = ReadSourceSubtitlesActivity(store, providers.ocr)
         singing = DetectSingingActivity(store, providers.singing)
         check_voice = CheckVoiceActivity(
             store,
@@ -299,6 +311,8 @@ def queue_specs(
                     review.review_before_render,
                     review.review_render,
                     classify.classify_video,
+                    # Its model requests are made inside the activity, like the review's.
+                    translate_subtitles.translate_subtitles,
                 ],
                 plugins=agents,
             ),
@@ -308,6 +322,7 @@ def queue_specs(
                 activities=[
                     detect.detect_subtitles,
                     complete.complete_transcript,
+                    source_subtitles.read_source_subtitles,
                     singing.detect_singing,
                     PersistActivity(store).persist_json,
                     assemble.assemble_script,
@@ -324,6 +339,7 @@ def queue_specs(
                     publish.publish,
                     project.capture_review_source,
                     project.build_review_project,
+                    project.build_review_project_v2,
                     revoice.commit,
                     revoice.commit_batch,
                     revoice.failed,

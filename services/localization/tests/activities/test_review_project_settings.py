@@ -41,8 +41,10 @@ def test_a_run_without_a_collection_writes_the_project_it_always_did(
         manifest.caption_color,
         manifest.cover_color,
         manifest.cover_opacity_pct,
+        manifest.bgm_volume_pct,
+        manifest.original_voice_pct,
         manifest.bgm_offset_db,
-    ) == (None, None, None, None)
+    ) == (None, None, None, None, None, None)
     assert manifest.html.sha256 == HTML_BEFORE_COLLECTIONS[text]
 
 
@@ -59,15 +61,21 @@ def test_the_project_carries_and_draws_the_collection_settings(review_store, tmp
         review_store,
         tmp_path,
         snapshot(
-            caption_color="#00ff88", cover_color="#202020", cover_opacity_pct=80, bgm_offset_db=-6
+            caption_color="#00ff88",
+            cover_color="#202020",
+            cover_opacity_pct=80,
+            bgm_volume_pct=50,
+            original_voice_pct=40,
         ),
     )
     assert (
         manifest.caption_color,
         manifest.cover_color,
         manifest.cover_opacity_pct,
+        manifest.bgm_volume_pct,
+        manifest.original_voice_pct,
         manifest.bgm_offset_db,
-    ) == ("#00ff88", "#202020", 80, -6.0)
+    ) == ("#00ff88", "#202020", 80, 50, 40, None)
     assert "color:#00ff88;" in html and "color:#ffff00" not in html
     # A solid box of the cover colour at its opacity, nothing blurred behind it.
     assert ".source-mask{background:rgba(32,32,32,0.8)}" in html

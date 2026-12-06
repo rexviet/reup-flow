@@ -17,7 +17,7 @@ import psycopg
 from localization.platform import ProcessControl
 from localization.platform import current as current_platform
 from localization.platform.posix import group_alive  # noqa: F401  (kept importable here)
-from localization.review_worker import posters
+from localization.review_worker import posters, render_speed
 from localization.review_worker.config import WorkerConfig
 from localization.review_worker.version import REVIEW_PROTOCOL
 
@@ -244,9 +244,11 @@ def run_cli(
     process: ProcessControl | None = None,
     progress: Callable[[str], None] | None = None,
     progress_every_s: float = 15,
+    name: str = "hyperframes render",
 ) -> None:
-    """Run the renderer in its own process group; kill the group on timeout, lost
-    claim or cancellation. `progress` gets the renderer's latest stage when it changes."""
+    """Run the renderer (or another long step, named `name` in errors) in its own process
+    group; kill the group on timeout, lost claim or cancellation. `progress` gets the
+    renderer's latest stage when it changes."""
     process = process or current_platform().process
     with log_path.open("wb") as out:
         proc = process.spawn(command, cwd=cwd, env=env, stdout=out)
@@ -277,7 +279,7 @@ def run_cli(
     finally:
         kill_group(proc, process)
     if code != 0:
-        raise RuntimeError(f"hyperframes render thoát với mã {code}: {tail(log_path)}")
+        raise RuntimeError(f"{name} thoát với mã {code}: {tail(log_path)}")
 
 
 def tail(path: Path, size: int = 600) -> str:
@@ -311,6 +313,36 @@ def _upload_poster(store, video: Path, final_key: str, work: Path) -> None:
         log.warning("poster of a render was not stored: %s", type(exc).__name__)
 
 
+def _change_speed(
+    video: Path, srt: bytes, pct: int, project, *, cfg: WorkerConfig, work: Path, tmp: Path,
+    runner: Callable[..., None], renew: Callable[[], bool], cancelled: threading.Event,
+    report: Callable[[str], None],
+) -> tuple[Path, bytes]:  # fmt: skip
+    """`video` re-encoded at `pct`% speed through the same runner as the render (so a
+    cancel or a lost claim kills it), and `srt` with its times following."""
+    ffmpeg = posters.find_ffmpeg(cfg.ffmpeg_bin)
+    if ffmpeg is None:
+        raise RuntimeError("Không tìm thấy ffmpeg để đổi tốc độ render.")
+    sped = work / "final-speed.mp4"
+    report(f"tốc độ {pct}%")
+    runner(
+        render_speed.speed_command(ffmpeg, video, sped, pct, project.fps),
+        cwd=work,
+        env=render_env(tmp),
+        log_path=work / "speed.log",
+        timeout_s=cfg.render_timeout_s,
+        renew_every_s=cfg.renew_every_s,
+        renew=renew,
+        cancelled=cancelled,
+        name="ffmpeg đổi tốc độ",
+    )
+    if not sped.is_file() or sped.stat().st_size == 0:
+        raise RuntimeError("Đổi tốc độ không tạo ra tệp MP4.")
+    max_ms = project.duration_ms * 100 // pct
+    text = render_speed.rescale_srt(srt.decode("utf-8"), pct, max_ms)
+    return sped, text.encode("utf-8")
+
+
 def render_claimed(
     row: dict,
     *,
@@ -334,6 +366,10 @@ def render_claimed(
         row["aweme_id"], row["generation"], row["approved_revision"], row["claim"],
     )  # fmt: skip
     ids = {"aweme": aweme, "gen": gen, "claim": token}
+
+    def renew() -> bool:
+        return conn.execute(RENEW_SQL, {**ids, "lease": cfg.lease_minutes}).rowcount == 1
+
     cfg.work_root.mkdir(parents=True, exist_ok=True)
     work = Path(tempfile.mkdtemp(prefix="final-render-", dir=cfg.work_root))
     try:
@@ -356,9 +392,7 @@ def render_claimed(
             log_path=work / "render.log",
             timeout_s=cfg.render_timeout_s,
             renew_every_s=cfg.renew_every_s,
-            renew=lambda: (
-                conn.execute(RENEW_SQL, {**ids, "lease": cfg.lease_minutes}).rowcount == 1
-            ),
+            renew=renew,
             cancelled=cancelled,
             progress=report,
         )
@@ -367,14 +401,24 @@ def render_claimed(
         # Still ours and still approved? Then upload; otherwise nobody wants the result.
         if cancelled.is_set():
             raise Cancelled()
-        if conn.execute(RENEW_SQL, {**ids, "lease": cfg.lease_minutes}).rowcount != 1:
+        if not renew():
             raise ClaimLost()
+        srt = (folder / "captions.srt").read_bytes()
+        # Read now, not at dispatch: a changed setting needs only a new final render.
+        pct = render_speed.render_speed_pct(conn, aweme)
+        if pct is not None:
+            output, srt = _change_speed(
+                output, srt, pct, project, cfg=cfg, work=work, tmp=tmp, runner=runner,
+                renew=renew, cancelled=cancelled, report=report,
+            )  # fmt: skip
+            if cancelled.is_set():
+                raise Cancelled()
+            if not renew():
+                raise ClaimLost()
         final_key, srt_key = output_keys(aweme, gen, revision)
         log.info("render %s/g%s: uploading %.1f MB", aweme, gen, output.stat().st_size / 1e6)
         store.put_file(final_key, output, content_type="video/mp4")
-        store.put_bytes(
-            srt_key, (folder / "captions.srt").read_bytes(), content_type="application/x-subrip"
-        )
+        store.put_bytes(srt_key, srt, content_type="application/x-subrip")
         _upload_poster(store, output, final_key, work)
         done = conn.execute(DONE_SQL, {**ids, "final": final_key, "srt": srt_key}).rowcount
         if done == 1:

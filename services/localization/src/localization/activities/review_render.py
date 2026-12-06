@@ -298,7 +298,14 @@ class ReviewRenderActivity:
                 self._store.download_file, dub.audio_key, track, produced_by="assemble_audio"
             )
             return await self._review_with_jev(
-                spec.aweme_id, script_doc, segments, edit_spec, lambda: self._measure(track)
+                spec.aweme_id,
+                script_doc,
+                segments,
+                edit_spec,
+                lambda: self._measure(track),
+                # The voice's captions are not drawn when the subtitle is its own track. The
+                # starter sets `sub_track` only for runs that deliver a review project.
+                captions=not spec.sub_track,
             )
         finally:
             shutil.rmtree(root, ignore_errors=True)
@@ -321,10 +328,11 @@ class ReviewRenderActivity:
         segments: DubSegmentsDocument,
         spec: EditSpec,
         loudness: Callable[[], Awaitable[Loudness]],
+        captions: bool = True,
     ) -> ReviewVerdict:
         assert self._jev is not None
         work = asyncio.ensure_future(
-            self._judge(aweme_id, script, segments, spec, loudness, self._jev())
+            self._judge(aweme_id, script, segments, spec, loudness, self._jev(), captions)
         )
         beat = asyncio.ensure_future(_heartbeat_while(work))
         try:
@@ -342,10 +350,11 @@ class ReviewRenderActivity:
         spec: EditSpec,
         loudness: Callable[[], Awaitable[Loudness]],
         jev: Jev,
+        captions: bool = True,
     ) -> ReviewVerdict:
         """The checks and the Jev call. `loudness` measures the audio of the video: the
         render's, or the dubbed track the render is made with."""
-        found = await self._checks(aweme_id, script, segments, spec, loudness)
+        found = await self._checks(aweme_id, script, segments, spec, loudness, captions)
         # Lines that failed the cheap checks are already issues: Jev is asked about the rest.
         broken = {f.issue.segment_id for f in found if f.dimension == "fidelity"}
         asked = [s for s in script.segments if s.id not in broken and s.status != "unresolved"]
@@ -372,6 +381,7 @@ class ReviewRenderActivity:
         segments: DubSegmentsDocument,
         spec: EditSpec,
         loudness: Callable[[], Awaitable[Loudness]],
+        captions: bool = True,
     ) -> list[review_checks.Finding]:
         """What is measured in code: the lines, their timing and the loudness, the captions'
         fit and the source subtitle the cover leaves visible."""
@@ -384,7 +394,8 @@ class ReviewRenderActivity:
             target_lufs=self._target,
             true_peak_dbtp=self._peak,
         )
-        found += await asyncio.to_thread(review_checks.caption_findings, spec, self._meter)
+        if captions:
+            found += await asyncio.to_thread(review_checks.caption_findings, spec, self._meter)
         if spec.cover is not None:
             # Judged on what the subtitle detector saw on the source, not on the render:
             # on the render, the caption drawn over the cover is text there too.

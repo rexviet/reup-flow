@@ -13,6 +13,7 @@ import {
   TONE_CLASSES,
   TONE_ICONS,
   type StageTone,
+  withDownload,
 } from './format';
 import { StageBadge } from './StageBadge';
 import { useMediaLinks, useThumbLinks } from './useMediaLinks';
@@ -59,10 +60,6 @@ function folderExportText(f: FolderExportView): string {
 }
 
 const HISTORY_LABELS: Record<string, string> = { ...ACTION_LABELS, move_collection: 'Chuyển collection' };
-
-function withDownload(url: string): string {
-  return `${url}${url.includes('?') ? '&' : '?'}download=1`;
-}
 
 export function VideoDetail({ awemeId }: { awemeId: string }) {
   const detail = useVideoDetail(awemeId);

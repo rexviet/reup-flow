@@ -8,7 +8,9 @@ import {
   mediaLinksBatchSchema,
   mediaLinksSchema,
   mediaQuerySchema,
+  outfitMediaLinksSchema,
   type MediaLinksBatchBody,
+  type OutfitMediaLinksBody,
   type MediaLinksBody,
 } from './dashboard.schemas';
 
@@ -32,6 +34,16 @@ export class DashboardMediaController {
     return this.media.batchLinks(body.aweme_ids, body.kinds);
   }
 
+  /**
+   * The outfit tab's images and videos (job outputs and uploads), on either storage backend;
+   * needs the API key. An item names a job (`outfit_job`) or an input node's upload (`outfit_upload`).
+   */
+  @Post('media-links/outfit')
+  @HttpCode(HttpStatus.OK)
+  outfitLinks(@Body(new ZodValidationPipe(outfitMediaLinksSchema)) body: OutfitMediaLinksBody) {
+    return this.media.outfitLinks(body.items);
+  }
+
   /** Authorized by the signature in the URL instead of the API key; see `SignedMedia`. */
   @Get('media/:token')
   @SignedMedia()
@@ -45,9 +57,10 @@ export class DashboardMediaController {
     res.status(object.status);
     res.setHeader('Content-Type', contentType);
     res.setHeader('Accept-Ranges', 'bytes');
-    // A thumbnail's URL stays the same for a whole token window, so the browser may keep it
+    // A thumbnail's (or product cover's) URL stays the same for a whole token window, so the browser may keep it
     // that long instead of fetching it again for every page view; videos are never stored.
-    res.setHeader('Cache-Control', kind === 'thumb' ? 'private, max-age=600' : 'private, no-store');
+    const still = kind === 'thumb' || kind === 'product_cover';
+    res.setHeader('Cache-Control', still ? 'private, max-age=600' : 'private, no-store');
     res.setHeader('X-Content-Type-Options', 'nosniff');
     if (object.contentLength !== undefined) res.setHeader('Content-Length', String(object.contentLength));
     if (object.contentRange) res.setHeader('Content-Range', object.contentRange);

@@ -3,6 +3,8 @@ import {
   bigint,
   bigserial,
   boolean,
+  doublePrecision,
+  foreignKey,
   index,
   integer,
   jsonb,
@@ -50,7 +52,7 @@ export const profiles = pgTable('profiles', {
  * A Douyin 合集 (`mix`), a channel (`channel`) or one made by hand (`manual`).
  * Every video belongs to exactly one, and the collection carries the settings a
  * run of its videos is rendered with and the folder they are saved to on the Mac.
- * Value rules (hex colours, 0.5 dB steps, a relative `save_subdir`) are CHECK
+ * Value rules (hex colours, volume percentages, a relative `save_subdir`) are CHECK
  * constraints in migrations/261114-collections.sql.
  */
 export const collections = pgTable(
@@ -63,7 +65,10 @@ export const collections = pgTable(
     externalId: text('external_id'),
     secUserId: text('sec_user_id').references(() => profiles.secUserId),
     name: text('name').notNull(),
-    bgmOffsetDb: real('bgm_offset_db'),
+    /** Background-music volume, % of the automatic balance (10..200); NULL = 100. */
+    bgmVolumePct: smallint('bgm_volume_pct'),
+    /** Original voice under the dub, % of the dub's loudness (0..100); NULL = worker default. */
+    originalVoicePct: smallint('original_voice_pct'),
     captionTextColor: text('caption_text_color'),
     coverColor: text('cover_color'),
     coverOpacityPct: smallint('cover_opacity_pct'),
@@ -73,6 +78,10 @@ export const collections = pgTable(
     coverWidthPct: smallint('cover_width_pct'),
     /** Cover box height, % of frame height (3..50); NULL = automatic. */
     coverHeightPct: smallint('cover_height_pct'),
+    /** Caption font size, % of frame height (1..10); NULL = derived from the frame height. */
+    captionSizePct: smallint('caption_size_pct'),
+    /** Final render speed, % of the reviewed project (50..300); NULL = 100. */
+    renderSpeedPct: smallint('render_speed_pct'),
     /** Relative to REVIEW_WORKER_EXPORT_ROOT on the Mac. */
     saveSubdir: text('save_subdir'),
     createdAt: tstz('created_at').notNull().defaultNow(),
@@ -371,6 +380,221 @@ export const collectionWatermarks = pgTable(
   (table) => [
     unique('collection_watermarks_image_key_key').on(table.imageKey),
     index('collection_watermarks_collection_idx').on(table.collectionId, table.createdAt, table.id),
+  ],
+);
+
+/**
+ * A request to find Douyin videos of one Shopee product. The host worker claims it over
+ * HTTP and posts the ranked candidates back. Rules (ids are digits, a running row holds a
+ * claim and a lease) are CHECK constraints in migrations/261126-product-matches.sql.
+ */
+export const productMatches = pgTable(
+  'product_matches',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    itemId: text('item_id').notNull(),
+    shopId: text('shop_id'),
+    /** name, category, price, image_url, link */
+    product: jsonb('product').notNull(),
+    /** pending·running·done·failed */
+    state: text('state').notNull().default('pending'),
+    claim: uuid('claim'),
+    leaseExpiresAt: tstz('lease_expires_at'),
+    attempts: integer('attempts').notNull().default(0),
+    queries: jsonb('queries'),
+    tokens: jsonb('tokens'),
+    crop: jsonb('crop'),
+    error: text('error'),
+    collectionId: uuid('collection_id').references(() => collections.id, { onDelete: 'set null' }),
+    createdAt: tstz('created_at').notNull().defaultNow(),
+    updatedAt: tstz('updated_at').notNull().defaultNow(),
+  },
+  (table) => [
+    index('product_matches_open_idx')
+      .on(table.createdAt)
+      .where(sql`state IN ('pending','running')`),
+    uniqueIndex('product_matches_one_open_idx')
+      .on(table.itemId)
+      .where(sql`state IN ('pending','running')`),
+    index('product_matches_item_idx').on(table.itemId, table.createdAt.desc()),
+  ],
+);
+
+/** One Douyin video the matcher ranked for a request, with its cover saved in storage. */
+export const productMatchCandidates = pgTable(
+  'product_match_candidates',
+  {
+    matchId: uuid('match_id')
+      .notNull()
+      .references(() => productMatches.id, { onDelete: 'cascade' }),
+    awemeId: text('aweme_id').notNull(),
+    rank: integer('rank').notNull(),
+    score: real('score').notNull(),
+    textTier: smallint('text_tier').notNull(),
+    imageScore: real('image_score'),
+    matchedTokens: jsonb('matched_tokens').notNull().default(sql`'[]'::jsonb`),
+    /** Full object key: `<S3_KEY_PREFIX>product-covers/<match_id>/<upload id, one per result call>/<aweme_id>.jpg`. */
+    coverKey: text('cover_key'),
+    desc: text('desc').notNull().default(''),
+    durationS: real('duration_s'),
+    likes: integer('likes'),
+    author: text('author').notNull().default(''),
+    query: text('query').notNull().default(''),
+    approvedAt: tstz('approved_at'),
+  },
+  (table) => [
+    primaryKey({ columns: [table.matchId, table.awemeId] }),
+    unique('product_match_candidates_rank_key').on(table.matchId, table.rank),
+    index('product_match_candidates_aweme_idx')
+      .on(table.awemeId)
+      .where(sql`cover_key IS NOT NULL`),
+  ],
+);
+
+/**
+ * A dance outfit-change project: a graph of nodes wired by edges, drawn on the node canvas.
+ * Rules are CHECK constraints in migrations/261203-outfit-node-canvas.sql; nodes, edges and
+ * jobs go with their project.
+ */
+export const outfitProjects = pgTable('outfit_projects', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  name: text('name').notNull(),
+  imageProvider: text('image_provider').notNull(),
+  videoProvider: text('video_provider').notNull(),
+  videoSeconds: smallint('video_seconds').notNull().default(8),
+  /** `<width>x<height>` */
+  videoSize: text('video_size').notNull().default('720x1280'),
+  createdAt: tstz('created_at').notNull().defaultNow(),
+  updatedAt: tstz('updated_at').notNull().defaultNow(),
+});
+
+/**
+ * One node of a project's graph. Input nodes (`character`, `outfit`, `background`) hold an
+ * upload; `image` and `video` hold a prompt, `frame` a cut, `concat` a transition. Which
+ * column a type may hold is a CHECK constraint in migrations/261203-outfit-node-canvas.sql.
+ */
+export const outfitNodes = pgTable(
+  'outfit_nodes',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    projectId: uuid('project_id')
+      .notNull()
+      .references(() => outfitProjects.id, { onDelete: 'cascade' }),
+    /** character·outfit·background·image·video·frame·concat */
+    type: text('type').notNull(),
+    /** Canvas position. */
+    x: doublePrecision('x').notNull(),
+    y: doublePrecision('y').notNull(),
+    /** Object key of the uploaded image; set exactly on input nodes. */
+    uploadKey: text('upload_key'),
+    /** Editable prompt of an `image` or `video` node; jobs freeze theirs in `input`. */
+    prompt: text('prompt'),
+    /** Where a `frame` node cuts its incoming video, in seconds from its start. */
+    cutSeconds: doublePrecision('cut_seconds'),
+    /** cut·flash on a `concat` node, NULL until picked */
+    transition: text('transition'),
+    /**
+     * What flows downstream: the chosen variant, or the frame job of the current cut. No
+     * foreign key to `outfit_jobs`; the service checks that the job belongs to this node.
+     */
+    outputJobId: uuid('output_job_id'),
+    createdAt: tstz('created_at').notNull().defaultNow(),
+    updatedAt: tstz('updated_at').notNull().defaultNow(),
+  },
+  (table) => [unique('outfit_nodes_project_id_key').on(table.projectId, table.id)],
+);
+
+/**
+ * A wire from one node's output into an input slot of another node of the same project
+ * (composite foreign keys below). Which source types may feed which slot, and how many
+ * edges a slot takes, are checked by the service; a CHECK cannot see the node types.
+ */
+export const outfitEdges = pgTable(
+  'outfit_edges',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    projectId: uuid('project_id').notNull(),
+    sourceId: uuid('source_id').notNull(),
+    targetId: uuid('target_id').notNull(),
+    /** subject·outfit·background·image·video·clip */
+    slot: text('slot').notNull(),
+    /** Clip order on a `concat` node; 0 on every other slot (CHECK). */
+    position: smallint('position').notNull().default(0),
+  },
+  (table) => [
+    foreignKey({
+      name: 'outfit_edges_source_fkey',
+      columns: [table.projectId, table.sourceId],
+      foreignColumns: [outfitNodes.projectId, outfitNodes.id],
+    }).onDelete('cascade'),
+    foreignKey({
+      name: 'outfit_edges_target_fkey',
+      columns: [table.projectId, table.targetId],
+      foreignColumns: [outfitNodes.projectId, outfitNodes.id],
+    }).onDelete('cascade'),
+    /**
+     * Deferred in the migration, so a clip reorder can swap positions in one transaction.
+     * So it cannot be an `ON CONFLICT` target, and a duplicate raises 23505 at COMMIT, not
+     * at the INSERT.
+     */
+    unique('outfit_edges_slot_key').on(table.targetId, table.slot, table.position),
+    unique('outfit_edges_source_target_slot_key').on(table.sourceId, table.targetId, table.slot),
+  ],
+);
+
+/**
+ * Every generation or ffmpeg run of a node, kept as history. The host worker claims it
+ * over HTTP and posts the output back. Rules (a running row holds a claim and a lease, a
+ * done row has an output, only image and video jobs name a provider, only a video job
+ * holds a provider task id) are CHECK constraints in migrations/261202-outfit-projects.sql.
+ */
+export const outfitJobs = pgTable(
+  'outfit_jobs',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    projectId: uuid('project_id')
+      .notNull()
+      .references(() => outfitProjects.id, { onDelete: 'cascade' }),
+    /** A node of this project (composite foreign key below). */
+    nodeId: uuid('node_id').notNull(),
+    /** image·video·frame·concat */
+    kind: text('kind').notNull(),
+    /** NULL for `frame` and `concat` */
+    provider: text('provider'),
+    /** Prompt, ordered input object keys and parameters, frozen at enqueue time. */
+    input: jsonb('input').notNull(),
+    /** pending·running·done·failed·cancelled */
+    state: text('state').notNull().default('pending'),
+    claim: uuid('claim'),
+    leaseExpiresAt: tstz('lease_expires_at'),
+    attempts: integer('attempts').notNull().default(0),
+    /**
+     * A video job's provider task id, stored by the worker right after submit; a job claimed
+     * again after its worker died resumes that paid task instead of submitting a new one.
+     */
+    providerTaskId: text('provider_task_id'),
+    outputKey: text('output_key'),
+    /** mime, width, height, duration, fps */
+    outputMeta: jsonb('output_meta'),
+    error: text('error'),
+    createdAt: tstz('created_at').notNull().defaultNow(),
+    updatedAt: tstz('updated_at').notNull().defaultNow(),
+  },
+  (table) => [
+    index('outfit_jobs_open_idx')
+      .on(table.createdAt)
+      .where(sql`state IN ('pending','running')`),
+    foreignKey({
+      name: 'outfit_jobs_node_fkey',
+      columns: [table.projectId, table.nodeId],
+      foreignColumns: [outfitNodes.projectId, outfitNodes.id],
+    }).onDelete('cascade'),
+    /** One open job per node: a second Run click finds the first job instead of paying twice. */
+    uniqueIndex('outfit_jobs_one_open_idx')
+      .on(table.nodeId)
+      .where(sql`state IN ('pending','running')`),
+    index('outfit_jobs_node_idx').on(table.nodeId, table.createdAt.desc()),
+    index('outfit_jobs_project_idx').on(table.projectId, table.createdAt.desc()),
   ],
 );
 

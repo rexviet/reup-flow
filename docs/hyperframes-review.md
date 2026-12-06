@@ -73,6 +73,34 @@ Migration chỉ thêm nullable `project_key`. Không backfill status hoặc tr�
 MP4 cũ sang project. API review cần schema mới trước khi deploy web/API mới; khi thiếu
 migration hoặc DB lỗi, discovery trả 503 thay vì danh sách rỗng giả.
 
+## Track sub riêng (`LOCALIZATION_SUB_TRACK`)
+
+Cờ nằm trong đầu vào run (`LocalizationInput.sub_track`), do starter đặt từ biến môi
+trường `LOCALIZATION_SUB_TRACK` (mặc định `false`; chỉ có tác dụng với delivery `review_project`).
+Bật cờ thì workflow thêm hai bước chạy song song với đường giọng: `read_source_subtitles`
+(queue `io`, OCR dải sub cứ 500 ms rồi chia đôi ranh giới) và `translate_subtitles`
+(queue `llm`, dịch cả bài trong một request, quá 150 dòng thì theo cửa sổ có ngữ cảnh gối; mỗi dòng gốc ra đúng một dòng Việt), rồi
+`build_review_project_v2` dựng manifest `caption_mode = "source_sub"` kèm `sub_cues`.
+`SUBTITLE_TRANSLATOR_MODEL` chọn model dịch sub; để trống thì dùng `LOCALIZER_MODEL`.
+Khung che nguồn không đổi hành vi, chỉ chữ caption đổi nguồn.
+
+Manifest `source_sub` có trường mà code cũ không đọc được (`Contract` cấm trường lạ,
+`read_manifest` nghiêm ngặt ở bridge, revoice, relayout và publish), nên **chỉ triển
+khai tiến lên, không revert code**:
+
+1. Nạp mã mới vào mọi nơi đọc trước khi bật cờ, **starter sau cùng**: worker pm2
+   (`scripts/lite.sh reload`, không dựng lại container) và `review-bridge`
+   (`scripts/lite.sh compose up -d --build review-bridge`), rồi `localization-starter`
+   (`... --build localization-starter`). Starter mới luôn ghi `sub_track` vào đầu vào run,
+   kể cả khi cờ tắt, và `Contract` cấm trường lạ, nên worker chưa nạp mã mới không giải mã được
+   đầu vào đó. Kiểm bàn duyệt vẫn mở được project `voice` cũ.
+2. Chỉ sau đó đặt `LOCALIZATION_SUB_TRACK=true` (`.env.lite` cho stack lite) và recreate riêng starter.
+3. Hoàn tác = đặt lại `false` và recreate starter: run mới về đường cũ. Giữ nguyên mã
+   đọc/ghi trường mới; project `source_sub` đã giao vẫn phải đọc được.
+
+Workflow đang chạy không bị ảnh hưởng: lệnh mới nằm sau `workflow.patched` và đầu vào
+cũ không mang cờ.
+
 ## Canary và activation
 
 Chọn video đã tải và generation **mới hơn mọi generation đã ghi**; không sửa outbox.

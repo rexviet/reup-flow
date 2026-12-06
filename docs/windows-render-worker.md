@@ -39,7 +39,8 @@ gọi `final_render.claim` rồi `render_claimed`:
 1. Đọc HEAD và manifest của revision từ MinIO (`review/<aweme>/g<gen>/...`), xuất đúng revision ra
    thư mục tạm `data/review-render/final-render-*/project` (không đụng `data/review/` của Studio).
 2. Chạy `node <HYPERFRAMES_BIN> render <folder> -o final.mp4 -q delivery --workers N` trong process
-   group riêng, môi trường tối thiểu (không có credential).
+   group riêng, môi trường tối thiểu (không có credential). Collection có `render_speed_pct`
+   khác 100 thì thêm một lượt ffmpeg đổi tốc độ MP4 và SRT (cần ffmpeg, như poster).
 3. Upload `output/review/<aweme>/g<gen>/<revision>.mp4`, `.srt` và poster `.jpg` (ffmpeg) lên
    MinIO, ghi `state='rendered'`.
 

@@ -1,0 +1,100 @@
+{
+ "status": "success",
+ "productInfo": {
+  "itemId": 24711088926,
+  "shopId": 347048079,
+  "catId": 100177,
+  "catIds": [
+   100010,
+   100038,
+   100177
+  ],
+  "catName": "Máy hút bụi & Thiết bị làm sạch sàn",
+  "catPath": [
+   "Thiết Bị Điện Gia Dụng",
+   "Thiết bị điện gia dụng nhỏ",
+   "Máy hút bụi & Thiết bị làm sạch sàn"
+  ],
+  "catGroup": "Điện gia dụng",
+  "catPathFull": [
+   {
+    "id": 100010,
+    "name": "Thiết Bị Điện Gia Dụng"
+   },
+   {
+    "id": 100038,
+    "name": "Thiết bị điện gia dụng nhỏ"
+   },
+   {
+    "id": 100177,
+    "name": "Máy hút bụi & Thiết bị làm sạch sàn"
+   }
+  ],
+  "productName": "Máy Hút Bụi Mini Cầm Tay Deli Máy Hút Bụi Để Bàn Không Dây - Dụng Cụ Làm Sạch Bàn Làm Việc, Bàn Học",
+  "shopName": "DELI OFFICE OFFICIAL STORE",
+  "price": 302000,
+  "sales": 2,
+  "imageUrl": "https://cf.shopee.vn/file/vn-11134207-7r98o-lxwc2t7paimzcc",
+  "productLink": "https://shopee.vn/product/347048079/24711088926",
+  "rating": "5.00",
+  "commission": 7550,
+  "sellerComFinal": 0,
+  "shopeeComFinal": 7550,
+  "sellerRate": 0,
+  "shopeeRate": 0.025,
+  "sellerRatePercent": 0,
+  "shopeeRatePercent": 2.5,
+  "totalRatePercent": 2.5,
+  "shopeeRateSource": "api_or_db",
+  "requestedBaseRate": null,
+  "requestedCapRaw": null,
+  "isXtra": false,
+  "hasSellerCommission": false,
+  "hasShopeeCommission": true,
+  "isCapped": false,
+  "isLimitCap": false,
+  "cap": 40000,
+  "capRaw": 40000,
+  "capAfterRate": 40000,
+  "lastUpdate": "2026-11-26 15:21:46",
+  "dataSource": "api",
+  "priceStats": {
+   "currentPrice": 302000,
+   "minPrice": 292000,
+   "maxPrice": 302000,
+   "avgPrice": 293818.18182,
+   "priceChange7d": 0,
+   "priceChange30d": 0,
+   "lastPriceUpdate": "2026-11-26",
+   "lowestPriceDate": null,
+   "highestPriceDate": null
+  },
+  "latestPriceHistory": {
+   "price": 302000,
+   "originalPrice": 302000,
+   "discountPercent": 0,
+   "currency": "VND",
+   "flashSale": false,
+   "promotionId": null,
+   "stockAvailable": 0,
+   "recordedDate": "2026-11-26",
+   "recordedTime": "2026-11-26 15:21:46"
+  },
+  "originLink": "https://shopee.vn/product/347048079/24711088926",
+  "affiliateId": null,
+  "subId": null,
+  "affLink": null
+ },
+ "shopeeAccountNote": "mp",
+ "legalNotice": {
+  "purpose": "for_education_research_internal_non_commercial",
+  "nonCommercialOnly": true,
+  "apiUnofficial": true,
+  "dataMayBeInaccurate": true,
+  "disclaimer": "Dữ liệu từ API không chính thống/nguồn thứ ba có thể sai số, chậm cập nhật, hoặc thay đổi bất kỳ lúc nào. Người dùng tự kiểm chứng và tự chịu trách nhiệm khi sử dụng.",
+  "brandAliases": {
+   "san_cam": "Shopee",
+   "san_den": "Lazada"
+  }
+ }
+}

@@ -235,3 +235,9 @@ p:empty {
     transition: none;
   }
 }
+[hidden] {
+  display: none !important;
+}
+.reason.flagged {
+  color: var(--warn);
+}

@@ -18,12 +18,13 @@ export const hexColorSchema = z
   .regex(/^#[0-9a-fA-F]{6}$/, 'must be a colour written #rrggbb')
   .transform((v) => v.toLowerCase());
 
-/** Background-music offset in dB: −24 to 24 in steps of 0.5. */
-export const bgmOffsetDbSchema = z
-  .number()
-  .min(-24)
-  .max(24)
-  .refine((v) => Number.isInteger(v * 2), 'must be a multiple of 0.5');
+/**
+ * Background-music volume, a whole % of the level the automatic balance sets (100 keeps it)
+ * (migrations/261206-collection-volumes.sql).
+ */
+export const bgmVolumePctSchema = z.number().int().min(10).max(200);
+/** Original voice under the dub, a whole % of the dub's loudness (0 leaves it out). */
+export const originalVoicePctSchema = z.number().int().min(0).max(100);
 
 /** Opacity of the caption box as a whole percentage, like `Cover.opacity_pct`. */
 export const coverOpacityPctSchema = z.number().int().min(0).max(100);
@@ -36,6 +37,13 @@ export const coverOpacityPctSchema = z.number().int().min(0).max(100);
 export const coverOffsetPctSchema = z.number().int().min(-50).max(50);
 export const coverWidthPctSchema = z.number().int().min(20).max(100);
 export const coverHeightPctSchema = z.number().int().min(3).max(50);
+/** Caption font size, whole % of frame height (migrations/261206-collection-caption-size.sql). */
+export const captionSizePctSchema = z.number().int().min(1).max(10);
+/**
+ * Final render speed, whole % of the reviewed project, 150 = 1.5x faster
+ * (migrations/261206-collection-render-speed.sql).
+ */
+export const renderSpeedPctSchema = z.number().int().min(50).max(300);
 
 /**
  * A folder relative to REVIEW_WORKER_EXPORT_ROOT on the Mac. Every segment must be
@@ -63,13 +71,16 @@ const nameSchema = z
 
 /** Each setting may be left out; `null` means "use the shared default". */
 const settingsShape = {
-  bgm_offset_db: bgmOffsetDbSchema.nullable().optional(),
+  bgm_volume_pct: bgmVolumePctSchema.nullable().optional(),
+  original_voice_pct: originalVoicePctSchema.nullable().optional(),
   caption_text_color: hexColorSchema.nullable().optional(),
   cover_color: hexColorSchema.nullable().optional(),
   cover_opacity_pct: coverOpacityPctSchema.nullable().optional(),
   cover_offset_pct: coverOffsetPctSchema.nullable().optional(),
   cover_width_pct: coverWidthPctSchema.nullable().optional(),
   cover_height_pct: coverHeightPctSchema.nullable().optional(),
+  caption_size_pct: captionSizePctSchema.nullable().optional(),
+  render_speed_pct: renderSpeedPctSchema.nullable().optional(),
   save_subdir: saveSubdirSchema.nullable().optional(),
 };
 

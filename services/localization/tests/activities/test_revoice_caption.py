@@ -219,14 +219,15 @@ async def test_revoice_uses_existing_vbee_resolver_and_provider_routing(review_s
     assert "private-test-voice" not in repo.read_json(key)["hash"]
 
 
-async def _revoiced_music_against_voice(store, tmp_path, offset) -> float:
+async def _revoiced_music_against_voice(store, tmp_path, music) -> float:
     """Revoice the first line and measure the music, where nobody speaks, against the
-    line after it: loudness normalisation moves both together."""
+    line after it: loudness normalisation moves both together. `music` is the manifest's
+    music setting (a volume, or the offset of a project from before it)."""
     settings = (
         {}
-        if offset is None
+        if music is None
         else {
-            "bgm_offset_db": offset,
+            **music,
             "caption_color": "#00ff88",
             "cover_color": "#202020",
             "cover_opacity_pct": 80,
@@ -252,20 +253,23 @@ async def _revoiced_music_against_voice(store, tmp_path, offset) -> float:
     return db(level(samples, 1100, 1350, MUSIC_HZ) / level(samples, 1450, 1850, 220))
 
 
-async def test_revoicing_a_line_keeps_the_collection_music_offset(review_store, tmp_path):
+@pytest.mark.parametrize("music", [{"bgm_volume_pct": 50}, {"bgm_offset_db": -6.0}])
+async def test_revoicing_a_line_keeps_the_collection_music_volume(review_store, tmp_path, music):
     client = review_store._client  # noqa: SLF001
     client.create_bucket(Bucket="review-test-plain")
     plain_store = ObjectStore(client, "review-test-plain")
     plain = await _revoiced_music_against_voice(plain_store, tmp_path / "plain", None)
-    quieter = await _revoiced_music_against_voice(review_store, tmp_path / "offset", -6.0)
+    quieter = await _revoiced_music_against_voice(review_store, tmp_path / "offset", music)
     assert quieter - plain == pytest.approx(-6.0, abs=1.0)
 
 
-async def _revoiced_original_voice(store, tmp_path, vocals) -> float:
+async def _revoiced_original_voice(store, tmp_path, vocals, settings=None) -> float:
     """Revoice the first line of a project with music, and measure the original voice
     against the music where nobody speaks."""
     tmp_path.mkdir()
-    service, acts, _ = audio_project(store, tmp_path, music=0.25, vocals=vocals, under=0.25)
+    service, acts, _ = audio_project(
+        store, tmp_path, music=0.25, vocals=vocals, under=0.25, settings=settings
+    )
     key = reserve(service)
     env = ActivityEnvironment()
     candidate = await env.run(acts.mix, key, await env.run(acts.synthesize, key))
@@ -283,6 +287,13 @@ async def test_revoicing_a_line_keeps_the_original_voice_under_the_dub(review_st
     kept = await _revoiced_original_voice(review_store, tmp_path / "voice", 0.25)
     # Heard under the music, which the mix balances against the voices on its own.
     assert db(kept) > -25
+
+
+async def test_a_collection_that_sets_no_original_voice_is_revoiced_without_it(
+    review_store, tmp_path
+):
+    settings = {"original_voice_pct": 0}
+    assert await _revoiced_original_voice(review_store, tmp_path / "off", 0.25, settings) < 0.01
 
 
 async def test_a_project_without_its_vocals_is_revoiced_without_them(review_store, tmp_path):

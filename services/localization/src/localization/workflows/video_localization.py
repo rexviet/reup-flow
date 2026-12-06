@@ -14,6 +14,7 @@ from temporalio import workflow
 from temporalio.common import RetryPolicy
 from temporalio.exceptions import ActivityError, ApplicationError
 
+from localization.activities.cover_geometry import CoverGeometry
 from localization.agents.temporal import (
     DubberDeps,
     LocalizerDeps,
@@ -48,7 +49,11 @@ from localization.contracts import (
     SegmentRooms,
     SingingCheck,
     SourceSnapshot,
+    SourceSubtitlesRef,
+    SubProjectRef,
+    SubtitleScriptRef,
     SubtitleTrack,
+    SubTrack,
     SynthesisPlan,
     Transcript,
     VoiceProfile,
@@ -123,6 +128,10 @@ SINGING_PATCH = "keep-original-singing"
 # Marks a run that, once the subtitle band is known, looks for its collection's watermark
 # images on the source and blurs them. A run recorded before blurred nothing.
 WATERMARK_PATCH = "blur-collection-watermarks"
+# Marks a run that reads the burned-in subtitle of the video and translates it as a track of
+# its own, beside the voice. Only a run whose input asks for it (`sub_track`) records it, so
+# a run that does not is recorded exactly as before.
+SUB_TRACK_PATCH = "source-sub-track-1"
 
 # Reviews of one run: the first looks at the first layout, the second at the one made after
 # the one rerun a failed review sends the run back for.
@@ -296,6 +305,33 @@ VOICE_CHECK = dict(
     heartbeat_timeout=timedelta(minutes=2),
     retry_policy=_retry(3, 5, 60),
 )
+# The subtitle read (one vision request per few frames of the band, four at a time) takes about
+# a third of the video's own length: the timeout is a fixed margin plus half of it.
+READ_SOURCE_SUBTITLES = dict(
+    task_queue=IO_QUEUE,
+    heartbeat_timeout=timedelta(minutes=2),
+    retry_policy=_retry(5, 5, 300),
+)
+READ_SOURCE_SUBTITLES_MARGIN = timedelta(minutes=10)
+# The translation of the whole track, in windows when it is long. A translation the model
+# could not give is final (the run fails); a provider that failed is asked again.
+TRANSLATE_SUBTITLES = dict(
+    task_queue=LLM_QUEUE,
+    start_to_close_timeout=timedelta(minutes=30),
+    heartbeat_timeout=timedelta(minutes=2),
+    retry_policy=RetryPolicy(
+        maximum_attempts=3,
+        initial_interval=timedelta(seconds=10),
+        backoff_coefficient=2.0,
+        maximum_interval=timedelta(minutes=2),
+        non_retryable_error_types=[*_PERMANENT, "SubtitleTranslationFailed"],
+    ),
+)
+BUILD_PROJECT = dict(
+    task_queue=IO_QUEUE,
+    start_to_close_timeout=timedelta(minutes=45),
+    retry_policy=_retry(3, 10, 120),
+)
 PUBLISH = dict(
     task_queue=IO_QUEUE,
     start_to_close_timeout=timedelta(minutes=5),
@@ -391,6 +427,13 @@ class VideoLocalizationWorkflow:
         # What an earlier rerun was asked to fix: the same problem again is not one more
         # rerun would fix.
         self._asked: set[IssueKey] = set()
+        # The subtitle track read and translated beside the voice: whether this run has one,
+        # its two steps in flight (None when the video has no subtitle band, or the step is
+        # not started yet) and what they were started with.
+        self._sub_active = False
+        self._sub_read: workflow.ActivityHandle | None = None
+        self._sub_translate: workflow.ActivityHandle | None = None
+        self._sub_inputs: tuple[LocalizationInput, PrepResult] | None = None
 
     @workflow.run
     async def run(self, spec: LocalizationInput) -> LocalizationResult:
@@ -399,6 +442,7 @@ class VideoLocalizationWorkflow:
         try:
             return await self._pipeline(spec)
         except (ActivityError, ApplicationError, AgentRunError) as error:
+            self._cancel_sub()
             # An activity that failed, an agent that gave up (it raises in the workflow
             # itself, as an ApplicationError), or an agent whose model request failed:
             # pydantic-ai raises that one in the workflow as the model's own error (a 402
@@ -407,6 +451,9 @@ class VideoLocalizationWorkflow:
             # so it replays without the extra activity.
             if workflow.patched(REVIEW_PATCH):
                 await self._record_failure(spec, error)
+            raise
+        except BaseException:
+            self._cancel_sub()
             raise
 
     async def _pipeline(self, spec: LocalizationInput) -> LocalizationResult:
@@ -428,8 +475,14 @@ class VideoLocalizationWorkflow:
             return LocalizationResult(prep=prep, script=None, publish=await self._skip_ad(spec))
         if not workflow.patched(LOCALIZE_PATCH):
             return LocalizationResult(prep=prep, script=None)
+        # The advertisement is skipped before this: a video that is not localized is not read.
+        self._sub_active = self._project and spec.sub_track and workflow.patched(SUB_TRACK_PATCH)
+        if self._sub_active:
+            self._start_sub(spec, prep)
         prep = await self._complete(spec, prep)
+        self._raise_sub_failure()
         prep, script = await self._localize(spec, prep)
+        self._raise_sub_failure()
         if not workflow.patched(DUB_PATCH):
             return LocalizationResult(prep=prep, script=script)
         # The stage may have made the script (and the preparation) again: the result
@@ -439,6 +492,102 @@ class VideoLocalizationWorkflow:
             return LocalizationResult(prep=prep, script=script, dub=dub)
         script, dub, published = await self._review_and_publish(spec, prep, script, dub)
         return LocalizationResult(prep=prep, script=script, dub=dub, publish=published)
+
+    # --- the subtitle track, read and translated beside the voice -------------------------
+
+    def _start_sub(self, spec: LocalizationInput, prep: PrepResult) -> None:
+        """Reads the subtitle band `prep` holds, in place of any earlier read; the translation
+        starts the moment the read is done, whatever the voice is doing. A video whose band
+        was not found has no subtitle track and no activity runs."""
+        self._cancel_sub()
+        if prep.subtitles.region is None:
+            return
+        self._sub_inputs = (spec, prep)
+        read = workflow.start_activity(
+            "read_source_subtitles",
+            args=[spec, prep.subtitles],
+            result_type=SourceSubtitlesRef,
+            start_to_close_timeout=READ_SOURCE_SUBTITLES_MARGIN
+            + timedelta(milliseconds=prep.ingest.duration_ms // 2),
+            **READ_SOURCE_SUBTITLES,
+        )
+        self._sub_read = read
+        read.add_done_callback(lambda _: self._translate_after(read))
+
+    def _translate_after(self, read: workflow.ActivityHandle) -> None:
+        """Starts the translation of what `read` read, once. Nothing starts for a read that was
+        replaced, cancelled or failed: the failure is raised where the run looks for it."""
+        if (
+            read is not self._sub_read
+            or self._sub_translate is not None
+            or self._sub_inputs is None
+            or not read.done()
+            or read.cancelled()
+            or read.exception() is not None
+        ):
+            return
+        spec, prep = self._sub_inputs
+        self._sub_translate = workflow.start_activity(
+            "translate_subtitles",
+            args=[spec, read.result(), prep.ingest, CoverGeometry.of(spec.collection)],
+            result_type=SubtitleScriptRef,
+            **TRANSLATE_SUBTITLES,
+        )
+
+    def _sub_handles(self) -> list[workflow.ActivityHandle]:
+        return [h for h in (self._sub_read, self._sub_translate) if h is not None]
+
+    def _raise_sub_failure(self) -> None:
+        """Ends the run with the failure of the subtitle track, as soon as it is known: a
+        video without its subtitle is not worth the voice that is still being made."""
+        for handle in self._sub_handles():
+            if _failed(handle) and not self._mends_itself(handle.exception()):
+                raise handle.exception()  # type: ignore[misc]
+
+    def _mends_itself(self, error: BaseException | None) -> bool:
+        """A read that found the subtitle document gone fails as the voice's own stages do
+        when they read it, and the run repairs it by detecting the subtitles again, which
+        restarts the read: that failure is not the end of the run until the repair is spent."""
+        return (
+            isinstance(error, ActivityError)
+            and _missing_stage(error) == "detect_subtitles"
+            and "detect_subtitles" not in self._regenerated
+        )
+
+    def _cancel_sub(self) -> None:
+        """Stops the subtitle track's activities: nothing is paid for a run that ended."""
+        handles = self._sub_handles()
+        self._sub_read = self._sub_translate = self._sub_inputs = None
+        for handle in handles:
+            if not handle.done():
+                handle.cancel()
+            # A cancelled activity ends as a failure nobody waits for: it is read here, or the
+            # loop reports an exception that was never retrieved.
+            handle.add_done_callback(lambda h: h.cancelled() or h.exception())
+
+    async def _sub_track(self) -> SubTrack:
+        """The subtitle track, waited for; empty for a video without a subtitle band."""
+        read = self._sub_read
+        if read is None:
+            return SubTrack()
+        source = await read
+        self._translate_after(read)
+        assert self._sub_translate is not None
+        return SubTrack(source=source, script=await self._sub_translate)
+
+    async def _wait_beside_sub(self, handles: list[workflow.ActivityHandle]) -> None:
+        """Waits for `handles` to finish or one of them to fail. A run with a subtitle track
+        also stops on its failure; its success is not waited for."""
+        if self._sub_read is None:
+            await workflow.wait(handles, return_when=_FIRST_EXCEPTION)
+            return
+        while True:
+            pending = [h for h in handles if not h.done()]
+            if not pending or any(_failed(h) for h in handles):
+                return
+            self._raise_sub_failure()
+            running = [h for h in self._sub_handles() if not h.done()]
+            await workflow.wait([*pending, *running], return_when=_FIRST_COMPLETED)
 
     def _delivers_project(self, spec: LocalizationInput) -> bool:
         return (
@@ -579,7 +728,12 @@ class VideoLocalizationWorkflow:
 
         subtitles = await self._settle(start_detect(), start_detect, spec)
         subtitles = await self._with_watermarks(spec, subtitles)
-        return prep.model_copy(update={"subtitles": subtitles})
+        prep = prep.model_copy(update={"subtitles": subtitles})
+        if self._sub_active:
+            # The band is made again (its document is written to the same key): what was
+            # read from the old one is read again.
+            self._start_sub(spec, prep)
+        return prep
 
     async def _with_watermarks(
         self, spec: LocalizationInput, subtitles: SubtitleTrack
@@ -843,7 +997,7 @@ class VideoLocalizationWorkflow:
             for batch in batches
         ]
         try:
-            await workflow.wait(handles, return_when=_FIRST_EXCEPTION)
+            await self._wait_beside_sub(handles)
             # A batch that already failed is acted on first, not after the ones
             # listed before it have finished.
             failed = next((h for h in handles if _failed(h)), None)
@@ -869,6 +1023,8 @@ class VideoLocalizationWorkflow:
         return await self._rounds(spec, prep, script, dub)
 
     async def _deliver_project(self, spec, prep, script, dub) -> PublishResult:
+        # The subtitle track is awaited first: a run that cannot have it is not laid out.
+        sub_track = await self._sub_track() if self._sub_active else None
         final = LocalizedScriptRef(script_key=dub.script_key, version=dub.script_version)
         layout = await workflow.execute_activity(
             "layout_captions",
@@ -895,14 +1051,22 @@ class VideoLocalizationWorkflow:
                 reasons.extend(f"{i.stage}: {i.reason}" for i in verdict.issues)
                 if not verdict.issues:
                     reasons.append("the automatic review did not pass")
-        project = await workflow.execute_activity(
-            "build_review_project",
-            args=[spec, dub, prep.ingest, prep.subtitles, self._engine],
-            result_type=ProjectRef,
-            task_queue=IO_QUEUE,
-            start_to_close_timeout=timedelta(minutes=45),
-            retry_policy=_retry(3, 10, 120),
-        )
+        if sub_track is None:
+            project = await workflow.execute_activity(
+                "build_review_project",
+                args=[spec, dub, prep.ingest, prep.subtitles, self._engine],
+                result_type=ProjectRef,
+                **BUILD_PROJECT,
+            )
+        else:
+            project = await workflow.execute_activity(
+                "build_review_project_v2",
+                args=[spec, dub, prep.ingest, prep.subtitles, self._engine, sub_track],
+                result_type=SubProjectRef,
+                **BUILD_PROJECT,
+            )
+            # A subtitle line a person must look at hands the run over as needing review.
+            reasons.extend(project.sub_flags)
         return await workflow.execute_activity(
             "publish",
             args=[

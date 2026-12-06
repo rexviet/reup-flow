@@ -77,3 +77,12 @@ def test_a_pixel_box_takes_the_set_width_centred_and_keeps_its_own_otherwise() -
     assert place_cover_region(1080, 1920, base, CoverGeometry(offset_pct=3)) == BBox(
         x=40, y=1558, w=1000, h=100
     )
+
+
+def test_the_caption_font_follows_the_collection_share_of_the_frame_height() -> None:
+    assert CoverGeometry().font_px(1920, 67) == 67
+    assert CoverGeometry(size_pct=2).font_px(1920, 67) == 38
+    assert CoverGeometry(size_pct=3).font_px(1080, 67) == 32
+    # A size alone moves no box: the automatic cover stays as it was.
+    assert CoverGeometry(size_pct=2).automatic
+    assert CoverGeometry.of(type("S", (), {"caption_size_pct": 4})()).size_pct == 4

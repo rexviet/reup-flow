@@ -21,6 +21,8 @@ class CoverGeometry:
     offset_pct: int | None = None
     width_pct: int | None = None
     height_pct: int | None = None
+    # Caption font size, % of frame height. Not part of the box, so never `automatic`'s concern.
+    size_pct: int | None = None
 
     @classmethod
     def of(cls, settings: object | None) -> "CoverGeometry":
@@ -29,11 +31,19 @@ class CoverGeometry:
             offset_pct=getattr(settings, "cover_offset_pct", None),
             width_pct=getattr(settings, "cover_width_pct", None),
             height_pct=getattr(settings, "cover_height_pct", None),
+            size_pct=getattr(settings, "caption_size_pct", None),
         )
 
     @property
     def automatic(self) -> bool:
         return self.offset_pct is None and self.width_pct is None and self.height_pct is None
+
+
+    def font_px(self, frame_h: int, default: int) -> int:
+        """The caption font size: the collection's share of the frame height, else `default`."""
+        if self.size_pct is None:
+            return default
+        return max(1, _half_up(frame_h * self.size_pct / 100))
 
 
 @dataclass(frozen=True)

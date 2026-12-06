@@ -389,8 +389,12 @@ export interface ActionResult {
   skipped: Array<{ aweme_id: string; reason: string }>;
 }
 
-/** `thumb` is the still of the source video: one per video, asked for a page at a time (`getThumbLinks`). */
-export type MediaKind = 'source' | 'final' | 'srt' | 'poster' | 'thumb';
+/**
+ * `thumb` is the still of the source video: one per video, asked for a page at a time (`getThumbLinks`).
+ * `product_cover` is a Douyin candidate's cover saved while matching; `GET /api/products/matches/:id`
+ * signs it into each candidate's `cover_url`.
+ */
+export type MediaKind = 'source' | 'final' | 'srt' | 'poster' | 'thumb' | 'product_cover';
 export interface MediaLink {
   kind: MediaKind;
   available: boolean;
@@ -417,7 +421,8 @@ export interface BatchMediaLink {
  * `/api/collections`. Source of truth: services/downloader/src/collections/{collections.service,collections.schemas}.ts
  * and `PATCH /api/dashboard/videos/collection` in dashboard.actions.controller.ts.
  */
-export type CollectionKind = 'channel' | 'mix' | 'manual';
+/** `product` is one Shopee product's own collection, made when its first Douyin video is approved. */
+export type CollectionKind = 'channel' | 'mix' | 'manual' | 'product';
 
 /** The collection a video sits in, as the dashboard list and detail return it. */
 export interface VideoCollectionRef {
@@ -428,8 +433,10 @@ export interface VideoCollectionRef {
 
 /** Every setting may be null, which means "use the shared default". */
 export interface CollectionSettings {
-  /** −24 to 24 in steps of 0.5. */
-  bgm_offset_db: number | null;
+  /** Background-music volume, whole % 10 to 200 of the automatic balance; null = 100. */
+  bgm_volume_pct: number | null;
+  /** Original voice under the dub, whole % 0 to 100 of the dub's loudness; null = the default (25). */
+  original_voice_pct: number | null;
   /** `#rrggbb`; the server stores it lower case. */
   caption_text_color: string | null;
   cover_color: string | null;
@@ -441,6 +448,10 @@ export interface CollectionSettings {
   cover_width_pct: number | null;
   /** Cover box height, whole % of frame height, 3 to 50; null = automatic. */
   cover_height_pct: number | null;
+  /** Caption font size, whole % of frame height, 1 to 10; null = the default size. */
+  caption_size_pct: number | null;
+  /** Final render speed, whole % of the reviewed project, 50 to 300 (150 = 1.5x faster); null = 100. */
+  render_speed_pct: number | null;
   /** A folder relative to the export root on the Mac. */
   save_subdir: string | null;
 }
@@ -529,4 +540,296 @@ export interface WatermarkMeta {
   time_ms?: number;
   x?: number;
   y?: number;
+}
+
+/**
+ * `/api/products`. Source of truth: services/downloader/src/products/{products.controller,suggestions,
+ * matches.service,products.schemas}.ts.
+ */
+export interface MarketSummary {
+  total_products: number | null;
+  total_shops: number | null;
+  hhi: number | null;
+  blue_ocean_score: number | null;
+  /** Share of the niche addlivetag tracked over the last 30 days (0–1). */
+  coverage: number | null;
+}
+
+export interface ProductSuggestion {
+  item_id: string;
+  shop_id: string | null;
+  name: string;
+  shop_name: string | null;
+  image_url: string | null;
+  link: string | null;
+  cat_id: number | null;
+  rating: number | null;
+  price: number;
+  sold30d: number;
+  /** null when not trusted (fewer than 7 tracked days) or not reported. */
+  growth: number | null;
+  days_tracked: number | null;
+  commission_rate: number;
+  commission_per_order: number;
+  /** log1p(sold30d) × commission_per_order × (growth_factor ?? 1). */
+  score: number;
+  score_parts: { sales_factor: number; commission_per_order: number; growth_factor: number | null };
+}
+
+export interface SuggestionsResponse {
+  market: MarketSummary;
+  suggestions: ProductSuggestion[];
+}
+
+export interface SuggestionsQuery {
+  q: string;
+  price_min?: number;
+  price_max?: number;
+  limit?: number;
+}
+
+/** `POST /api/products/lookup`. */
+export interface ProductInfo {
+  item_id: string;
+  shop_id: string | null;
+  name: string;
+  category: string | null;
+  price: number | null;
+  image_url: string | null;
+  link: string | null;
+  sales: number | null;
+  rating: number | null;
+  commission: number | null;
+  commission_rate: number | null;
+}
+
+/** `POST /api/products/matches`: `image_url` must be a Shopee image, `link` an https URL. */
+export interface CreateMatchBody {
+  item_id: string;
+  shop_id?: string | null;
+  name: string;
+  category?: string;
+  price?: number;
+  image_url: string;
+  link?: string;
+}
+
+export type MatchState = 'pending' | 'running' | 'done' | 'failed';
+
+export interface MatchProduct {
+  name?: string;
+  category?: string | null;
+  price?: number | null;
+  image_url?: string;
+  link?: string | null;
+}
+
+export interface ProductMatch {
+  id: string;
+  item_id: string;
+  shop_id: string | null;
+  product: MatchProduct;
+  state: MatchState;
+  attempts: number;
+  error: string | null;
+  queries: string[] | null;
+  tokens: { brand: string[]; model: string[] } | null;
+  crop: { query: string | null; boxes: number; top_score: number | null; fallback: boolean } | null;
+  collection_id: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface MatchCandidate {
+  aweme_id: string;
+  rank: number;
+  score: number;
+  /** 2 = a model token in the caption, 1 = only a brand token, 0 = neither. Ranks before `image_score`. */
+  text_tier: number;
+  /** SigLIP cosine between the cover and the product crop; null when the cover could not be read. */
+  image_score: number | null;
+  matched_tokens: string[];
+  desc: string;
+  duration_s: number | null;
+  likes: number | null;
+  author: string;
+  query: string;
+  url: string;
+  cover_url: string | null;
+  cover_expires_at: string | null;
+  approved_at: string | null;
+}
+
+export interface MatchDetail extends ProductMatch {
+  candidates: MatchCandidate[];
+}
+
+export interface ApproveResult {
+  collection_id: string;
+  results: Array<{ aweme_id: string; status?: string; error?: string; http_status?: number }>;
+}
+
+// ---- outfit tool (services/downloader/src/outfit) ----
+
+export type OutfitJobKind = 'image' | 'video' | 'frame' | 'concat';
+export type OutfitJobState = 'pending' | 'running' | 'done' | 'failed' | 'cancelled';
+export type OutfitTransition = 'cut' | 'flash';
+
+export type OutfitInputNodeType = 'character' | 'outfit' | 'background';
+export type OutfitWorkNodeType = 'image' | 'video' | 'frame' | 'concat';
+export type OutfitNodeType = OutfitInputNodeType | OutfitWorkNodeType;
+/** The input slots of a node (outfit-graph.ts SLOT_RULES). */
+export type OutfitSlot = 'subject' | 'outfit' | 'background' | 'image' | 'video' | 'clip';
+
+/** What ffprobe measured on the output, plus the server's mime type. */
+export interface OutfitOutputMeta {
+  width?: number;
+  height?: number;
+  duration?: number;
+  fps?: number;
+  mime?: string;
+}
+
+/**
+ * One generation or ffmpeg run of a node. `input` is frozen at enqueue time: `inputs` are
+ * storage keys (an upload is `outfit/<project>/uploads/<node>.<ext>`, an output
+ * `outfit/<project>/<job>/<upload>/output.<ext>`, so each names the node or job it came from),
+ * a join adds `clips` and `transition`.
+ */
+export interface OutfitJob {
+  id: string;
+  project_id: string;
+  node_id: string;
+  kind: OutfitJobKind;
+  provider: string | null;
+  input: {
+    prompt?: string;
+    inputs?: string[];
+    seconds?: number;
+    size?: string;
+    clips?: Array<{ video_key: string; cut_seconds: number | null }>;
+    transition?: OutfitTransition;
+  };
+  state: OutfitJobState;
+  attempts: number;
+  output_meta: OutfitOutputMeta | null;
+  error: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+/** One node of the canvas. `output_job_id` is the variant it passes downstream (a frame node: its frame). */
+export interface OutfitNode {
+  id: string;
+  type: OutfitNodeType;
+  x: number;
+  y: number;
+  prompt: string | null;
+  cut_seconds: number | null;
+  transition: OutfitTransition | null;
+  output_job_id: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+/** A wire into one input slot; `position` orders a join's clips (0 elsewhere). */
+export interface OutfitEdge {
+  id: string;
+  source_id: string;
+  target_id: string;
+  slot: OutfitSlot;
+  position: number;
+}
+
+export interface OutfitProjectFields {
+  id: string;
+  name: string;
+  image_provider: string;
+  video_provider: string;
+  video_seconds: number;
+  video_size: string;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface OutfitProject extends OutfitProjectFields {
+  nodes: OutfitNode[];
+  edges: OutfitEdge[];
+  /** Every job of every node, newest first. */
+  jobs: OutfitJob[];
+}
+
+export interface OutfitProjectSummary {
+  id: string;
+  name: string;
+  node_count: number;
+  created_at: string;
+  updated_at: string;
+}
+
+export type OutfitPatch = Partial<Pick<OutfitProjectFields, 'name' | 'image_provider' | 'video_provider'>>;
+
+/** None of these resets anything. */
+export type OutfitNodePatch = Partial<Pick<OutfitNode, 'x' | 'y' | 'prompt' | 'transition'>>;
+
+/** What a downstream reset cleared on one node, upstream first. */
+export interface OutfitResetEntry {
+  node_id: string;
+  /** `output`: the chosen variant (a frame node's frame); `cut`: a frame node's cut. */
+  cleared: Array<'output' | 'cut'>;
+  cancelled_job_ids: string[];
+}
+
+export interface OutfitNodeResult {
+  node: OutfitNode;
+  reset: OutfitResetEntry[];
+}
+
+export interface OutfitEdgeResult {
+  edge: OutfitEdge;
+  reset: OutfitResetEntry[];
+}
+
+export interface OutfitDeleteResult {
+  deleted: boolean;
+  files?: number;
+  reset: OutfitResetEntry[];
+}
+
+export interface OutfitClipsResult {
+  edges: OutfitEdge[];
+  reset: OutfitResetEntry[];
+}
+
+export interface OutfitRunResult {
+  job: OutfitJob;
+  reset: OutfitResetEntry[];
+}
+
+export interface OutfitAcceptResult {
+  job: OutfitJob;
+  node: OutfitNode;
+  reset: OutfitResetEntry[];
+}
+
+export interface OutfitCutResult {
+  node: OutfitNode;
+  frame_job: OutfitJob | null;
+  reset: OutfitResetEntry[];
+}
+
+/** The default prompts by name (default-prompts.ts); a node's "Prompt mặc định" picks one for its wiring. */
+export type OutfitPromptName = 'start_original' | 'start_original_bg' | 'start' | 'start_bg' | 'swap' | 'swap_bg' | 'dance' | 'dance_bg';
+export type OutfitPromptDefaults = Record<OutfitPromptName, string>;
+
+/** A job's output by job id; an uploaded image by its input node's id. */
+export interface OutfitMediaRequest {
+  kind: 'outfit_job' | 'outfit_upload';
+  id: string;
+}
+
+export interface OutfitMediaLink extends OutfitMediaRequest {
+  available: boolean;
+  url?: string;
+  expires_at?: string;
 }

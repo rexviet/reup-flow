@@ -53,6 +53,7 @@ class WorkerConfig:
     hyperframes_bin: str | None = None
     studio_script: Path | None = None
     voicestudio_url: str | None = None
+    voicestudio_pin: str | None = None
     # Hard limit is shorter than the lease so a stuck render is killed before the row
     # becomes claimable again.
     render_timeout_s: int = 60 * 60
@@ -113,6 +114,7 @@ class WorkerConfig:
             hyperframes_bin=env.get("HYPERFRAMES_BIN"),
             studio_script=Path(studio) if studio else None,
             voicestudio_url=env.get("VOICESTUDIO_URL"),
+            voicestudio_pin=env.get("VOICESTUDIO_PIN") or None,
             export_root=Path(export) if export else None,
             ffmpeg_bin=ffmpeg or None,
             watermark_threads=settings.watermark_threads,

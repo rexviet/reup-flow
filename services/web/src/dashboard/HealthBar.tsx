@@ -24,7 +24,7 @@ export function healthBadges(h: HealthReport): Badge[] {
     { id: 'ingest', label: 'Tách nhạc (GPU)', item: h.queues.ingest },
     { id: 'host_worker', label: 'Worker review', item: h.host_worker },
     { id: 'temporal', label: 'Temporal', item: h.temporal },
-    { id: 'minio', label: 'MinIO', item: h.minio },
+    { id: 'minio', label: 'Object store', item: h.minio },
     { id: 'disk', label: 'Đĩa', item: h.disk },
   ];
 }

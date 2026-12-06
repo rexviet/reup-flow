@@ -56,6 +56,10 @@ class LocalizationInput(Contract):
     video_key: SourceKey
     target_lang: Annotated[str, Field(pattern=r"^[a-z]{2,3}(-[A-Za-z0-9]{2,8})?$")]
     voice: VoiceRef
+    # Reads the burned-in subtitle of the video and translates it as a track of its own
+    # (decided when the run is dispatched, so a run's history never depends on a later
+    # setting). Off for every input written before the sub track.
+    sub_track: bool = False
 
     @model_validator(mode="after")
     def _captured_source_matches_input(self) -> "LocalizationInput":
