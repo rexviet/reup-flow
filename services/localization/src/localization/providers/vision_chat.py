@@ -3,6 +3,7 @@ text answer out. The subtitle reader asks through this, so the service behind it
 (OpenRouter, muse2api, later another) is a setting, not code."""
 
 import asyncio
+import logging
 from typing import Any, Protocol, runtime_checkable
 
 import httpx
@@ -10,6 +11,12 @@ import httpx
 from localization.config import Settings
 from localization.providers.base import OpenAICompatClient
 from localization.providers.errors import PermanentProviderError, TransientProviderError
+
+log = logging.getLogger(__name__)
+
+# Pauses before asking muse2api again after a transient failure (about 0.6% of requests
+# end in HTTP 504: muse.ai did not start answering within 45 s).
+MUSE_RETRY_DELAYS = (10.0, 30.0, 60.0)
 
 # OpenAI chat content parts: {"type": "text", ...} and {"type": "image_url", ...} with a
 # base64 data URL. Every service here takes them as they are.
@@ -83,13 +90,24 @@ class MuseChat:
     too long for a free one (HTTP 503). Requests therefore queue here, `concurrency` at
     a time, and the timeout bounds one answer, not the wait in this queue.
 
-    HTTP 401/402/403 (wrong key, no credit) stop the activity; 429 (account quota),
-    502/504 (muse.ai failed or timed out) and 503 (no free account) are retried."""
+    HTTP 401/402/403 (wrong key, no credit) stop the activity. A transient failure --
+    429 (account quota), 502/504 (muse.ai failed or did not start answering in time),
+    503 (no free account), a timeout -- is retried here, after a growing pause, so that
+    one bad request among the dozens of a step does not fail the whole step; only when
+    every retry fails does it reach the activity, which Temporal retries."""
 
-    def __init__(self, client: OpenAICompatClient, model: str, *, concurrency: int = 1):
+    def __init__(
+        self,
+        client: OpenAICompatClient,
+        model: str,
+        *,
+        concurrency: int = 1,
+        retry_delays: tuple[float, ...] = MUSE_RETRY_DELAYS,
+    ):
         self._client = client
         self._model = model
         self._slots = asyncio.Semaphore(concurrency)
+        self._retry_delays = retry_delays
 
     @property
     def model_id(self) -> str:
@@ -99,17 +117,26 @@ class MuseChat:
     frames_per_read = 32
 
     async def ask(self, content: Content, *, units: int) -> str:
-        async with self._slots:
-            response = await self._client.post(
-                "/v1/chat/completions",
-                units=units,
-                json={
-                    "model": self._model,
-                    "stream": False,
-                    "messages": [{"role": "user", "content": content}],
-                },
-            )
-        return _answer_text(self._client, response, "muse2api")
+        for delay in (*self._retry_delays, None):
+            try:
+                async with self._slots:
+                    response = await self._client.post(
+                        "/v1/chat/completions",
+                        units=units,
+                        json={
+                            "model": self._model,
+                            "stream": False,
+                            "messages": [{"role": "user", "content": content}],
+                        },
+                    )
+                return _answer_text(self._client, response, "muse2api")
+            except TransientProviderError as error:
+                if delay is None:
+                    raise
+                log.warning("muse2api: %s; asking again in %.0f s", error, delay)
+                # The slot is free while waiting, so other requests go ahead.
+                await asyncio.sleep(delay)
+        raise AssertionError("unreachable")
 
 
 def subtitle_chat_from_settings(
