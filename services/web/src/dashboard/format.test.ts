@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { actionsFor, formatDuration, formatHoursMinutes, STAGE_TONES, TONE_ICONS } from './format';
+import { actionsFor, formatDuration, formatHoursMinutes, STAGE_LABELS, STAGE_TONES, TONE_ICONS } from './format';
 import { STAGES } from '../api/types';
 
 describe('formatDuration', () => {
@@ -13,6 +13,15 @@ describe('formatDuration', () => {
     expect(formatDuration(undefined)).toBeNull();
     expect(formatDuration(-1)).toBeNull();
     expect(formatDuration(Number.NaN)).toBeNull();
+  });
+});
+
+describe('stage labels', () => {
+  it('tells a queued download apart from one in progress', () => {
+    expect(STAGES).toContain('download_queued');
+    expect(STAGE_LABELS.download_queued).toBe('Chờ tải');
+    expect(STAGE_LABELS.downloading).toBe('Đang tải');
+    expect(STAGE_TONES.download_queued).toBe('neutral');
   });
 });
 

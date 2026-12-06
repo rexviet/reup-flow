@@ -2,6 +2,7 @@ import type { IconName } from '../components/Icon';
 import type { CollectionKind, DashboardActionName, LocalizingStep, Stage, VideoCollectionRef, VideoListItem } from '../api/types';
 
 export const STAGE_LABELS: Record<Stage, string> = {
+  download_queued: 'Chờ tải',
   downloading: 'Đang tải',
   download_failed: 'Tải lỗi',
   held: 'Đang giữ',
@@ -30,6 +31,7 @@ export const STEP_LABELS: Record<LocalizingStep, string> = {
 export type StageTone = 'neutral' | 'active' | 'warn' | 'bad' | 'good';
 
 export const STAGE_TONES: Record<Stage, StageTone> = {
+  download_queued: 'neutral',
   downloading: 'active',
   download_failed: 'bad',
   held: 'neutral',

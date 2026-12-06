@@ -7,6 +7,7 @@ import { renderFailureOf } from './render-failure';
  * same stage and the table in the phase plan is testable row by row.
  */
 export const STAGES = [
+  'download_queued',
   'downloading',
   'download_failed',
   'held',
@@ -126,9 +127,9 @@ export function computeStage(
   facts: StageFacts,
   open: readonly OpenGeneration[] | undefined,
 ): StageResult {
-  if (facts.videoStatus === 'pending' || facts.videoStatus === 'downloading') {
-    return { currentGen: null, stage: 'downloading' };
-  }
+  // `pending` is a claim nobody has made yet; only `downloading` has a lane on it.
+  if (facts.videoStatus === 'pending') return { currentGen: null, stage: 'download_queued' };
+  if (facts.videoStatus === 'downloading') return { currentGen: null, stage: 'downloading' };
   if (facts.videoStatus === 'failed' || facts.videoStatus === 'skipped') {
     return { currentGen: null, stage: 'download_failed' };
   }

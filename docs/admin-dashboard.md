@@ -25,7 +25,8 @@ Dòng `runs` (workflow đã kết thúc) thắng workflow mở nếu hai nguồn
 
 | Giai đoạn | Ý nghĩa |
 |---|---|
-| Đang tải / Tải lỗi | job tải của downloader chưa xong hoặc thất bại |
+| Chờ tải (`download_queued`) | video `pending`: đã liệt kê, chưa lane tải nào nhận |
+| Đang tải / Tải lỗi | một lane đang tải video (`downloading`); hoặc tải thất bại |
 | Đang giữ (`held`) | tải xong nhưng chưa được đưa vào localization (kênh tắt "Tự localize"); cũng là video chưa từng vào hàng đợi |
 | Chờ chạy (`queued`) | outbox `pending`, hoặc đã gửi mà chưa thấy workflow |
 | Đang localize | workflow mở trong Temporal; kèm bước con: chuẩn bị, dịch, lồng tiếng, kiểm tra. Activity lạ hiện "không rõ" |
