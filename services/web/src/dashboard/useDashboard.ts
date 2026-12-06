@@ -1,6 +1,5 @@
 import { useCallback, useState } from 'react';
 import {
-  getAttention,
   getChannels,
   getDashboardVideo,
   getDashboardVideos,
@@ -33,11 +32,6 @@ export function useVideoList(query: VideoListQuery) {
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const fetcher = useCallback(() => getDashboardVideos(query), [key]);
   return usePolling(fetcher, LIST_POLL_MS, { pauseWhenHidden: true, key });
-}
-
-export function useAttention() {
-  const fetcher = useCallback(() => getAttention(), []);
-  return usePolling(fetcher, LIST_POLL_MS, { pauseWhenHidden: true });
 }
 
 export function useChannels() {

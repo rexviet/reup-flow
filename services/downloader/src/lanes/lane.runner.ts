@@ -242,6 +242,15 @@ export abstract class LaneRunner {
     this.releasing = null;
   }
 
+  /**
+   * Marks the lane alive in the middle of a tick, for a lane whose single tick may
+   * legitimately run longer than `staleAfterMs` (one request per followed channel,
+   * spaced out). It only moves the staleness clock; backoff and outcomes are unchanged.
+   */
+  protected markAlive(): void {
+    this.tickAt = new Date();
+  }
+
   /** Forgets a claim the lane finished with, so shutdown does not undo it. */
   protected clearHold(): void {
     this.held = null;

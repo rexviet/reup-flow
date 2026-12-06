@@ -170,6 +170,8 @@ export interface ChannelRow {
   secUserId: string;
   nickname: string | null;
   autoLocalize: boolean;
+  /** The follow lane polls this channel for new videos. */
+  followed: boolean;
   lastSyncedAt: string | null;
   latestJob: {
     id: string;
@@ -402,7 +404,7 @@ export class DashboardRepository {
   /** Every channel with its newest job. */
   async channels(): Promise<ChannelRow[]> {
     const { rows } = await this.pool.query(
-      `SELECT p.sec_user_id, p.nickname, p.auto_localize, p.last_synced_at,
+      `SELECT p.sec_user_id, p.nickname, p.auto_localize, p.followed, p.last_synced_at,
               j.id AS job_id, j.status AS job_status, j.created_at AS job_created_at,
               j.total_videos, j.downloaded_count, j.failed_count, j.error AS job_error
          FROM profiles p
@@ -415,6 +417,7 @@ export class DashboardRepository {
       secUserId: r.sec_user_id,
       nickname: r.nickname,
       autoLocalize: r.auto_localize,
+      followed: r.followed,
       lastSyncedAt: r.last_synced_at ? r.last_synced_at.toISOString() : null,
       latestJob: r.job_id
         ? {

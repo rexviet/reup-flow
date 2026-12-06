@@ -29,7 +29,12 @@ export const ALLOWED_JOB_URL_HOSTS = ['douyin.com', 'iesdouyin.com'] as const;
  * those out; a bare `.includes()` would not.
  */
 function isAllowedJobUrlHost(host: string): boolean {
-  return ALLOWED_JOB_URL_HOSTS.some((allowed) => host === allowed || host.endsWith(`.${allowed}`));
+  return isHostOrSubdomainOf(host, ALLOWED_JOB_URL_HOSTS);
+}
+
+/** The dot-boundary host check above, for any allowlist (notifications reuse it). */
+export function isHostOrSubdomainOf(host: string, domains: readonly string[]): boolean {
+  return domains.some((allowed) => host === allowed || host.endsWith(`.${allowed}`));
 }
 
 /**

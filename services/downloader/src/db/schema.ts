@@ -46,6 +46,10 @@ export const profiles = pgTable('profiles', {
   lastSyncedAt: tstz('last_synced_at'),
   /** Per-channel switch: localize finished downloads without waiting for an admin. */
   autoLocalize: boolean('auto_localize').notNull().default(false),
+  /** Poll this channel for new videos and raise a notification for each one. */
+  followed: boolean('followed').notNull().default(false),
+  /** `create_time` of the newest video seen by the follow poll; NULL = the next poll only records it. */
+  followWatermark: tstz('follow_watermark'),
 });
 
 /**
@@ -598,6 +602,44 @@ export const outfitJobs = pgTable(
   ],
 );
 
+/**
+ * A dashboard notification: one per event, kept read or unread. `kind` and `target_type`
+ * values are CHECK constraints in migrations/261206-notifications.sql. Only the downloader
+ * reads and writes this table.
+ */
+export const notifications = pgTable(
+  'notifications',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    /** attention·channel_new_video */
+    kind: text('kind').notNull(),
+    /** One event makes one notification: inserts use ON CONFLICT DO NOTHING on this key. */
+    dedupeKey: text('dedupe_key').notNull(),
+    title: text('title').notNull(),
+    body: text('body').notNull().default(''),
+    /** video·channel·external */
+    targetType: text('target_type').notNull(),
+    targetRef: text('target_ref').notNull(),
+    /** Milliseconds, like a JS Date, so the (created_at, id) list cursor round-trips exactly. */
+    createdAt: timestamp('created_at', { withTimezone: true, mode: 'date', precision: 3 })
+      .notNull()
+      .defaultNow(),
+    readAt: tstz('read_at'),
+    /** Set when the cause went away (an attention reason that cleared). */
+    resolvedAt: tstz('resolved_at'),
+  },
+  (table) => [
+    unique('notifications_dedupe_key_key').on(table.dedupeKey),
+    /** Newest first, with the (created_at, id) keyset the list pages by. */
+    index('notifications_recent_idx').on(table.createdAt.desc(), table.id.desc()),
+    /** Unread count and resolve touch only unread rows. */
+    index('notifications_unread_idx')
+      .on(table.createdAt)
+      .where(sql`read_at IS NULL`),
+  ],
+);
+
 export type Profile = typeof profiles.$inferSelect;
 export type Job = typeof jobs.$inferSelect;
 export type Video = typeof videos.$inferSelect;
+export type Notification = typeof notifications.$inferSelect;

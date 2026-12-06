@@ -5,11 +5,14 @@ giai đoạn từ tải tới phát hành. Mở `http://localhost:5173`; chi ti�
 `#/video/<aweme_id>`. Dữ liệu ghép từ bảng của downloader, `localization.*`, Temporal (chỉ đọc)
 và heartbeat của worker review trên máy ([review-companion](review-companion.md#render-bản-cuối-trên-máy-reup-review-worker)).
 API: `GET /api/dashboard/{videos,videos/:awemeId,attention,channels,health,render-cost}`,
-`POST /api/dashboard/actions`, `POST /api/dashboard/media-links`, `GET /api/dashboard/media/:token`.
+`POST /api/dashboard/actions`, `POST /api/dashboard/media-links`, `GET /api/dashboard/media/:token`,
+`GET /api/notifications`, `POST /api/notifications/:id/read`, `POST /api/notifications/read-all`
+(xem [Thông báo](#thông-báo)) và `PATCH /api/profiles/:secUserId` (công tắc `auto_localize`,
+`followed` của kênh).
 
 Giao diện là theme tối (token màu, font Inter và JetBrains Mono nằm trong `services/web/tailwind.config.js`;
 font được đóng gói bằng npm, icon là SVG nội tuyến nên không tải gì từ CDN). Thanh bên chỉ có các route
-thật: bảng điều khiển và video đang mở.
+thật: bảng điều khiển, thông báo, sản phẩm, đổi trang phục và video (hoặc bản ghép sản phẩm) đang mở.
 
 Ô **Đã render** ở thanh sức khỏe hiện tổng thời lượng các video đã có bản render cuối (`hh:mm`, mỗi
 video tính một lần dù render nhiều generation) và chi phí LLM trung bình cho mỗi phút đó. Chi phí là
@@ -28,7 +31,7 @@ Dòng `runs` (workflow đã kết thúc) thắng workflow mở nếu hai nguồn
 | Đang tải / Tải lỗi | job tải của downloader chưa xong hoặc thất bại |
 | Đang giữ (`held`) | tải xong nhưng chưa được đưa vào localization (kênh tắt "Tự localize"); cũng là video chưa từng vào hàng đợi |
 | Chờ chạy (`queued`) | outbox `pending`, hoặc đã gửi mà chưa thấy workflow |
-| Đang localize | workflow mở trong Temporal; kèm bước con: chuẩn bị, dịch, lồng tiếng, kiểm tra. Activity lạ hiện "không rõ" |
+| Đang localize | workflow mở trong Temporal; kèm bước con: chuẩn bị, dịch, lồng tiếng, kiểm tra. Nhiều activity chạy cùng lúc thì lấy bước xa nhất của đường chính, bỏ qua việc chạy bên cạnh (`voice_rate`, activity sub) trừ khi chỉ còn chúng. Activity lạ hiện "không rõ" |
 | Gửi lỗi / Chạy lỗi | outbox `rejected` hoặc `dead`; run `failed` hoặc kết thúc không hợp lệ |
 | Bỏ qua | quảng cáo hoặc không có video |
 | Chờ duyệt | run `ready_for_review` hoặc `needs_human`, chưa có quyết định |
@@ -52,9 +55,50 @@ có tác dụng khi bạn chủ động cấp `s3:GetObject` trên `output/*` ch
 Dấu `?` cạnh giai đoạn nghĩa là một nguồn cần để quyết định (Temporal hoặc Postgres) không đọc
 được, giai đoạn chỉ là phỏng đoán tốt nhất. Video đã qua bước tải khi đó không bị hiện là "rảnh".
 
-## Cần xử lý
+## Thông báo
 
-Hộp "Cần xử lý" liệt kê mỗi lý do kèm việc nên làm:
+Thẻ "Thông báo" trên bảng điều khiển thay hộp "Cần xử lý" cũ. Thông báo được lưu trong bảng
+`notifications` (migration `261206-notifications`), có trạng thái đã đọc/chưa đọc, mới nhất trước.
+Thẻ hiện tối đa 10 thông báo, nhãn "N chưa đọc" đếm mọi thông báo chưa đọc (kể cả ngoài 10 cái đó),
+và tự làm mới theo nhịp danh sách (3 giây, dừng khi tab ẩn).
+
+- **Bấm một thông báo** đánh dấu nó đã đọc rồi mở đích: `video` mở `#/video/<aweme_id>`, `channel`
+  mở `#/?channel=<sec_user_id>` (bảng "Kênh" cuộn tới và tô sáng kênh đó), `external` mở trang
+  Douyin của video ở tab mới (server chỉ lưu URL `https` trên `douyin.com`). Với `video`/`channel`,
+  đọc không lưu được thì thông báo ở lại kèm lỗi, không chuyển trang; `external` luôn mở tab ngay
+  (trình duyệt chặn popup mở sau một `await`).
+- **Xem thêm** mở `#/notifications`: toàn bộ thông báo, 50 cái mỗi trang, nút "Tải thêm" lấy trang kế
+  tiếp. Phân trang theo cặp `(created_at, id)` nên không trùng, không sót kể cả khi hai thông báo cùng
+  thời điểm.
+- **Đánh dấu tất cả đã đọc** (ở cả thẻ và trang) chỉ đánh dấu những thông báo tạo tới thời điểm danh
+  sách được đọc: thông báo đến sau đó vẫn chưa đọc.
+
+Có hai nguồn tạo thông báo, cùng đi qua interface `INotifiable` (`services/downloader/src/notifications`).
+Mỗi sự kiện có một `dedupe_key` duy nhất, nên một sự kiện chỉ tạo một thông báo dù được báo nhiều lần.
+Khóa được giữ mãi, kể cả sau khi thông báo đã resolve: một lý do hết rồi quay lại với cùng khóa **không**
+báo lại (ví dụ job tải bị chặn, admin thử lại cùng job, job bị chặn lần nữa; hay `mismatch` xuất hiện lại
+trong cùng generation), và tiêu đề, nội dung giữ chữ của lần tạo đầu. Bảng `notifications` không được
+dọn tự động.
+
+**Attention.** Downloader chạy một lượt quét mỗi `NOTIFY_SWEEP_SECONDS` giây (mặc định 60, `0` là tắt),
+đọc cùng kết quả với `GET /api/dashboard/attention` và tạo một thông báo cho mỗi lý do mới (bảng dưới),
+cộng một thông báo cho job tải mới nhất của một kênh khi nó `blocked` hoặc `failed` (khóa
+`attention:job:<job_id>:<status>`, bấm vào mở kênh). Khóa của lý do video là
+`attention:<aweme_id>:<mã>:g<generation>` (`gnone` khi chưa có generation), với `retrying`/`stuck`
+thêm `:<bước>` (`unknown` khi không rõ bước; bước khác trong cùng generation thì báo lại, cùng bước
+lặp lại thì không). Lý do biến mất thì thông báo tự có `resolved_at` và `read_at`. Lượt quét bỏ bước resolve khi
+Postgres hoặc Temporal không đọc được (hay activity của một workflow đang mở không đọc được), vì lúc đó
+attention trông như rỗng. Hai lượt quét chạy song song (nhiều instance) vẫn chỉ tạo một thông báo. Lượt
+quét đầu sau khi bật tạo thông báo cho mọi lỗi đang tồn tại.
+
+Với `LOCALIZATION_SUB_TRACK=true`, run `review_project` đọc sub gốc (`read_source_subtitles`, thuộc bước
+chuẩn bị) và dịch nó (`translate_subtitles`, thuộc bước dịch) song song với đường giọng, rồi dựng project bằng
+`build_review_project_v2` (bước kiểm tra). Bước con của thẻ theo đường giọng, không theo activity sub, nên
+không nhảy qua lại khi activity sub bắt đầu sau hay đi trước giọng; chỉ khi chỉ còn activity sub chạy (giữa hai
+activity giọng, hoặc lúc run chờ sub trước khi dàn chữ) thì thẻ hiện bước của activity sub. Thông báo không đổi theo cờ:
+`retrying`/`stuck` khóa theo tên activity, nên activity sub đang thử lại hay chạy quá lâu có thông báo riêng
+của nó. Sub lỗi hẳn thì run ghi `failed` và thành `run_failed` như mọi lỗi activity khác; dòng sub cần người
+xem làm run thành `needs_human`.
 
 | Mã | Khi nào |
 |---|---|
@@ -65,11 +109,46 @@ Hộp "Cần xử lý" liệt kê mỗi lý do kèm việc nên làm:
 | `render_failed` | render bản cuối thất bại |
 | `needs_human` | pipeline đánh dấu cần người xem |
 | `mismatch` | còn cue lời đọc lệch phụ đề (khi chờ duyệt hoặc đã trả về) |
-| `dirty` | project Studio có thay đổi chưa lưu |
-| `retrying` | một activity đang thử lại lần thứ 2 trở lên |
-| `stuck` | một activity chạy quá `DASHBOARD_STUCK_MINUTES` (mặc định 30) |
+| `dirty` | project Studio có thay đổi chưa lưu. Chỉ hiện trên thẻ video, **không** tạo thông báo (nó kéo dài suốt lúc admin đang sửa trong Studio) |
+| `retrying` | một activity đang thử lại lần thứ 2 trở lên. Khóa thông báo kèm tên bước |
+| `stuck` | một activity chạy quá `DASHBOARD_STUCK_MINUTES` (mặc định 30). Khóa thông báo kèm tên bước |
 | `lost` | đã gửi hơn 10 phút, Temporal không có workflow và chưa có run |
 | `old_generation_awaiting_review` | một generation cũ có project vẫn chờ duyệt, auto-open có thể mở nhầm |
+
+**Video mới từ kênh đang follow:** xem [Follow kênh](#follow-kênh).
+
+API (header `X-Api-Key` như mọi route khác):
+
+| Route | Ý nghĩa |
+|---|---|
+| `GET /api/notifications?limit=&before=` | `limit` 1–100 (mặc định 10), `before` là `next_cursor` của trang trước. Trả `items`, `unread_count`, `next_cursor` (null ở trang cuối) và `as_of` (đồng hồ Postgres lúc đọc). Số đếm, `as_of` và `items` đọc trong cùng một snapshot |
+| `POST /api/notifications/:id/read` | đánh dấu một thông báo đã đọc (giữ `read_at` cũ nếu đã đọc); id không phải UUID trả 400, id không tồn tại trả 404 |
+| `POST /api/notifications/read-all` | body `{"as_of": "<ISO>"}`, gửi lại `as_of` của lần đọc danh sách; chỉ đánh dấu thông báo có `created_at <= as_of` (không vượt quá `now()` của database). Body sai hoặc thừa trường trả 400. Trả `updated` |
+
+## Follow kênh
+
+Mỗi kênh trong bảng "Kênh" có công tắc **Follow** (`PATCH /api/profiles/:secUserId` với
+`{"followed": true|false}`). Lane `channel-follow` của downloader, cứ mỗi `FOLLOW_POLL_MINUTES` phút
+(mặc định 30, `0` là tắt lane), đọc trang đầu (`FOLLOW_PAGE_SIZE` video, mặc định 20) của từng kênh đang
+follow, cách nhau `FOLLOW_CHANNEL_GAP_SECONDS` giây (mặc định 5). Mỗi video mới tạo một thông báo
+"Video mới từ <kênh>" (khóa `new_video:<aweme_id>`); bấm vào mở `https://www.douyin.com/video/<aweme_id>`
+ở tab mới. Lane chỉ ghi thông báo và watermark: không tạo job, không thêm dòng `videos`.
+
+- **Watermark** (`profiles.follow_watermark`) là `create_time` của video mới nhất đã thấy. Lượt poll đầu
+  sau khi bật follow chỉ ghi watermark và không báo gì, nên bật follow không đổ cả kho video cũ lên
+  dashboard. Video ghim giữ `create_time` cũ nên không bao giờ vượt watermark. Watermark chỉ tiến khi
+  mọi thông báo của lượt đó đã lưu.
+- Bật follow cho kênh đang tắt follow đặt watermark về rỗng: lượt kế tiếp lại chỉ ghi mốc. Gửi
+  `followed: true` cho kênh đang follow thì giữ watermark.
+- **Bị chặn hoặc lỗi:** trang trả rỗng mà vẫn báo còn trang (cookie bị từ chối) hoặc parser lỗi thì
+  kênh đó không tạo thông báo, watermark giữ nguyên, lượt sau thử lại; lane đi tiếp kênh kế.
+- Poll dùng chung parser và cookie với lane enumerate, tức chung ngân sách request Douyin. Một kênh
+  đang có job enumerate `pending` hoặc đang chạy thì bị bỏ qua tới lượt sau. Giữ nhịp poll thưa.
+- Lỗi poll chỉ ghi log, không tạo thông báo. Bài chỉ có ảnh bị bỏ qua. Kênh chưa có video nào lấy giờ
+  hiện tại làm mốc, nên video đầu tiên sau đó vẫn được báo.
+- Lane chỉ chạy khi `LANES_ENABLED=true` (mặc định); lượt quét attention chạy ở mọi instance `nest`.
+  Giá trị ngoài khoảng cho phép (`NOTIFY_SWEEP_SECONDS` 0–86400, `FOLLOW_POLL_MINUTES` 0–1440,
+  `FOLLOW_CHANNEL_GAP_SECONDS` 0–3600, `FOLLOW_PAGE_SIZE` 1–50) làm `nest` không khởi động.
 
 ## Thao tác
 

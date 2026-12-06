@@ -32,6 +32,7 @@ const MIGRATION_NAMES = [
   '261126-product-matches',
   '261202-outfit-projects',
   '261203-outfit-node-canvas',
+  '261206-notifications',
 ];
 export const FORWARD_MIGRATIONS = MIGRATION_NAMES.map((n) => resolve(MIGRATIONS_DIR, `${n}.sql`));
 export const ROLLBACK_MIGRATIONS = MIGRATION_NAMES.map((n) =>
@@ -149,7 +150,8 @@ export async function truncateAll(pool: Pool): Promise<void> {
   await pool.query(
     `TRUNCATE videos, jobs, profiles, localization_outbox, review_decisions, publications,
               studio_open_requests, dashboard_actions, collections, folder_exports, collection_watermarks,
-              product_matches, product_match_candidates, outfit_projects, outfit_nodes, outfit_edges, outfit_jobs
+              product_matches, product_match_candidates, outfit_projects, outfit_nodes, outfit_edges, outfit_jobs,
+              notifications
               RESTART IDENTITY CASCADE`,
   );
 }

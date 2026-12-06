@@ -185,6 +185,15 @@ BEGIN
       'public.outfit_edges@outfit_edges_target_fkey','public.outfit_edges@outfit_edges_slot_key',
       'public.outfit_edges@outfit_edges_source_target_slot_key',
       'public.outfit_jobs@outfit_jobs_node_fkey'];
+    WHEN '261206-notifications.sql' THEN expected := ARRAY[
+      'public.notifications.id:uuid','public.notifications.kind:text','public.notifications.dedupe_key:text',
+      'public.notifications.title:text','public.notifications.body:text','public.notifications.target_type:text',
+      'public.notifications.target_ref:text','public.notifications.created_at:timestamp(3) with time zone',
+      'public.notifications.read_at:timestamp with time zone','public.notifications.resolved_at:timestamp with time zone',
+      'public.profiles.followed:boolean','public.profiles.follow_watermark:timestamp with time zone',
+      'public.notifications_pkey','public.notifications_recent_idx','public.notifications_unread_idx',
+      'public.notifications@notifications_dedupe_key_key','public.notifications@notifications_kind_check',
+      'public.notifications@notifications_target_type_check'];
     WHEN '261115-outbox-bypass-skips-grant.sql' THEN
       -- Idempotent grants are safe to actually apply, never infer them from tables.
       RETURN false;

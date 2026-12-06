@@ -23,6 +23,10 @@ import {
   getProductMatch,
   approveProductMatch,
   createProductMatch,
+  getNotifications,
+  markNotificationRead,
+  markAllNotificationsRead,
+  setFollowed,
 } from './client';
 
 const originalFetch = global.fetch;
@@ -290,5 +294,39 @@ describe('product routes', () => {
     expect(String(url)).toBe('http://api.test/api/products/matches/m1/approve');
     expect((opts as RequestInit).method).toBe('POST');
     expect(JSON.parse((opts as RequestInit).body as string)).toEqual({ aweme_ids: ['7001', '7002'] });
+  });
+});
+
+describe('notifications client', () => {
+  const page = { items: [], unread_count: 0, next_cursor: null, as_of: '2026-12-06T03:00:00.000Z' };
+
+  it('lists with limit, and passes the cursor as `before` (encoded)', async () => {
+    let fetchMock = mockFetchOnce(page);
+    expect(await getNotifications({ limit: 10 })).toEqual(page);
+    expect(String(fetchMock.mock.calls[0][0])).toBe('http://api.test/api/notifications?limit=10');
+    fetchMock = mockFetchOnce(page);
+    await getNotifications({ limit: 50, before: 'MjAyNi0x+/=' });
+    expect(String(fetchMock.mock.calls[0][0])).toBe('http://api.test/api/notifications?limit=50&before=MjAyNi0x%2B%2F%3D');
+  });
+
+  it('marks one read and all read up to the given server as_of', async () => {
+    let fetchMock = mockFetchOnce({ id: 'n 1', read_at: '2026-12-06T03:00:00.000Z' });
+    await markNotificationRead('n 1');
+    expect(String(fetchMock.mock.calls[0][0])).toBe('http://api.test/api/notifications/n%201/read');
+    expect((fetchMock.mock.calls[0][1] as RequestInit).method).toBe('POST');
+    fetchMock = mockFetchOnce({ updated: 3 });
+    expect(await markAllNotificationsRead('2026-12-06T02:59:00.000Z')).toEqual({ updated: 3 });
+    expect(String(fetchMock.mock.calls[0][0])).toBe('http://api.test/api/notifications/read-all');
+    expect(JSON.parse(String((fetchMock.mock.calls[0][1] as RequestInit).body))).toEqual({ as_of: '2026-12-06T02:59:00.000Z' });
+  });
+
+  it('patches only `followed` for the follow switch, and surfaces a 404 as ApiError', async () => {
+    let fetchMock = mockFetchOnce({ sec_user_id: 'sec 1', auto_localize: false, followed: true });
+    await setFollowed('sec 1', true);
+    expect(String(fetchMock.mock.calls[0][0])).toBe('http://api.test/api/profiles/sec%201');
+    expect((fetchMock.mock.calls[0][1] as RequestInit).method).toBe('PATCH');
+    expect(JSON.parse(String((fetchMock.mock.calls[0][1] as RequestInit).body))).toEqual({ followed: true });
+    fetchMock = mockFetchOnce({ statusCode: 404, message: 'profile x not found' }, { status: 404 });
+    await expect(setFollowed('x', false)).rejects.toMatchObject({ status: 404, message: 'profile x not found' });
   });
 });

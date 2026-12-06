@@ -27,6 +27,7 @@ export default [
         RequestInit: 'readonly',
         Response: 'readonly',
         HTMLDivElement: 'readonly',
+        HTMLLIElement: 'readonly',
         HTMLElement: 'readonly',
         Event: 'readonly',
         HashChangeEvent: 'readonly',

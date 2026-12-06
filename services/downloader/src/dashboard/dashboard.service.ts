@@ -243,7 +243,7 @@ export class DashboardService {
   }
 
   async attention() {
-    const [{ videos, sources }, jobs] = await Promise.all([
+    const [{ videos, sources, open }, jobs] = await Promise.all([
       this.assess({}),
       attempt(() => this.store.blockedJobs()),
     ]);
@@ -263,7 +263,10 @@ export class DashboardService {
         action: j.status === 'blocked' ? 'Đẩy cookie mới rồi chạy lại job.' : 'Xem lỗi rồi chạy lại job.',
       })),
       items: (videos ?? []).filter((v) => v.attention.length > 0).map(listItem),
-      sources: { ...sources, postgres: sources.postgres === 'ok' && jobs !== undefined ? 'ok' : 'down' },
+      sources: { ...sources, postgres: sources.postgres === 'ok' && jobs !== undefined ? 'ok' : 'down' } satisfies Sources,
+      // False when Temporal listed a workflow whose activities could not be read: its
+      // retrying/stuck reasons are then missing while `sources.temporal` still says ok.
+      complete: open !== undefined && [...open.values()].every((gens) => gens.every((g) => g.pending !== undefined)),
     };
   }
 
@@ -299,6 +302,7 @@ export class DashboardService {
           sec_user_id: c.secUserId,
           nickname: c.nickname,
           auto_localize: c.autoLocalize,
+          followed: c.followed,
           last_synced_at: c.lastSyncedAt,
           latest_job: c.latestJob && {
             id: c.latestJob.id,

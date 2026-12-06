@@ -64,6 +64,13 @@ services:
       TEMPORAL_NAMESPACE: ${TEMPORAL_NAMESPACE:-default}
       DATA_DIR: ${DATA_DIR:-/data}
       DASHBOARD_STUCK_MINUTES: ${DASHBOARD_STUCK_MINUTES:-30}
+      # Seconds between attention sweeps into notifications; 0 turns the sweep off.
+      NOTIFY_SWEEP_SECONDS: ${NOTIFY_SWEEP_SECONDS:-60}
+      # Follow lane: minutes between polls of followed channels (0 = off), seconds
+      # between two channels, and items read from each channel's first page.
+      FOLLOW_POLL_MINUTES: ${FOLLOW_POLL_MINUTES:-30}
+      FOLLOW_CHANNEL_GAP_SECONDS: ${FOLLOW_CHANNEL_GAP_SECONDS:-5}
+      FOLLOW_PAGE_SIZE: ${FOLLOW_PAGE_SIZE:-20}
       DASHBOARD_MEDIA_SECRET: ${DASHBOARD_MEDIA_SECRET:-}
       # addlivetag key for the product pages; empty turns those routes to 503.
       ADD_LIVE_TAG_API_KEY: ${ADD_LIVE_TAG_API_KEY:-}

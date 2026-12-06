@@ -132,7 +132,7 @@ describe('raw-SQL round trip (plan §0 principle 1: Postgres is the only channel
   });
 });
 
-const SCAN_DIR_NAMES = ['jobs', 'videos', 'cookie', 'workspace', 'temporal'];
+const SCAN_DIR_NAMES = ['jobs', 'videos', 'cookie', 'workspace', 'temporal', 'notifications'];
 
 /** Every literal-string-containing spot ESLint's `no-restricted-imports`
  * does NOT check: a `require(...)` call and a dynamic `import(...)`
@@ -229,6 +229,8 @@ describe('module-graph proof (plan §0 principle 1): requiring the HTTP-layer fe
     '../../src/cookie/cookie.module',
     '../../src/workspace/workspace.module',
     '../../src/dashboard/dashboard.module',
+    // Neutral: the dashboard and a lane both import it, so it must not import a lane.
+    '../../src/notifications/notifications.module',
   ];
 
   it('no entry in require.cache resolves under a lanes/ path after requiring jobs.module, videos.module, and cookie.module', () => {
