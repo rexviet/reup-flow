@@ -6,10 +6,13 @@ video that burns in its subtitles shows what is said, so the whole subtitle band
 a frame every half second, and every line read there is the text of the segment it is
 spoken in: the segment the line shares the most time with. Lines read across two heard
 segments make them one; a heard segment showing several lines (a second speaker cutting
-in) becomes one segment per line. A segment no line is shown in keeps what was heard; a line shown
-while nobody is heard (a quiet voice, a line the provider dropped) becomes a segment with
-`source = "subtitle"`, translated, captioned and dubbed like the dialogue around it. The
-result is a new transcript document beside the first; the first is kept.
+in) becomes one segment per line. A segment no line is shown in keeps what was heard,
+marked `source = "heard"`: the video shows its dialogue, so speech it does not show is a
+shout, a laugh, talk in the background or a song, and is never dubbed (see
+assemble_script). A line shown while nobody is heard (a quiet voice, a line the provider
+dropped) becomes a segment with `source = "subtitle"`, translated, captioned and dubbed
+like the dialogue around it. The result is a new transcript document beside the first;
+the first is kept.
 """
 
 import asyncio
@@ -194,10 +197,11 @@ def with_screen_text(
     covers for at least SAME_LINE_COVER of its time is the rest of that line, cut off by the
     speech-to-text, and joins the segment the line belongs to. A segment showing several
     lines is split into one segment per line (see `_split`). A segment no line is shown
-    in keeps what was heard. Sung segments are left as they are: their lyrics are read on
-    their own. A line no spoken segment shares time with becomes a subtitle segment, unless
-    it is the line next to it read again (SAME_LINE_RATIO): it would be dubbed twice. A
-    segment says a line read again only once. All in time order, numbered by position."""
+    in keeps what was heard, marked `source = "heard"` when any line was read at all. Sung
+    segments are left as they are: their lyrics are read on their own. A line no spoken
+    segment shares time with becomes a subtitle segment, unless it is the line next to it
+    read again (SAME_LINE_RATIO): it would be dubbed twice. A segment says a line read
+    again only once. All in time order, numbered by position."""
     spoken = [i for i, s in enumerate(doc.segments) if s.kind != "singing"]
     span = {i: (doc.segments[i].start_ms, doc.segments[i].end_ms) for i in spoken}
     owned: dict[int, list[int]] = {}
@@ -244,9 +248,10 @@ def with_screen_text(
         elif span[i] is not None:
             pieces = _split(span[i], [lines[k] for k in owned.get(i, [])])
             if not pieces:
-                kept.append(
-                    segment.model_copy(update={"start_ms": span[i][0], "end_ms": span[i][1]})
-                )
+                update = {"start_ms": span[i][0], "end_ms": span[i][1]}
+                if lines:
+                    update["source"] = "heard"
+                kept.append(segment.model_copy(update=update))
             for start, end, text in pieces:
                 kept.append(
                     segment.model_copy(update={"start_ms": start, "end_ms": end, "text": text})

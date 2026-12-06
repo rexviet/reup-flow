@@ -107,7 +107,7 @@ class SttWord(Contract):
         return self
 
 
-SegmentSource = Literal["speech", "subtitle"]
+SegmentSource = Literal["speech", "subtitle", "heard"]
 SegmentKind = Literal["speech", "singing"]
 
 
@@ -119,7 +119,9 @@ class SttSegment(Contract):
     end_ms: NonNegativeInt
     text: Text
     # `subtitle`: no speech was heard here, the text was read from the burned-in subtitle
-    # on screen. `singing`: the voice sings, so the dub keeps the original sound there.
+    # on screen. `heard`: speech was heard but the video, which burns in its dialogue
+    # subtitles, shows no line for it: a shout, a laugh, talk in the background, or a
+    # song. `singing`: the voice sings, so the dub keeps the original sound there.
     source: SegmentSource = "speech"
     kind: SegmentKind = "speech"
 

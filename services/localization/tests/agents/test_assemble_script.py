@@ -8,7 +8,11 @@ from moto import mock_aws
 from temporalio.exceptions import ApplicationError
 from temporalio.testing import ActivityEnvironment
 
-from localization.activities.assemble_script import AssembleScriptActivity
+from localization.activities.assemble_script import (
+    NO_SUBTITLE_REASON,
+    AssembleScriptActivity,
+    build_script,
+)
 from localization.contracts import (
     LocalizedLine,
     LocalizedLines,
@@ -302,3 +306,40 @@ def test_a_subtitles_only_run_takes_the_screen_as_its_source() -> None:
         ("translated", None),
         ("inferred", "blurred"),
     ]
+
+
+def test_speech_with_no_dialogue_subtitle_is_left_undubbed_and_unflagged() -> None:
+    # A shout or talk in the background the screen shows no line for: original sound,
+    # no caption, no dub, and nothing for a person to look at.
+    spec = make_input().model_copy(update={"delivery_mode": "review_project"})
+    transcript = TranscriptDocument(
+        language="zh",
+        duration_ms=10_000,
+        segments=(
+            SttSegment(id=0, start_ms=0, end_ms=1000, text="Ugh!", source="heard"),
+            SttSegment(id=1, start_ms=2000, end_ms=3000, text="对的"),
+        ),
+        words=(),
+    )
+    script, flagged = build_script(spec, transcript, (), lines((0, "Á!"), (1, "Đúng.")))
+    gone, kept = script.segments
+    assert (gone.text_vi, gone.status, gone.reason) == ("", "unresolved", NO_SUBTITLE_REASON)
+    assert (kept.text_vi, kept.status) == ("Đúng.", "translated")
+    assert flagged == []
+
+
+def test_a_song_with_no_dialogue_subtitle_is_still_captioned() -> None:
+    spec = make_input().model_copy(update={"delivery_mode": "review_project"})
+    transcript = TranscriptDocument(
+        language="zh",
+        duration_ms=10_000,
+        segments=(
+            SttSegment(
+                id=0, start_ms=0, end_ms=3000, text="我的人生", source="heard", kind="singing"
+            ),
+        ),
+        words=(),
+    )
+    script, _ = build_script(spec, transcript, (), lines((0, "Cuộc đời tôi.")))
+    (song,) = script.segments
+    assert (song.text_vi, song.status, song.keep_original) == ("Cuộc đời tôi.", "translated", True)

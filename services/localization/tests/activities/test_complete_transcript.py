@@ -147,6 +147,21 @@ def test_a_segment_no_line_is_shown_in_keeps_what_was_heard() -> None:
     ]
 
 
+def test_speech_the_screen_shows_no_line_for_is_marked_heard() -> None:
+    # 7710124092921318707: the engine noise came back as "7" at 2.9 s, where the screen
+    # shows only name cards, and it was dubbed "Bảy.".
+    doc = doc_of(seg(0, 2908, 3248, "7"), seg(1, 5000, 6000, "听错了"))
+    assert [s.source for s in with_screen_text(doc, [(5000, 6000, "对的")]).segments] == [
+        "heard",
+        "speech",
+    ]
+
+
+def test_with_no_line_read_at_all_the_speech_is_not_marked() -> None:
+    doc = doc_of(seg(0, 0, 1000, "你好"))
+    assert [s.source for s in with_screen_text(doc, []).segments] == ["speech"]
+
+
 def test_a_line_nobody_is_heard_saying_becomes_a_subtitle_segment() -> None:
     doc = doc_of(seg(0, 0, 1000, "一"))
     assert texts(with_screen_text(doc, [(0, 1000, "第一句"), (2000, 3000, "没人说")])) == [
@@ -189,7 +204,7 @@ def test_a_line_far_from_any_lineless_segment_is_unspoken() -> None:
     assert [(s.text, s.source) for s in with_screen_text(doc, lines).segments] == [
         ("第一句", "speech"),
         ("没人说", "subtitle"),
-        ("听错了", "speech"),
+        ("听错了", "heard"),
     ]
 
 
@@ -291,7 +306,7 @@ async def test_a_dubbed_run_reads_the_whole_band_and_speaks_the_lines_shown(
     assert [(s.start_ms, s.end_ms, s.text, s.source) for s in doc.segments] == [
         (7002, 7402, "有鸡", "speech"),
         (18_250, 21_250, "没人说", "subtitle"),
-        (21_900, 27_400, "二", "speech"),
+        (21_900, 27_400, "二", "heard"),
     ]
     assert result.segment_count == 3
     # Every half second of the video, not only where the sparse cues are.

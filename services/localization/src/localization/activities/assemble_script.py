@@ -35,6 +35,10 @@ SCRIPT_VERSION = 1
 # Why a line read from the screen is marked for review: nobody was heard saying it, so the
 # text is the OCR's, which can be wrong.
 SUBTITLE_REASON = "read from the on-screen subtitle where no speech was heard; check the text"
+# Speech heard where the video shows no dialogue subtitle: a shout, a laugh or talk in the
+# background. It keeps the original sound, with no caption and no dub. A song there is kept
+# as a song (captioned, never dubbed).
+NO_SUBTITLE_REASON = "no dialogue subtitle on screen: original sound kept, not dubbed"
 
 
 def build_script(
@@ -75,6 +79,8 @@ def build_script(
         if contacts_missing_from_source(text, seg.text):
             flagged.append(seg.id)
         status, reason = line.status, line.reason
+        if contextual and seg.source == "heard" and seg.kind != "singing":
+            text, status, reason = "", "unresolved", NO_SUBTITLE_REASON
         # The Studio flags inferred lines for a person to check. A subtitles-only run
         # hears nothing: the screen is its source, so its lines are not flagged for it.
         screen_is_source = spec.localize_mode == "subtitles_only"
@@ -134,7 +140,12 @@ class AssembleScriptActivity:
         key = work_key_for(spec, round, f"script.v{version}.json")
         await asyncio.to_thread(put_json, self._store, key, script)
         inferred = tuple(s.id for s in script.segments if s.status == "inferred")
-        unresolved = tuple(s.id for s in script.segments if s.status == "unresolved")
+        # Left out by rule, not for want of evidence: nothing for a person to look at.
+        unresolved = tuple(
+            s.id
+            for s in script.segments
+            if s.status == "unresolved" and s.reason != NO_SUBTITLE_REASON
+        )
         return ScriptResult(
             script=LocalizedScriptRef(script_key=key, version=version),
             needs_human=bool(flagged or inferred or unresolved),
