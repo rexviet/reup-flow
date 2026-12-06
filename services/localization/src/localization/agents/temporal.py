@@ -362,10 +362,13 @@ async def _localize_window(deps: LocalizerDeps, feedback: Sequence[str]) -> Loca
                     policy,
                     result_type=SourceEvidenceDocument,
                     task_queue=IO_QUEUE,
-                    start_to_close_timeout=timedelta(minutes=10),
+                    # One read per segment through a reader shared by every running
+                    # video (Muse answers one request at a time); readings are cached, so
+                    # each attempt resumes where the last stopped.
+                    start_to_close_timeout=timedelta(minutes=60),
                     heartbeat_timeout=timedelta(seconds=30),
                     retry_policy=RetryPolicy(
-                        maximum_attempts=3, non_retryable_error_types=_PERMANENT
+                        maximum_attempts=5, non_retryable_error_types=_PERMANENT
                     ),
                 )
                 context = context.model_copy(update={"source_evidence": source.evidence})

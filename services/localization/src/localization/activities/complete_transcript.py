@@ -60,7 +60,8 @@ READ_CONCURRENCY = 4
 DOCUMENT_NAME = "transcript.subtitles.json"
 # The cues (from a frame every 4 s) cannot say where the lines are: a line shown for under
 # a second lies between two of their frames. The whole band is read instead: a frame every
-# FULL_STEP_MS, at the middle of its slot, READ_BATCH frames to a request.
+# FULL_STEP_MS, at the middle of its slot, the reader's frames_per_read frames to a request
+# (READ_BATCH when it names none).
 FULL_STEP_MS = 500
 READ_BATCH = 8
 # Two readings are one line misread when at least this alike: one wrong character in a
@@ -286,7 +287,8 @@ class CompleteTranscriptActivity:
             subs.duration_ms or doc.duration_ms or max((c.end_ms for c in subs.cues), default=0)
         )
         times = full_band_times(duration)
-        batches = [times[i : i + READ_BATCH] for i in range(0, len(times), READ_BATCH)]
+        size = getattr(self._reader, "frames_per_read", READ_BATCH)
+        batches = [times[i : i + size] for i in range(0, len(times), size)]
         plans = [((batch[0], batch[-1]), batch) for batch in batches]
         results = await self._read(spec, transcript, band, plans)
         readings = [r for result in results for r in result.readings]

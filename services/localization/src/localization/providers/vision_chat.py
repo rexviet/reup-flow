@@ -24,6 +24,11 @@ class VisionChat(Protocol):
         one service are never served as another's."""
         ...
 
+    @property
+    def frames_per_read(self) -> int:
+        """How many frames one request should carry."""
+        ...
+
     async def ask(self, content: Content, *, units: int) -> str:
         """The answer's text. A transport failure or an answer that is not a chat
         completion raises a provider error; the text itself is the caller's to check."""
@@ -52,6 +57,9 @@ class OpenRouterChat:
     def model_id(self) -> str:
         # The bare model, as before this interface existed, so earlier readings stay cached.
         return self._model
+
+    # Requests run many at a time; a long answer risks the token cap.
+    frames_per_read = 8
 
     async def ask(self, content: Content, *, units: int) -> str:
         response = await self._client.post(
@@ -87,6 +95,9 @@ class MuseChat:
     def model_id(self) -> str:
         return f"muse2api/{self._model}"
 
+    # One request at a time per account: 32 frames take ~45 s, 8 frames ~30 s.
+    frames_per_read = 32
+
     async def ask(self, content: Content, *, units: int) -> str:
         async with self._slots:
             response = await self._client.post(
@@ -105,20 +116,8 @@ def subtitle_chat_from_settings(
     settings: Settings, http: httpx.AsyncClient | None = None
 ) -> VisionChat:
     """The service that reads dialogue subtitles (`SUBTITLE_READER`)."""
-    if settings.subtitle_reader == "muse":
-        key = settings.muse2api_api_key
-        if key is None or not key.get_secret_value():
-            raise PermanentProviderError("SUBTITLE_READER=muse needs MUSE2API_API_KEY")
-        client = OpenAICompatClient(
-            "muse2api",
-            settings.muse2api_base_url,
-            key.get_secret_value(),
-            timeout_seconds=settings.muse2api_timeout_seconds,
-            http=http,
-            provider="muse2api",
-            model=settings.muse2api_model,
-        )
-        return MuseChat(client, settings.muse2api_model, concurrency=settings.muse2api_concurrency)
+    if settings.subtitle_reader in ("muse", "hybrid"):
+        return muse_chat_from_settings(settings, http)
     if not settings.ocr_model:
         raise PermanentProviderError("SUBTITLE_READER=openrouter needs OCR_MODEL")
     key = settings.openrouter_api_key
@@ -132,3 +131,21 @@ def subtitle_chat_from_settings(
         model=settings.ocr_model,
     )
     return OpenRouterChat(client, settings.ocr_model)
+
+
+def muse_chat_from_settings(settings: Settings, http: httpx.AsyncClient | None = None) -> MuseChat:
+    key = settings.muse2api_api_key
+    if key is None or not key.get_secret_value():
+        raise PermanentProviderError(
+            f"SUBTITLE_READER={settings.subtitle_reader} needs MUSE2API_API_KEY"
+        )
+    client = OpenAICompatClient(
+        "muse2api",
+        settings.muse2api_base_url,
+        key.get_secret_value(),
+        timeout_seconds=settings.muse2api_timeout_seconds,
+        http=http,
+        provider="muse2api",
+        model=settings.muse2api_model,
+    )
+    return MuseChat(client, settings.muse2api_model, concurrency=settings.muse2api_concurrency)

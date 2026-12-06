@@ -538,9 +538,13 @@ services:
       TRACE_AGENT_CONTENT: ${TRACE_AGENT_CONTENT:-true}
       OCR_MODEL: ${OCR_MODEL:-}
       OCR_BBOX_FORMAT: ${OCR_BBOX_FORMAT:-}
-      # Who reads the dialogue subtitles in the frames: muse (the muse2api service below)
-      # or openrouter (OCR_MODEL). Finding the subtitle band and reading lyrics use OCR_MODEL.
-      SUBTITLE_READER: ${SUBTITLE_READER:-muse}
+      # Who reads the dialogue subtitles in the frames: hybrid (RapidOCR on the host, pm2
+      # `reup-host-ocr`, with muse2api for the frames it is unsure of), muse (the muse2api
+      # service below) or openrouter (OCR_MODEL). Finding the subtitle band and reading
+      # lyrics use OCR_MODEL.
+      SUBTITLE_READER: ${SUBTITLE_READER:-hybrid}
+      HOST_OCR_URL: ${HOST_OCR_URL:-http://host.docker.internal:18620}
+      HOST_OCR_MIN_SCORE: ${HOST_OCR_MIN_SCORE:-0.9}
       MUSE2API_BASE_URL: ${MUSE2API_BASE_URL:-http://muse2api:18610}
       MUSE2API_API_KEY: ${MUSE2API_API_KEY:-}
       MUSE2API_MODEL: ${MUSE2API_MODEL:-muse-chat}
@@ -572,7 +576,7 @@ services:
       STT_CONCURRENCY: ${STT_CONCURRENCY:-1}
       TTS_CONCURRENCY: ${TTS_CONCURRENCY:-2}
       LLM_CONCURRENCY: ${LLM_CONCURRENCY:-8}
-      IO_CONCURRENCY: ${IO_CONCURRENCY:-2}
+      IO_CONCURRENCY: ${IO_CONCURRENCY:-8}
       VOICE_CHECK_CONCURRENCY: ${VOICE_CHECK_CONCURRENCY:-2}
       LOUDNESS_LUFS: ${LOUDNESS_LUFS:--14}
       TRUE_PEAK_DBTP: ${TRUE_PEAK_DBTP:--1.5}

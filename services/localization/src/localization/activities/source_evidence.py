@@ -154,9 +154,9 @@ class SourceEvidenceActivity:
             band = subtitle_band(subtitles)
             video_duration_ms = getattr(subtitles, "duration_ms", None)
             semaphore = asyncio.Semaphore(4)
+            per_read = getattr(self.reader, "frames_per_read", MAX_SAMPLES)
 
-            async def read(segment):
-                times = sample_times(segment.start_ms, segment.end_ms, video_duration_ms)
+            def cache_key(segment, times) -> str:
                 identity = json.dumps(
                     [
                         PROMPT_VERSION,
@@ -167,59 +167,95 @@ class SourceEvidenceActivity:
                         band,
                     ]
                 ).encode()
-                key = prefix + "source-evidence/" + hashlib.sha256(identity).hexdigest() + ".json"
+                return prefix + "source-evidence/" + hashlib.sha256(identity).hexdigest() + ".json"
+
+            async def cached(key) -> SourceEvidence | None:
                 try:
-                    cached = await asyncio.to_thread(
+                    data = await asyncio.to_thread(
                         self.store.get_bytes, key, produced_by="localizer_source_evidence"
                     )
                 except ArtifactMissingError:
-                    pass
-                else:
-                    return SourceEvidence.model_validate_json(cached)
+                    return None
+                return SourceEvidence.model_validate_json(data)
+
+            async def frames(segment, times) -> list[tuple[int, bytes]]:
+                samples = []
+                for time_ms in times:
+                    try:
+                        frame = await run_blocking(
+                            source_frame,
+                            video,
+                            time_ms,
+                            root / f"{segment.id}-{time_ms}.jpg",
+                            band,
+                        )
+                    except PermanentProviderError:
+                        # Past the speech the frames only catch a late subtitle; when
+                        # the video ends first there is nothing there to read.
+                        if time_ms < segment.end_ms or not samples:
+                            raise
+                        break
+                    samples.append((time_ms, frame))
+                return samples
+
+            async def read_pack(pack) -> dict[int, SourceEvidence]:
+                """Reads several segments' frames in one request (a frame two segments
+                share is sent once), then files each segment's readings under it."""
                 async with semaphore:
-                    samples = []
-                    for time_ms in times:
-                        try:
-                            frame = await run_blocking(
-                                source_frame,
-                                video,
-                                time_ms,
-                                root / f"{segment.id}-{time_ms}.jpg",
-                                band,
-                            )
-                        except PermanentProviderError:
-                            # Past the speech the frames only catch a late subtitle; when
-                            # the video ends first there is nothing there to read.
-                            if time_ms < segment.end_ms or not samples:
-                                raise
-                            break
-                        samples.append((time_ms, frame))
-                    result = await self.reader.read_subtitles(samples)
-                    # Repeated frames supply no new words. Preserve the first timestamp
-                    # of every distinct reading; all evidence remains source data.
-                    seen, readings = set(), []
-                    for reading in result.readings:
-                        if reading.text.strip() and reading.text not in seen:
-                            seen.add(reading.text)
-                            readings.append(reading)
-                    evidence = SourceEvidence(segment_id=segment.id, readings=tuple(readings))
-                    await asyncio.to_thread(
-                        self.store.put_immutable_bytes, key, evidence.model_dump_json().encode()
-                    )
-                    return evidence
+                    per_segment = [(segment, key, await frames(segment, times))
+                                   for segment, times, key in pack]
+                    unique: dict[int, bytes] = {}
+                    for _, _, samples in per_segment:
+                        for time_ms, frame in samples:
+                            unique.setdefault(time_ms, frame)
+                    result = await self.reader.read_subtitles(sorted(unique.items()))
+                    by_time = {reading.time_ms: reading for reading in result.readings}
+                    out = {}
+                    for segment, key, samples in per_segment:
+                        # Repeated frames supply no new words. Preserve the first timestamp
+                        # of every distinct reading; all evidence remains source data.
+                        seen, readings = set(), []
+                        for time_ms, _ in samples:
+                            reading = by_time.get(time_ms)
+                            if reading and reading.text.strip() and reading.text not in seen:
+                                seen.add(reading.text)
+                                readings.append(reading)
+                        evidence = SourceEvidence(segment_id=segment.id, readings=tuple(readings))
+                        await asyncio.to_thread(
+                            self.store.put_immutable_bytes,
+                            key,
+                            evidence.model_dump_json().encode(),
+                        )
+                        out[segment.id] = evidence
+                    return out
+
+            segments = [s for s in transcript.segments if s.id in deps.expected_ids()]
+            found: dict[int, SourceEvidence] = {}
+            packs, pack, size = [], [], 0
+            for segment in segments:
+                times = sample_times(segment.start_ms, segment.end_ms, video_duration_ms)
+                key = cache_key(segment, times)
+                hit = await cached(key)
+                if hit is not None:
+                    found[segment.id] = hit
+                    continue
+                if pack and size + len(times) > per_read:
+                    packs.append(pack)
+                    pack, size = [], 0
+                pack.append((segment, times, key))
+                size += len(times)
+            if pack:
+                packs.append(pack)
 
             async with background_heartbeat():
-                evidence = await asyncio.gather(
-                    *(
-                        read(segment)
-                        for segment in transcript.segments
-                        if segment.id in deps.expected_ids()
-                    ),
-                    return_exceptions=True,
+                results = await asyncio.gather(
+                    *(read_pack(p) for p in packs), return_exceptions=True
                 )
-            for result in evidence:
+            for result in results:
                 if isinstance(result, BaseException):
                     raise result
+                found.update(result)
+            evidence = [found[segment.id] for segment in segments]
             document = SourceEvidenceDocument(evidence=tuple(evidence))
             ensure_payload_fits(document, "timestamped source evidence")
             return document
