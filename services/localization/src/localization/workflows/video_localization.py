@@ -7,6 +7,7 @@ Any change to the ORDER of the commands this workflow issues must be guarded wit
 """
 
 from collections.abc import Callable
+import math
 from datetime import timedelta
 
 from pydantic_ai.exceptions import AgentRunError
@@ -273,6 +274,13 @@ ASSEMBLE_AUDIO = dict(
     heartbeat_timeout=timedelta(minutes=2),
     retry_policy=_retry(3, 10, 120),
 )
+
+
+def assemble_audio_options(duration_ms: int) -> dict:
+    """`ASSEMBLE_AUDIO`, with room for a long video: its passes over the whole track
+    (each allowed twice the video's length, see `mix_timeout_seconds`) fit in the time."""
+    minutes = max(20, math.ceil(6 * duration_ms / 60_000))
+    return {**ASSEMBLE_AUDIO, "start_to_close_timeout": timedelta(minutes=minutes)}
 
 LAYOUT = dict(
     task_queue=MEDIA_QUEUE,
@@ -951,7 +959,7 @@ class VideoLocalizationWorkflow:
             "assemble_audio",
             args=[spec, final, segments_key, prep.ingest, DUB_ROUND + round_no],
             result_type=DubbedAudio,
-            **ASSEMBLE_AUDIO,
+            **assemble_audio_options(prep.ingest.duration_ms),
         )
 
     async def _synthesize(
@@ -1335,5 +1343,5 @@ class VideoLocalizationWorkflow:
             "assemble_audio",
             args=[spec, final, segments_key, prep.ingest, DUB_ROUND + round_no],
             result_type=DubbedAudio,
-            **ASSEMBLE_AUDIO,
+            **assemble_audio_options(prep.ingest.duration_ms),
         )

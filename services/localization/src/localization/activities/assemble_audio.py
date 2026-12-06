@@ -129,6 +129,72 @@ def between_dubbed(dubbed: list[tuple[int, int]], duration_ms: int) -> list[tupl
     return kept
 
 
+# A span laid in a lane is trimmed where the next one in that lane starts; a stream is only
+# put after another when the earlier one ends at least this long before (its stretched
+# length is estimated from the clip's measured length).
+LANE_MARGIN_MS = 100
+
+
+def mix_timeout_seconds(duration_ms: int) -> float:
+    """How long one ffmpeg pass over the whole track may take: 15 minutes, or twice the
+    video's length for a longer video."""
+    return max(900.0, 2 * duration_ms / 1000)
+
+
+def delay_samples(ms: int) -> int:
+    """The samples `adelay={ms}` puts before a stream at SAMPLE_RATE (it rounds down)."""
+    return ms * SAMPLE_RATE // 1000
+
+
+def lanes(spans: list[tuple[int, int]]) -> list[list[int]]:
+    """Indexes of `spans` (start and estimated end, ms) grouped into lanes, in start
+    order, where each span ends `LANE_MARGIN_MS` before the next one of its lane starts:
+    a lane is one stream instead of one per span."""
+    out: list[list[int]] = []
+    ends: list[int] = []
+    for index in sorted(range(len(spans)), key=lambda i: (spans[i][0], i)):
+        start, end = spans[index]
+        for lane, last_end in enumerate(ends):
+            if last_end + LANE_MARGIN_MS <= start:
+                out[lane].append(index)
+                ends[lane] = end
+                break
+        else:
+            out.append([index])
+            ends.append(end)
+    return out
+
+
+def _laid(
+    chains: list[str], spans: list[tuple[int, int]], label: str, seconds: float
+) -> list[str]:
+    """Filters that lay each stream (`chains[i]`, a filter chain from its input, starting
+    at `spans[i][0]` ms) at its start, as the track `[label]` padded to `seconds`. The
+    streams of a lane are joined end to end, each padded or trimmed to the sample where the
+    next begins, so the track equals an `adelay` per stream mixed together, without mixing
+    a stream as long as the video for every span."""
+    lines: list[str] = []
+    names: list[str] = []
+    for n, lane in enumerate(lanes(spans)):
+        parts = []
+        for k, index in enumerate(lane):
+            start = spans[index][0]
+            chain = chains[index] + (f",adelay={start}:all=1" if k == 0 else "")
+            if k + 1 < len(lane):
+                begin = 0 if k == 0 else delay_samples(start)
+                chain += f",apad,atrim=end_sample={delay_samples(spans[lane[k + 1]][0]) - begin}"
+            name = f"[{label}{n}_{k}]"
+            lines.append(chain + name)
+            parts.append(name)
+        names.append(f"[{label}{n}]")
+        lines.append("".join(parts) + f"concat=n={len(parts)}:v=0:a=1{names[-1]}")
+    mix = (
+        f"amix=inputs={len(names)}:normalize=0:duration=longest," if len(names) > 1 else ""
+    )
+    lines.append("".join(names) + f"{mix}apad=whole_dur={seconds:.3f}[{label}]")
+    return lines
+
+
 def _kept_vocals(source: str, kept: list[tuple[int, int]], seconds: float) -> list[str]:
     """Filters that lay the original vocals (the stream labelled `source`) back in over
     each span of `kept` (start and end in ms), faded at both edges, as one track
@@ -140,14 +206,9 @@ def _kept_vocals(source: str, kept: list[tuple[int, int]], seconds: float) -> li
         lines.append(
             f"[o{i}]atrim=start={start_ms / 1000:.3f}:end={end_ms / 1000:.3f},"
             f"asetpts=PTS-STARTPTS,afade=t=in:d={fade:.3f},"
-            f"afade=t=out:st={length - fade:.3f}:d={fade:.3f},adelay={start_ms}:all=1[k{i}]"
+            f"afade=t=out:st={length - fade:.3f}:d={fade:.3f}"
         )
-    lines.append(
-        "".join(f"[k{i}]" for i in range(len(kept)))
-        + f"amix=inputs={len(kept)}:normalize=0:duration=longest,"
-        f"apad=whole_dur={seconds:.3f}[keep]"
-    )
-    return lines
+    return lines[:1] + _laid(lines[1:], kept, "keep", seconds)
 
 
 def speech_level_db(samples: np.ndarray) -> float | None:
@@ -309,20 +370,23 @@ def _voice_lines(
     fmt: str,
     seconds: float,
     gains: list[float] | None = None,
+    lengths: list[int] | None = None,
 ) -> list[str]:
-    """One line per clip (stretched, set to its gain, delayed to its start) and their mix
-    as `[voice]`, padded to the video's length."""
-    lines = []
-    labels = []
+    """Each clip stretched, set to its gain and laid at its start (`_laid`, in lanes by
+    `lengths`, each clip's length once stretched in ms), as `[voice]` padded to the
+    video's length."""
+    chains = []
     for index, (start_ms, ratio) in enumerate(placements, start=1):
-        labels.append(f"[v{index}]")
         gain = f"volume={gains[index - 1]:.3f}dB," if gains else ""
-        lines.append(f"[{index}:a]{fmt},{gain}atempo={ratio:.6f},adelay={start_ms}:all=1[v{index}]")
-    lines.append(
-        f"{''.join(labels)}amix=inputs={len(labels)}:normalize=0:duration=longest,"
-        f"apad=whole_dur={seconds:.3f}[voice]"
-    )
-    return lines
+        chains.append(f"[{index}:a]{fmt},{gain}atempo={ratio:.6f}")
+    if lengths is None:
+        lengths = [None] * len(placements)
+    # A clip of unknown length gets a lane of its own.
+    spans = [
+        (start, start + length if length is not None else 10**12)
+        for (start, _), length in zip(placements, lengths, strict=True)
+    ]
+    return _laid(chains, spans, "voice", seconds)
 
 
 def build_filter_graph(
@@ -332,6 +396,7 @@ def build_filter_graph(
     under: float = 0.0,
     music_gain_db: float = 0.0,
     gains: list[float] | None = None,
+    lengths: list[int] | None = None,
 ) -> str:
     """The ffmpeg filter graph. Input 0 is the music; inputs 1.. are the clips, in
     the order of `placements` (start in ms, stretch ratio); the input after them is the
@@ -340,7 +405,8 @@ def build_filter_graph(
     level) under the dubbed voice everywhere else, silent over the kept spans, where they
     already play in full. Pure, so the arithmetic of where each clip goes can be tested
     without ffmpeg. `music_gain_db` lifts or lowers the music; `gains` (dB, one per clip)
-    sets each clip's level."""
+    sets each clip's level; `lengths` (ms, one per clip, once stretched) lets clips that
+    follow each other share one stream."""
     seconds = duration_ms / 1000
     fmt = f"aformat=sample_rates={SAMPLE_RATE}:channel_layouts=stereo"
     kept = join_kept([(a, b) for a, b in kept or [] if b > a], placements)
@@ -362,7 +428,7 @@ def build_filter_graph(
     extras = ("[keep]" if kept else "") + ("[under]" if under > 0 else "")
     voices = 2 + bool(kept) + (under > 0)
     if placements:
-        lines += _voice_lines(placements, fmt, seconds, gains)
+        lines += _voice_lines(placements, fmt, seconds, gains, lengths)
         # Trimmed, because a line that still overflows at the largest stretch (and is
         # marked `overflow_unresolved`) must lose its tail at the end of the video, not
         # fail the run after the speech is paid for.
@@ -462,12 +528,17 @@ def render(
         if ends is not None:
             clips = fit_pauses(track, clips, placements, ends, work)
         gains = voice_gains(track, clips, placements)
+    # Each clip's length as placed (after any pause fitting), once stretched.
+    lengths = [
+        round(probe_duration_ms(clip) / stretch)
+        for clip, (_, stretch) in zip(clips, placements, strict=True)
+    ]
     if vocals is not None:
-        # The clips as placed (after any pause fitting) cover their line at least.
+        # The clips as placed cover their line at least.
         spoken = [
-            (start, max(end, start + round(probe_duration_ms(clip) / stretch)))
-            for clip, (start, stretch), end in zip(
-                clips, placements, ends or [s for s, _ in placements], strict=True
+            (start, max(end, start + length))
+            for length, (start, _), end in zip(
+                lengths, placements, ends or [s for s, _ in placements], strict=True
             )
         ]
         kept = between_dubbed(spoken, duration_ms)
@@ -480,7 +551,7 @@ def render(
     matched = gains is not None
     graph = work / "graph.txt"
     graph.write_text(
-        build_filter_graph(placements, duration_ms, kept, under, music_offset_db, gains)
+        build_filter_graph(placements, duration_ms, kept, under, music_offset_db, gains, lengths)
     )
     mixed = work / "mix.wav"
     inputs: list[str] = []
@@ -496,7 +567,8 @@ def render(
             "-c:a",
             "pcm_f32le",
             str(mixed),
-        ]
+        ],
+        timeout=mix_timeout_seconds(duration_ms),
     )
     if levels is not None and levels.loudness_gain_db is not None:
         limit = 10 ** ((peak - REUSED_PEAK_MARGIN_DB) / 20)
