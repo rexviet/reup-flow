@@ -180,6 +180,21 @@ describe('DashboardService.list', () => {
     expect((await s.list(query({ attention: false }))).total).toBe(3);
   });
 
+  it('counts and filters queued downloads apart from running ones', async () => {
+    const records = [
+      record('1', { videoStatus: 'pending', outbox: null }),
+      record('2', { videoStatus: 'pending', outbox: null }),
+      record('3', { videoStatus: 'downloading', outbox: null }),
+    ];
+    const s = svc(store(records), temporal());
+    const all = await s.list(query());
+    expect(all.counts_by_stage).toMatchObject({ download_queued: 2, downloading: 1 });
+    const queued = await s.list(query({ stage: 'download_queued' }));
+    expect(queued.items.map((i) => i.aweme_id)).toEqual(['1', '2']);
+    const running = await s.list(query({ stage: 'downloading' }));
+    expect(running.items.map((i) => i.aweme_id)).toEqual(['3']);
+  });
+
   it('answers 200 shaped data when Temporal is down: running videos are unknown, not idle', async () => {
     const records = [record('1', { outbox: { generation: 1, state: 'dispatched', dispatchedAt: new Date(NOW - 60 * MIN).toISOString(), workflowId: 'video-1-g1', lastError: null, dispatchAttempts: 1 } })];
     const out = await svc(store(records), temporal({ listOpenLocalizationIds: async () => down() })).list(query());
