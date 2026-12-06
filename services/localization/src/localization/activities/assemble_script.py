@@ -91,6 +91,9 @@ def build_script(
             and not screen_is_source
         ):
             status, reason = "inferred", SUBTITLE_REASON
+        # Read from the screen where nobody was heard speaking: nobody says it, so it is
+        # captioned and never dubbed (a song's lyric, a card); the original sound stays.
+        unspoken = seg.source == "subtitle" and not screen_is_source
         segments.append(
             LocalizedSegment(
                 id=seg.id,
@@ -102,7 +105,7 @@ def build_script(
                 status=status,
                 reason=reason,
                 on_screen=any(a < seg.end_ms and seg.start_ms < b for a, b in spans),
-                keep_original=seg.kind == "singing",
+                keep_original=seg.kind == "singing" or unspoken,
             )
         )
     script = LocalizedScript(

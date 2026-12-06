@@ -272,9 +272,12 @@ def test_a_line_read_from_the_screen_is_flagged_for_review_in_a_review_project()
         ("translated", None),
         ("inferred", SUBTITLE_REASON),
     ]
-    # A run published without a person keeps the line as translated: dubbed like the rest.
+    # Nobody was heard saying it: captioned, never dubbed.
+    assert [s.keep_original for s in script.segments] == [False, True]
+    # A run published without a person keeps the line as translated, still not dubbed.
     legacy, _ = build_script(make_input(), transcript, (), given)
     assert [s.status for s in legacy.segments] == ["translated", "translated"]
+    assert [s.keep_original for s in legacy.segments] == [False, True]
 
 
 def test_a_subtitles_only_run_takes_the_screen_as_its_source() -> None:
@@ -306,6 +309,7 @@ def test_a_subtitles_only_run_takes_the_screen_as_its_source() -> None:
         ("translated", None),
         ("inferred", "blurred"),
     ]
+    assert not any(s.keep_original for s in script.segments)
 
 
 def test_speech_with_no_dialogue_subtitle_is_left_undubbed_and_unflagged() -> None:
