@@ -11,7 +11,7 @@
  */
 import { eq } from 'drizzle-orm';
 import type { Pool } from 'pg';
-import { jobs, profiles, type Notification } from '../../src/db/schema';
+import { collections, jobs, profiles, type Notification } from '../../src/db/schema';
 import { ChannelFollowLane, FOLLOW_STALE_MARGIN_MS } from '../../src/lanes/channel-follow.lane';
 import type { Aweme, UserPostPage } from '../../src/parser/parser.client';
 import { ParserRejectedError, ParserUnavailableError } from '../../src/parser/parser.errors';
@@ -226,6 +226,21 @@ describe('ChannelFollowLane', () => {
     await run(laneWith(parser));
 
     expect((await notifications()).map((r) => r.title)).toEqual(['Video mới từ IM-薛珍珠']);
+  });
+
+  it('names the channel from its collection name before the Douyin nickname', async () => {
+    await follow(MIX_PAGE_CHANNEL, secs(NEWEST));
+    await db.insert(collections).values({
+      kind: 'channel',
+      externalId: MIX_PAGE_CHANNEL,
+      secUserId: MIX_PAGE_CHANNEL,
+      name: 'Bếp nhà Thất',
+    });
+    const parser = new ScriptedParser({ [MIX_PAGE_CHANNEL]: [realPage([NEW_1])] });
+
+    await run(laneWith(parser));
+
+    expect((await notifications()).map((r) => r.title)).toEqual(['Video mới từ Bếp nhà Thất']);
   });
 
   it('skips image posts and items with no readable create_time', async () => {

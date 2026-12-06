@@ -135,7 +135,7 @@ export class ChannelFollowLane extends LaneRunner {
   }
 
   private draftOf(channel: FollowedChannel, video: MappedAweme): NotificationDraft {
-    const name = channel.nickname ?? video.authorNickname ?? channel.secUserId;
+    const name = channel.collectionName ?? channel.nickname ?? video.authorNickname ?? channel.secUserId;
     return {
       kind: 'channel_new_video',
       dedupeKey: `new_video:${video.awemeId}`,

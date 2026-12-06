@@ -1,9 +1,11 @@
 import { and, asc, eq, inArray, isNull, notExists, sql } from 'drizzle-orm';
 import type { Executor } from './executor';
-import { jobs, profiles } from './schema';
+import { collections, jobs, profiles } from './schema';
 
 export interface FollowedChannel {
   secUserId: string;
+  /** Name the admin gave the channel's collection; preferred over the Douyin nickname. */
+  collectionName: string | null;
   nickname: string | null;
   /** `create_time` of the newest video seen so far; null until the first poll records one. */
   watermark: Date | null;
@@ -19,8 +21,17 @@ const ENUMERATE_BUSY = ['pending', 'enumerating'];
 /** Followed channels that enumerate is not paging right now. */
 export async function listPollableChannels(exec: Executor): Promise<FollowedChannel[]> {
   return exec
-    .select({ secUserId: profiles.secUserId, nickname: profiles.nickname, watermark: profiles.followWatermark })
+    .select({
+      secUserId: profiles.secUserId,
+      collectionName: collections.name,
+      nickname: profiles.nickname,
+      watermark: profiles.followWatermark,
+    })
     .from(profiles)
+    .leftJoin(
+      collections,
+      and(eq(collections.kind, 'channel'), eq(collections.externalId, profiles.secUserId)),
+    )
     .where(
       and(
         eq(profiles.followed, true),
