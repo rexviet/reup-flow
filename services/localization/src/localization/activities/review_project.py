@@ -13,6 +13,7 @@ from temporalio import activity
 
 from localization.activities.cover_geometry import CoverGeometry, place_cover
 from localization.activities.layout_captions import (
+    Fitted,
     FontMeter,
     caption_px,
     caption_spans,
@@ -36,11 +37,15 @@ from localization.contracts import (
     ReviewCue,
     ReviewHead,
     ReviewProjectManifest,
+    ReviewSubCue,
     SourceSnapshot,
+    SubProjectRef,
     SubtitleDocument,
     SubtitleTrack,
+    SubTrack,
     Watermark,
 )
+from localization.contracts.source_subtitles import SourceSubtitleTrack, SubtitleScript
 from localization.contracts.voice import REVIEW_PROVIDERS
 from localization.storage.object_store import (
     ArtifactMissingError,
@@ -94,6 +99,79 @@ def _mask_style(cover_color: str | None, cover_opacity_pct: int | None) -> str:
     return f"background:rgba({red},{green},{blue},{cover_opacity_pct / 100:g})"
 
 
+# Why a subtitle line the translator or a relayout could not fit in two lines is flagged.
+OVERFLOW_REASON = "caption longer than 2 lines; shorten it"
+
+
+def _caption_widths(ingest_width: int, geometry: CoverGeometry) -> tuple[float, float]:
+    """The width a caption box starts at and the widest it may grow to: a long caption widens
+    its own box up to 90% of the frame, or to the collection's width when that is wider."""
+    if geometry.width_pct is None:
+        return ingest_width * 0.6, ingest_width * 0.9
+    return (
+        ingest_width * geometry.width_pct / 100,
+        ingest_width * max(90, geometry.width_pct) / 100,
+    )
+
+
+def _fit_caption(text, meter, px, base_width, max_width, *, lenient=False):
+    """`text` wrapped in the narrowest box (base width up to the maximum) that holds it in two
+    lines, or in the widest one when none does: the fit and the box width. A word wider than
+    the frame cannot be wrapped: that raises, unless `lenient`, which draws the text on one
+    line in the widest box (a subtitle line is flagged for a person, not refused)."""
+    longest = max(meter.width(word, px) for word in text.split())
+    width = max(base_width, min(max_width, longest + 16))
+    while True:
+        try:
+            fit = fit_at_size(text, meter, width - 16, px)
+        except ValueError:
+            if not lenient:
+                raise
+            return Fitted((" ".join(text.split()),), px), max_width
+        if len(fit.lines) <= 2 or width >= max_width:
+            return fit, width
+        width = min(max_width, width + 16)
+
+
+def _fits_two_lines(text, meter, px, max_width) -> bool:
+    try:
+        return len(fit_at_size(text, meter, max_width - 16, px).lines) <= 2
+    except ValueError:  # a word wider than the frame
+        return False
+
+
+def flag_overflowing_sub_cues(sub_cues, ingest, font_path, geometry: CoverGeometry | None = None):
+    """The subtitle cues, each translated line that no longer fits in two lines in the widest
+    caption box flagged `inferred` with the reason. The text is never cut: a reviewer shortens
+    it, and the publish gate holds the project until then."""
+    geometry = geometry or CoverGeometry()
+    meter = FontMeter(str(font_path))
+    px = geometry.font_px(ingest.height, caption_px(ingest.height))
+    _, max_width = _caption_widths(ingest.width, geometry)
+    flagged = []
+    for cue in sub_cues:
+        if cue.status == "translated" and cue.text_vi.strip() and not _fits_two_lines(
+            cue.text_vi, meter, px, max_width
+        ):
+            cue = cue.model_copy(update={"status": "inferred", "reason": OVERFLOW_REASON})
+        flagged.append(cue)
+    return tuple(flagged)
+
+
+def sub_flags(sub_cues) -> tuple[str, ...]:
+    """What in the subtitle needs a person, one reason per kind of line, naming its ids:
+    the publish gate holds exactly these lines back."""
+    flags = []
+    for status, said in (
+        ("unresolved", "removed or unreadable (not shown)"),
+        ("inferred", "inferred or too long, shown as is"),
+    ):
+        ids = [c.id for c in sub_cues if c.status == status]
+        if ids:
+            flags.append(f"subtitle lines {ids[:20]} {said}")
+    return tuple(flags)
+
+
 def project_html(
     cues,
     video,
@@ -108,12 +186,16 @@ def project_html(
     cover_opacity_pct: int | None = None,
     geometry: CoverGeometry | None = None,
     watermarks: Sequence[Watermark] = (),
+    caption_mode: str = "voice",
+    sub_cues=(),
 ) -> bytes:
     """Escaped text and fixed markup; no caption/reason becomes executable script. The
     colours are the collection's, validated as `HexColor` by the manifest; a project
     without them is drawn as before (yellow text, white blur). `geometry` is where the
     collection puts the cover box; without it the box is the one found from the source.
-    `watermarks` are blurred in place while each shows."""
+    `watermarks` are blurred in place while each shows. In `voice` mode the captions are the
+    voice `cues` (`cue-N`); in `source_sub` mode they are `sub_cues` (`sub-N`) and no voice
+    cue is drawn. The source mask is the same in both: it covers the whole video."""
     duration = ingest.duration_ms / 1000
     video_name, mix_name, font_name = (Path(a.key).name for a in (video, mixed, font))
     # The caption and source mask share one vertical box. Measure the actual bundled
@@ -123,15 +205,9 @@ def project_html(
     geometry = geometry or CoverGeometry()
     cover = place_cover(ingest.height, top, height, 60, geometry)
     top, height = cover.top, cover.height
-    # A long caption widens its own box up to 90% of the frame, or to the collection's
-    # width when that is wider.
-    if geometry.width_pct is None:
-        base_width, max_width = ingest.width * 0.6, ingest.width * 0.9
-    else:
-        base_width = ingest.width * geometry.width_pct / 100
-        max_width = ingest.width * max(90, geometry.width_pct) / 100
+    base_width, max_width = _caption_widths(ingest.width, geometry)
     meter = FontMeter(str(font_path))
-    px = caption_px(ingest.height)
+    px = geometry.font_px(ingest.height, caption_px(ingest.height))
     gap, stroke = line_gap_px(px), stroke_px(px)
     bottom = min(ingest.height, top + height)
 
@@ -144,20 +220,17 @@ def project_html(
 
     default_box = box_style(base_width, height)
     fitted, boxes = {}, {}
-    visible = sorted((c for c in cues if c.text_vi.strip()), key=lambda c: c.start_ms)
+    prefix, shown = ("sub", sub_cues) if caption_mode == "source_sub" else ("cue", cues)
+    visible = sorted((c for c in shown if c.text_vi.strip()), key=lambda c: c.start_ms)
     for c in visible:
-        longest = max(meter.width(word, px) for word in c.text_vi.split())
-        width = max(base_width, min(max_width, longest + 16))
-        while True:
-            fit = fit_at_size(c.text_vi, meter, width - 16, px)
-            if len(fit.lines) <= 2 or width >= max_width:
-                break
-            width = min(max_width, width + 16)
+        fit, width = _fit_caption(
+            c.text_vi, meter, px, base_width, max_width, lenient=caption_mode == "source_sub"
+        )
         box_height = max(height, len(fit.lines) * gap + 8)
         if box_height > ingest.height:
             raise ValueError(f"caption box exceeds the frame at {px}px")
         fitted[c.id], boxes[c.id] = fit, box_style(width, box_height)
-    cue_boxes = "".join(f"#cue-{identity}{{{box}}}" for identity, box in boxes.items())
+    cue_boxes = "".join(f"#{prefix}-{identity}{{{box}}}" for identity, box in boxes.items())
     text_color = caption_color or DEFAULT_CAPTION_COLOR
     left_width = f"left:{(100 - cover.width_pct) / 2:g}%;width:{cover.width_pct:g}%;"
     style = f"""
@@ -205,16 +278,19 @@ paint-order:stroke fill}}
         for i, w in enumerate(watermarks)
     ]
     captions = [
-        f'<div data-hf-id="hf-cue-{c.id}" id="cue-{c.id}" class="clip caption" '
+        f'<div data-hf-id="hf-{prefix}-{c.id}" id="{prefix}-{c.id}" class="clip caption" '
         f'data-start="{c.start_ms / 1000}" '
         f'data-duration="{(c.end_ms - c.start_ms) / 1000}" data-track-index="2">'
         f"{html.escape(chr(10).join(fitted[c.id].lines))}</div>"
-        for c in cues
+        for c in shown
         if c.text_vi.strip()
     ]
     # HyperFrames owns media timing in preview and deterministic frame capture.
     studio_scripts = " ".join(f"'{digest}'" for digest in STUDIO_SCRIPT_HASHES)
-    data = json.dumps([c.model_dump(mode="json") for c in cues], ensure_ascii=False)
+    listing = [c.model_dump(mode="json") for c in cues]
+    if caption_mode == "source_sub":
+        listing = {"cues": listing, "sub_cues": [c.model_dump(mode="json") for c in sub_cues]}
+    data = json.dumps(listing, ensure_ascii=False)
     data = data.replace("&", "\\u0026").replace("<", "\\u003c").replace(">", "\\u003e")
     return f'''<!doctype html><html lang="vi"><head><meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self';
@@ -269,11 +345,19 @@ class ReviewProjectActivity:
         # Only the geometry the collection sets: a manifest without it keeps the automatic box.
         geometry = {
             name: value
-            for name in ("cover_offset_pct", "cover_width_pct", "cover_height_pct")
+            for name in (
+                "cover_offset_pct",
+                "cover_width_pct",
+                "cover_height_pct",
+                "caption_size_pct",
+            )
             if (value := getattr(collection, name)) is not None
         }
         return {
             "caption_color": collection.caption_color,
+            "bgm_volume_pct": collection.bgm_volume_pct,
+            "original_voice_pct": collection.original_voice_pct,
+            # Only a run started before the volume percentage carries an offset.
             "bgm_offset_db": collection.bgm_offset_db,
             **cover,
             **geometry,
@@ -295,7 +379,66 @@ class ReviewProjectActivity:
     ) -> ProjectRef:
         return await asyncio.to_thread(self._build, spec, dub, ingest, subtitles, engine)
 
-    def _build(self, spec, dub, ingest, subtitles, engine) -> ProjectRef:
+    @activity.defn(name="build_review_project_v2")
+    async def build_review_project_v2(
+        self,
+        spec: LocalizationInput,
+        dub: DubbedAudio,
+        ingest: IngestResult,
+        subtitles: SubtitleTrack,
+        engine: str | None,
+        sub_track: SubTrack,
+    ) -> SubProjectRef:
+        """The project of a run that reads its subtitle as a track of its own. `sub_track` holds
+        the references of the source lines and their translation, or neither when the video
+        shows no subtitle.
+
+        The project's captions are the subtitle cues, a track of its own; the voice cues keep
+        only what is spoken. A video with no subtitle gets no captions, and the source mask
+        still covers the band as it always has."""
+        for ref in (sub_track.source, sub_track.script):
+            if ref is not None:
+                require_work_key(spec, ref.key)
+        ref = await asyncio.to_thread(
+            self._build, spec, dub, ingest, subtitles, engine, sub_track
+        )
+        _, manifest, _ = await asyncio.to_thread(resolve_project, self._store, ref.project_key)
+        return SubProjectRef(project_key=ref.project_key, sub_flags=sub_flags(manifest.sub_cues))
+
+    def _sub_cues(self, sub_track: SubTrack, subtitles: SubtitleTrack) -> tuple[ReviewSubCue, ...]:
+        """One cue per source line, with its translation. The track must be the one read from
+        the band this project is built on, and the translation must answer every line."""
+        if sub_track.source is None or sub_track.script is None:
+            return ()
+        track = SourceSubtitleTrack.model_validate_json(
+            self._store.get_bytes(sub_track.source.key, produced_by="read_source_subtitles")
+        )
+        if track.subtitle_key != subtitles.subtitle_key:
+            raise ValueError("the source subtitles were read from another subtitle band")
+        if len(track.lines) != sub_track.source.line_count:
+            raise ValueError("the source subtitles differ from their reference")
+        script = SubtitleScript.model_validate_json(
+            self._store.get_bytes(sub_track.script.key, produced_by="translate_subtitles")
+        )
+        translated = {line.id: line for line in script.lines}
+        if set(translated) != {line.id for line in track.lines}:
+            raise ValueError("the subtitle translation does not answer the source lines")
+        return tuple(
+            ReviewSubCue(
+                id=line.id,
+                start_ms=line.start_ms,
+                end_ms=line.end_ms,
+                text_zh=line.text_zh,
+                text_vi=translated[line.id].text_vi,
+                status=translated[line.id].status,
+                reason=translated[line.id].reason,
+            )
+            for line in track.lines
+        )
+
+    def _build(self, spec, dub, ingest, subtitles, engine, sub_track=None) -> ProjectRef:
+        """`sub_track` is None for a voice project (captions are the voice cues), else the
+        subtitle track whose cues become the captions."""
         source_snapshot = spec.source_snapshot
         if source_snapshot is None or spec.voice.provider not in REVIEW_PROVIDERS:
             raise ValueError("review projects require a captured VoiceStudio run")
@@ -335,6 +478,8 @@ class ReviewProjectActivity:
             or {s.id for s in doc.segments} != {s.id for s in script.segments}
         ):
             raise ValueError("dub identity/segment mismatch")
+        sub_cues = self._sub_cues(sub_track, subtitles) if sub_track is not None else ()
+        caption_mode = "voice" if sub_track is None else "source_sub"
         prefix = f"review/{spec.aweme_id}/g{spec.generation}/assets/"
         with tempfile.TemporaryDirectory(prefix="review-project-") as tmp:
             root = Path(tmp)
@@ -417,6 +562,13 @@ class ReviewProjectActivity:
                 )
             revision = uuid.uuid4().hex
             settings = self._settings(spec.collection)
+            geometry = CoverGeometry(
+                offset_pct=settings.get("cover_offset_pct"),
+                width_pct=settings.get("cover_width_pct"),
+                height_pct=settings.get("cover_height_pct"),
+                size_pct=settings.get("caption_size_pct"),
+            )
+            sub_cues = flag_overflowing_sub_cues(sub_cues, ingest, self._font_path, geometry)
             manifest = ReviewProjectManifest(
                 aweme_id=spec.aweme_id,
                 generation=spec.generation,
@@ -456,17 +608,19 @@ class ReviewProjectActivity:
                         caption_color=settings.get("caption_color"),
                         cover_color=settings.get("cover_color"),
                         cover_opacity_pct=settings.get("cover_opacity_pct"),
-                        geometry=CoverGeometry(
-                            offset_pct=settings.get("cover_offset_pct"),
-                            width_pct=settings.get("cover_width_pct"),
-                            height_pct=settings.get("cover_height_pct"),
-                        ),
+                        geometry=geometry,
                         watermarks=source_subs.watermarks,
+                        caption_mode=caption_mode,
+                        sub_cues=sub_cues,
                     ),
                     ".html",
                 ),
-                srt=asset_bytes(srt_document(cues), ".srt"),
+                srt=asset_bytes(
+                    srt_document(sub_cues if sub_track is not None else cues), ".srt"
+                ),
                 cues=tuple(cues),
+                caption_mode=caption_mode,
+                sub_cues=sub_cues,
                 source_region=source_subs.region,
                 source_cues=tuple((c.start_ms, c.end_ms) for c in source_subs.cues),
                 watermarks=source_subs.watermarks,

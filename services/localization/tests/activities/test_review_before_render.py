@@ -14,7 +14,9 @@ from temporalio.testing import ActivityEnvironment
 from localization.activities.assemble_audio import measure_loudness
 from localization.activities.review_render import ReviewRenderActivity
 from localization.contracts import (
+    Caption,
     DubbedAudio,
+    EditSpec,
     EditSpecRef,
     LocalizedScriptRef,
     ReviewVerdict,
@@ -61,10 +63,10 @@ def loudness(store: ObjectStore, tmp_path: Path) -> tuple[float, float]:
     return measured
 
 
-async def review(act: ReviewRenderActivity, audio_key: str = TRACK_KEY):  # noqa: ANN201
+async def review(act: ReviewRenderActivity, audio_key: str = TRACK_KEY, spec=SPEC):  # noqa: ANN201
     return await ActivityEnvironment().run(
         act.review_before_render,
-        SPEC,
+        spec,
         LocalizedScriptRef(script_key=SCRIPT_KEY, version=3),
         DubbedAudio(
             audio_key=audio_key,
@@ -113,6 +115,28 @@ async def test_the_same_checks_run_as_on_a_render(
     assert verdict is not None
     (issue,) = verdict.issues
     assert (issue.stage, issue.segment_id) == ("dub", 1)
+
+
+async def test_the_voice_captions_are_not_judged_when_the_subtitle_is_a_track_of_its_own(
+    store: ObjectStore, loudness: tuple[float, float]
+) -> None:
+    """A caption wider than its box is a layout problem of the voice's captions; a run whose
+    subtitle is its own track does not draw them, so they say nothing about the video."""
+    edit = EditSpec.model_validate_json(store.get_bytes(SPEC_KEY, produced_by="t"))
+    wide = Caption(
+        segment_id=1, start_ms=0, end_ms=1000, text="Siêuphẩmkhôngthểnàođượcchiasẻ", font_px=60
+    )
+    store.put_bytes(
+        SPEC_KEY, edit.model_copy(update={"captions": (wide,)}).model_dump_json().encode()
+    )
+    as_before = await review(activity(store, FakeJev(), loudness[0]))
+    assert as_before is not None
+    (issue,) = as_before.issues
+    assert (issue.stage, issue.segment_id) == ("captions", 1)
+    own_track = await review(
+        activity(store, FakeJev(), loudness[0]), spec=SPEC.model_copy(update={"sub_track": True})
+    )
+    assert own_track is not None and own_track.issues == () and own_track.passed is True
 
 
 async def test_a_dubbed_track_that_is_gone_is_a_lost_artifact(

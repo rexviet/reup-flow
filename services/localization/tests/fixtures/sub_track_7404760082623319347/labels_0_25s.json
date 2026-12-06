@@ -1,0 +1,86 @@
+{
+  "_description": "Hand-labelled burned-in subtitle lines of video 7404760082623319347, 0-25 s. Read by eye from the subtitle band cropped every 100 ms (ffmpeg fps=10; band x=72 y=1316 w=908 h=96 of the 1080x1920 frame). start_ms is the first frame the line shows in, end_ms the first frame after its last one (so the precision is 100 ms). end_ms is null for the last line, which runs past the end of the labelled range. The source-evidence file of this video misses the first line and has only sampling times, so it is not a ground truth for timing.",
+  "video": "7404760082623319347",
+  "labelled_until_ms": 25000,
+  "frame_interval_ms": 100,
+  "lines": [
+    {
+      "id": 0,
+      "start_ms": 300,
+      "end_ms": 1100,
+      "text_zh": "真没想到"
+    },
+    {
+      "id": 1,
+      "start_ms": 1100,
+      "end_ms": 3800,
+      "text_zh": "我家孩子最爱吃的港式叉烧肉"
+    },
+    {
+      "id": 2,
+      "start_ms": 3800,
+      "end_ms": 5300,
+      "text_zh": "原来在家也能做"
+    },
+    {
+      "id": 3,
+      "start_ms": 5300,
+      "end_ms": 6800,
+      "text_zh": "不用加一滴水"
+    },
+    {
+      "id": 4,
+      "start_ms": 6800,
+      "end_ms": 9700,
+      "text_zh": "就能做出香甜鲜嫩多汁的叉烧肉"
+    },
+    {
+      "id": 5,
+      "start_ms": 9900,
+      "end_ms": 11800,
+      "text_zh": "这个做法也非常的简单"
+    },
+    {
+      "id": 6,
+      "start_ms": 11800,
+      "end_ms": 14700,
+      "text_zh": "只要家里有个电饭煲就能轻松搞定"
+    },
+    {
+      "id": 7,
+      "start_ms": 14700,
+      "end_ms": 16300,
+      "text_zh": "而且自己做的安心"
+    },
+    {
+      "id": 8,
+      "start_ms": 16300,
+      "end_ms": 18300,
+      "text_zh": "孩子吃了也更加的放心"
+    },
+    {
+      "id": 9,
+      "start_ms": 18300,
+      "end_ms": 20200,
+      "text_zh": "一起来看看我是怎么做的吧"
+    },
+    {
+      "id": 10,
+      "start_ms": 20300,
+      "end_ms": 22900,
+      "text_zh": "今天去市场买了两斤这种梅花肉"
+    },
+    {
+      "id": 11,
+      "start_ms": 22900,
+      "end_ms": 24300,
+      "text_zh": "花了我50块钱"
+    },
+    {
+      "id": 12,
+      "start_ms": 24300,
+      "end_ms": null,
+      "text_zh": "不知道你们那里多少钱一斤呢"
+    }
+  ]
+}

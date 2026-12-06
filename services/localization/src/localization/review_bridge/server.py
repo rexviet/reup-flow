@@ -19,7 +19,7 @@ from starlette.routing import Route
 from localization.review_bridge.auth import Auth, Unauthorized
 from localization.review_bridge.models import RevoiceCue, SaveAndRevoice, SaveCue
 from localization.review_bridge.repository import Conflict, Repository
-from localization.review_bridge.service import QueueFull, Service
+from localization.review_bridge.service import QueueFull, Service, SubEditRefused
 from localization.review_bridge.settings import BridgeSettings
 from localization.storage.object_store import ArtifactMissingError
 from localization.temporal.client import connect
@@ -254,6 +254,8 @@ addEventListener('resize',fitPreview);fitPreview();
         return FileResponse(path, media_type=mimetypes.guess_type(name)[0])
 
     async def error(request, exc):
+        if isinstance(exc, SubEditRefused):
+            return JSONResponse({"error": str(exc)}, status_code=422)
         if isinstance(exc, QueueFull):
             return JSONResponse({"error": str(exc)}, status_code=429)
         if isinstance(exc, Conflict):

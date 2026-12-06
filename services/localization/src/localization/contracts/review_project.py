@@ -6,15 +6,19 @@ from pydantic import Field, model_validator
 
 from localization.contracts.base import Contract
 from localization.contracts.collection import (
+    BgmVolumePct,
+    CaptionSizePct,
     CoverHeightPct,
     CoverOffsetPct,
     CoverWidthPct,
     HexColor,
     MusicOffsetDb,
     OpacityPct,
+    OriginalVoicePct,
 )
 from localization.contracts.geometry import BBox, NonNegativeInt, PositiveInt, Watermark
 from localization.contracts.ids import AwemeId, Sha256, SourceKey, StorageKey
+from localization.contracts.source_subtitles import SubtitleStatus, check_subtitle_line
 from localization.contracts.voice import VoiceRef
 
 RevisionId = Annotated[str, Field(pattern=r"^[0-9a-f]{32}$")]
@@ -31,11 +35,14 @@ class SourceSnapshot(Contract):
 class MixLevels(Contract):
     """What a full mix measured, so a remix of the same project can reuse it instead of
     measuring the whole track again: the music's balance against the voice (dB, before
-    the collection's offset) and the gain that brought the mix to the target loudness
-    (None when the mix was silent)."""
+    the collection's offset), the gain that brought the mix to the target loudness
+    (None when the mix was silent) and the gain that makes the whole original vocals as
+    loud as the dubbed voice (None when either is silent, and in levels measured before
+    it: their remix lays the vocals under the dub at the worker's raw fraction)."""
 
     music_balance_db: float
     loudness_gain_db: float | None
+    vocals_match_db: float | None = None
 
 
 class ReviewAsset(Contract):
@@ -68,6 +75,26 @@ class ReviewCue(Contract):
             raise ValueError("unresolved cue must be empty")
         if self.status != "translated" and (self.reason is None or not self.reason.strip()):
             raise ValueError("inferred/unresolved cue needs a reason")
+        return self
+
+
+class ReviewSubCue(Contract):
+    """One line of the subtitle track: what the source shows on screen and its Vietnamese
+    translation. Separate from the voice cues, which carry what is spoken."""
+
+    id: NonNegativeInt
+    start_ms: NonNegativeInt
+    end_ms: NonNegativeInt
+    text_zh: Annotated[str, Field(max_length=500)]
+    text_vi: Annotated[str, Field(max_length=1000)]
+    status: SubtitleStatus
+    reason: Annotated[str, Field(min_length=1, max_length=500)] | None = None
+
+    @model_validator(mode="after")
+    def _rules(self) -> "ReviewSubCue":
+        if self.end_ms < self.start_ms:
+            raise ValueError("cue ends before it starts")
+        check_subtitle_line(self.status, self.text_vi, self.reason)
         return self
 
 
@@ -104,6 +131,11 @@ class ReviewProjectManifest(Contract):
     html: ReviewAsset
     srt: ReviewAsset
     cues: tuple[ReviewCue, ...]
+    # `voice`: the captions are the voice cues' text (every project written before the sub
+    # track, and the only mode that carries no `sub_cues`). `source_sub`: the captions are
+    # `sub_cues`, a track of its own; it is empty when the video has no burned-in subtitle.
+    caption_mode: Literal["voice", "source_sub"] = "voice"
+    sub_cues: tuple[ReviewSubCue, ...] = ()
     source_region: BBox | None
     source_cues: tuple[tuple[NonNegativeInt, NonNegativeInt], ...]
     # Source watermarks every revision blurs, the sha256 of the collection images they
@@ -120,12 +152,17 @@ class ReviewProjectManifest(Contract):
     # Both set or both unset: a project resolves the worker's defaults when it is built.
     cover_color: HexColor | None = None
     cover_opacity_pct: OpacityPct | None = None
+    # The music offset of a project from before `bgm_volume_pct`, which wins when set.
     bgm_offset_db: MusicOffsetDb | None = None
+    bgm_volume_pct: BgmVolumePct | None = None
+    # Unset: the worker's share of the original voice under the dub.
+    original_voice_pct: OriginalVoicePct | None = None
     # Where the cover box goes; unset, it is the box found from the source subtitles. A
     # cover relayout makes a new revision with the collection's current values.
     cover_offset_pct: CoverOffsetPct | None = None
     cover_width_pct: CoverWidthPct | None = None
     cover_height_pct: CoverHeightPct | None = None
+    caption_size_pct: CaptionSizePct | None = None
 
     @model_validator(mode="after")
     def _closed_dependencies(self) -> "ReviewProjectManifest":
@@ -182,6 +219,10 @@ class ReviewProjectManifest(Contract):
             raise ValueError("video differs from captured source")
         if len({c.id for c in self.cues}) != len(self.cues):
             raise ValueError("duplicate cue ID")
+        if self.caption_mode == "voice" and self.sub_cues:
+            raise ValueError("a voice project carries no sub cues")
+        if len({c.id for c in self.sub_cues}) != len(self.sub_cues):
+            raise ValueError("duplicate sub cue ids")
         if (self.cover_color is None) != (self.cover_opacity_pct is None):
             raise ValueError("cover colour and opacity are set together")
         return self
@@ -205,3 +246,11 @@ class ReviewHead(Contract):
 
 class ProjectRef(Contract):
     project_key: StorageKey
+
+
+class SubProjectRef(ProjectRef):
+    """The project of a run with a subtitle track, and what in that track needs a person: the
+    workflow turns each of these into a reason, so the run is handed over as needing review
+    instead of being refused at publication."""
+
+    sub_flags: tuple[Annotated[str, Field(max_length=500)], ...] = ()

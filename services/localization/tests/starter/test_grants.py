@@ -124,11 +124,11 @@ def test_the_worker_reads_a_videos_collection_and_its_settings(
 ) -> None:
     collections_db.execute("SET ROLE localization")
     row = collections_db.execute(
-        "SELECT v.mix_episode, c.name, c.save_subdir, c.bgm_offset_db, c.caption_text_color, "
-        "c.cover_color, c.cover_opacity_pct FROM videos v JOIN collections c "
+        "SELECT v.mix_episode, c.name, c.save_subdir, c.bgm_volume_pct, c.original_voice_pct, "
+        "c.caption_text_color, c.cover_color, c.cover_opacity_pct FROM videos v JOIN collections c "
         "ON c.id = v.collection_id WHERE v.aweme_id = '1'"
     ).fetchone()
-    assert row == (3, "Kênh", "Drama", None, None, None, None)
+    assert row == (3, "Kênh", "Drama", None, None, None, None, None)
 
 
 def test_the_worker_claims_and_settles_a_folder_export(

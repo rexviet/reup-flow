@@ -77,6 +77,7 @@ Không cần thêm biến môi trường. Vbee và provider `openai_compat` gi�
 Cách này áp dụng cho các bước STT chạy mới, không tự dựng lại output đã hoàn tất.
 Input `review_project` đã có Localizer theo ngữ cảnh; xem [runbook review](docs/hyperframes-review.md).
 STT vẫn có thể sai và bản dịch cần được kiểm tra.
+Sub Việt có thể đi đường riêng, đọc từ sub gốc trên hình (`LOCALIZATION_SUB_TRACK`, mặc định tắt; chỉ triển khai tiến lên): xem [runbook review](docs/hyperframes-review.md#track-sub-riêng-localization_sub_track).
 
 Chạy A/B với runtime đã vá, dùng thư mục kết quả mới:
 

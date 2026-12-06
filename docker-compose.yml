@@ -491,6 +491,8 @@ services:
       # VoiceStudio), and names the voice by a marker: the voice id never enters a history.
       LOCALIZATION_PIPELINE: ${LOCALIZATION_PIPELINE:-voicestudio}
       LOCALIZATION_DELIVERY_MODE: ${LOCALIZATION_DELIVERY_MODE:-legacy_render}
+      # Reads the burned-in subtitle as a track of its own (review delivery only); off by default.
+      LOCALIZATION_SUB_TRACK: ${LOCALIZATION_SUB_TRACK:-false}
       VBEE_APP_ID: ${VBEE_APP_ID:-}
       VBEE_API_TOKEN: ${VBEE_API_TOKEN:-}
       VBEE_VOICE_ID: ${VBEE_VOICE_ID:-}
@@ -522,6 +524,7 @@ services:
       OPENROUTER_BASE_URL: ${OPENROUTER_BASE_URL:-https://openrouter.ai/api/v1}
       OPENROUTER_API_KEY: ${OPENROUTER_API_KEY:-}
       LOCALIZER_MODEL: ${LOCALIZER_MODEL:-}
+      SUBTITLE_TRANSLATOR_MODEL: ${SUBTITLE_TRANSLATOR_MODEL:-}
       DUBBER_MODEL: ${DUBBER_MODEL:-}
       LOCALIZER_MODE: ${LOCALIZER_MODE:-single}
       DUBBER_MODE: ${DUBBER_MODE:-single}
@@ -576,6 +579,7 @@ services:
       VOICE_CHECK_CONCURRENCY: ${VOICE_CHECK_CONCURRENCY:-2}
       LOUDNESS_LUFS: ${LOUDNESS_LUFS:--14}
       TRUE_PEAK_DBTP: ${TRUE_PEAK_DBTP:--1.5}
+      # Share of the dub's loudness the original voice sits at under it (see .env.example).
       ORIGINAL_VOICE_GAIN: ${ORIGINAL_VOICE_GAIN:-0.25}
       # The Jev review measures captions with the font the render draws with.
       CAPTION_FONT_PATH: ${CAPTION_FONT_PATH:-/assets/fonts/BeVietnamPro-SemiBold.ttf}
@@ -609,6 +613,7 @@ services:
       RENDER_CONCURRENCY: ${RENDER_CONCURRENCY:-1}
       LOUDNESS_LUFS: ${LOUDNESS_LUFS:--14}
       TRUE_PEAK_DBTP: ${TRUE_PEAK_DBTP:--1.5}
+      # Share of the dub's loudness the original voice sits at under it (see .env.example).
       ORIGINAL_VOICE_GAIN: ${ORIGINAL_VOICE_GAIN:-0.25}
       # Captions are measured (layout) and drawn (render) with this one font file.
       CAPTION_FONT_PATH: ${CAPTION_FONT_PATH:-/assets/fonts/BeVietnamPro-SemiBold.ttf}

@@ -13,10 +13,14 @@ from localization.contracts import (
     IngestResult,
     LocalizedScript,
     LocalizedSegment,
+    SourceSubtitlesRef,
     SubtitleCue,
     SubtitleDocument,
+    SubtitleScriptRef,
     SubtitleTrack,
+    SubTrack,
 )
+from localization.contracts.source_subtitles import SourceSubtitleTrack, SubtitleScript
 from localization.storage.object_store import work_key_for
 from tests.support.inputs import make_input
 
@@ -123,4 +127,40 @@ def project_inputs(
     )
     return builder, spec, dub, ingest, SubtitleTrack(
         subtitle_key=subs_key, region=subs.region, watermarks=subs.watermarks
+    )
+
+
+SUB_TRACK_FIXTURES = Path(__file__).parent.parent / "fixtures/sub_track_7404760082623319347"
+
+
+def real_sub_track() -> tuple[SourceSubtitleTrack, SubtitleScript]:
+    """The 64 lines the reader found in video 7404760082623319347 (generation 3) and their
+    Vietnamese translation: 61 translated, 3 removed because they carry a contact."""
+    return (
+        SourceSubtitleTrack.model_validate_json(
+            (SUB_TRACK_FIXTURES / "source_subtitles_g3.json").read_bytes()
+        ),
+        SubtitleScript.model_validate_json(
+            (SUB_TRACK_FIXTURES / "subtitle_script_g3.json").read_bytes()
+        ),
+    )
+
+
+def put_sub_track(store, spec, subtitles, *, lines=1, vi=None) -> SubTrack:
+    """The first `lines` real lines of the video, stored under the run as the reader and the
+    translator store them, as the track the project is built on. `vi` replaces the Vietnamese
+    of the lines it names (id -> script line)."""
+    track, script = real_sub_track()
+    track = track.model_copy(
+        update={"subtitle_key": subtitles.subtitle_key, "lines": track.lines[:lines]}
+    )
+    answers = {line.id: line for line in script.lines[:lines]} | dict(vi or {})
+    script = SubtitleScript(lines=tuple(answers[line.id] for line in track.lines))
+    source_key = work_key_for(spec, 0, "source-subtitles.json")
+    script_key = work_key_for(spec, 0, "subtitle-script.v1.json")
+    store.put_bytes(source_key, track.model_dump_json().encode())
+    store.put_bytes(script_key, script.model_dump_json().encode())
+    return SubTrack(
+        source=SourceSubtitlesRef(key=source_key, line_count=len(track.lines)),
+        script=SubtitleScriptRef(key=script_key, version=1),
     )

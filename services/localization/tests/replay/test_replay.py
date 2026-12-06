@@ -18,7 +18,7 @@ from temporalio.worker import Replayer
 from temporalio.workflow import NondeterminismError
 
 from localization.temporal.client import guarded_data_converter
-from localization.workflows.video_localization import VideoLocalizationWorkflow
+from localization.workflows.video_localization import SUB_TRACK_PATCH, VideoLocalizationWorkflow
 from tests.replay.ungated_ad_gate_flow import UngatedAdGateWorkflow
 from tests.replay.ungated_batches_flow import UngatedBatchesWorkflow
 from tests.replay.ungated_review_first_flow import UngatedReviewFirstWorkflow
@@ -154,6 +154,35 @@ def test_the_histories_recorded_with_the_localizer_stage_have_it() -> None:
         assert "localize-script" in _patches(path), path.name
         assert "agent__localizer__model_request" in text, path.name
         assert "assemble_script" in text, path.name
+
+
+# Runs taken from the Temporal server as they ran, not recorded from stand-ins. They already
+# carry every marker the workflow has put in a run, so they are not part of `HISTORIES`, whose
+# families are told apart by which markers they lack.
+REAL_RUNS = Path(__file__).parent / "real_runs"
+PROJECT_RUN = REAL_RUNS / "real-run-delivers-the-voice-project.json"
+
+
+def test_the_real_project_run_is_from_before_the_subtitle_track() -> None:
+    """A review project delivered by a real run (video 7404760082623319347, generation 3). It
+    carries the project build of the voice and none of the subtitle track's steps, so it
+    proves a run in flight when the track shipped still replays down the path it was
+    recorded on."""
+    text = PROJECT_RUN.read_text()
+    assert "durable-review-project" in _patches(PROJECT_RUN)
+    assert SUB_TRACK_PATCH not in _patches(PROJECT_RUN)
+    assert '"build_review_project"' in text and "capture_review_source" in text
+    for step in ("read_source_subtitles", "translate_subtitles", "build_review_project_v2"):
+        assert step not in text, step
+
+
+async def test_the_real_project_run_still_replays() -> None:
+    await _replayer(VideoLocalizationWorkflow).replay_workflow(_history(PROJECT_RUN))
+
+
+async def test_control_a_reordered_workflow_fails_to_replay_the_real_project_run() -> None:
+    with pytest.raises(NondeterminismError):
+        await _replayer(ReorderedWorkflow).replay_workflow(_history(PROJECT_RUN))
 
 
 @pytest.mark.parametrize("path", HISTORIES, ids=lambda p: f"{p.parent.name}/{p.stem}")

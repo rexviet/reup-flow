@@ -3,8 +3,13 @@ let csrf = '',
   project,
   busy = false;
 const edits = new Map();
+const subEdits = new Map();
 const notice = document.querySelector('#notice');
 const cues = document.querySelector('#cues');
+const subs = document.querySelector('#subs');
+const subsSection = document.querySelector('#subs-section');
+const saveSubsButton = document.querySelector('#save-subs');
+const voiceHeading = document.querySelector('#voice-heading');
 const preview = document.querySelector('#preview');
 const batchButton = document.querySelector('#batch');
 const batchHint = document.querySelector('#batch-hint');
@@ -72,34 +77,105 @@ function changedEdits() {
   }
   return changed;
 }
+const sourceSub = () => project && project.caption_mode === 'source_sub';
+// The subtitle lines the reviewer changed (a source_sub project only).
+function changedSubEdits() {
+  if (!sourceSub()) return [];
+  const changed = [];
+  for (const [id, values] of subEdits) {
+    const line = project.sub_cues.find((c) => c.id === id);
+    if (
+      line &&
+      (values.text.trim() !== line.text_vi ||
+        values.start_ms !== line.start_ms ||
+        values.end_ms !== line.end_ms)
+    )
+      changed.push({ subId: id, ...values });
+  }
+  return changed;
+}
 function updateBatch() {
-  const count = changedEdits().length;
+  const voiceCount = changedEdits().length;
+  const subCount = changedSubEdits().length;
+  const count = voiceCount + subCount;
   const pending = project && localStorage.getItem(jobKey());
-  batchButton.textContent = count
-    ? `Lưu & tạo lại giọng (${count} câu đã sửa)`
-    : 'Lưu & tạo lại giọng';
+  saveSubsButton.textContent = subCount
+    ? `Lưu phụ đề (${subCount} dòng đã sửa)`
+    : 'Lưu phụ đề';
+  saveSubsButton.disabled = busy || !subCount || Boolean(pending);
+  if (sourceSub() && subCount && !voiceCount) {
+    batchButton.textContent = `Lưu phụ đề (${subCount} dòng đã sửa)`;
+    batchHint.textContent =
+      'Chỉ phụ đề được lưu. Không có câu nào cần tạo lại giọng.';
+  } else {
+    batchButton.textContent = count
+      ? `Lưu & tạo lại giọng (${count} ${sourceSub() ? 'mục' : 'câu'} đã sửa)`
+      : 'Lưu & tạo lại giọng';
+    batchHint.textContent = count
+      ? sourceSub()
+        ? 'Phụ đề và lời đọc đã sửa được lưu cùng lúc; chỉ lời đọc đã sửa được tạo lại giọng.'
+        : 'Chỉ những câu đã sửa được lưu và tạo lại giọng.'
+      : sourceSub()
+        ? 'Sửa phụ đề hoặc lời đọc bên phải, rồi bấm một lần cho tất cả.'
+        : 'Sửa phụ đề bên phải, rồi bấm một lần cho tất cả.';
+  }
   batchButton.disabled = busy || !count || Boolean(pending);
-  batchHint.textContent = pending
-    ? 'Đang có yêu cầu tạo giọng. Chờ kết quả rồi bấm tiếp.'
-    : count
-      ? 'Chỉ những câu đã sửa được lưu và tạo lại giọng.'
-      : 'Sửa phụ đề bên phải, rồi bấm một lần cho tất cả.';
+  if (pending)
+    batchHint.textContent = 'Đang có yêu cầu tạo giọng. Chờ kết quả rồi bấm tiếp.';
   for (const article of cues.querySelectorAll('.cue'))
     article.classList.toggle(
       'edited',
       changedEdits().some((e) => `cue-${e.cueId}` === article.dataset.cue),
     );
+  for (const article of subs.querySelectorAll('.cue'))
+    article.classList.toggle(
+      'edited',
+      changedSubEdits().some((e) => `sub-${e.subId}` === article.dataset.sub),
+    );
 }
 function jobKey() {
   return `review-job:${project.aweme_id}:g${project.generation}`;
+}
+function draftKey() {
+  return `review-draft:${project.aweme_id}:g${project.generation}`;
+}
+// Unsaved edits survive a lost session, a reload or a closed tab.
+function persistDrafts() {
+  if (!project) return;
+  if (!edits.size && !subEdits.size) localStorage.removeItem(draftKey());
+  else
+    localStorage.setItem(
+      draftKey(),
+      JSON.stringify({ edits: [...edits], subEdits: [...subEdits] }),
+    );
+}
+function restoreDrafts() {
+  if (edits.size || subEdits.size) return;
+  try {
+    const saved = JSON.parse(localStorage.getItem(draftKey()) || 'null');
+    for (const [id, v] of saved?.edits || []) edits.set(id, v);
+    for (const [id, v] of saved?.subEdits || []) subEdits.set(id, v);
+  } catch {
+    localStorage.removeItem(draftKey());
+  }
 }
 function render() {
   if (!project) return;
   document.querySelector('#identity').textContent =
     `${project.aweme_id} · Lượt ${project.generation}`;
+  renderSubs();
   cues.replaceChildren();
+  const split = sourceSub();
+  voiceHeading.textContent = split ? 'Giọng đọc' : 'Phụ đề & giọng đọc';
   if (!project.cues.length)
-    cues.append(element('p', 'Không có câu phụ đề trong project này.'));
+    cues.append(
+      element(
+        'p',
+        split
+          ? 'Không có câu giọng đọc trong project này.'
+          : 'Không có câu phụ đề trong project này.',
+      ),
+    );
   for (const cue of project.cues) {
     const article = element('article', undefined, 'cue');
     article.dataset.cue = `cue-${cue.id}`;
@@ -117,7 +193,12 @@ function render() {
       start_ms: cue.start_ms,
       end_ms: cue.end_ms,
     };
-    const text = field(article, 'Nội dung phụ đề', values.text, 'textarea');
+    const text = field(
+      article,
+      split ? 'Lời đọc' : 'Nội dung phụ đề',
+      values.text,
+      'textarea',
+    );
     text.maxLength = 4000;
     const timing = element('div', undefined, 'timing');
     article.append(timing);
@@ -130,7 +211,8 @@ function render() {
           start_ms: Number(start.value),
           end_ms: Number(end.value),
         });
-        save.textContent = 'Lưu phụ đề *';
+        save.textContent = split ? 'Lưu lời đọc *' : 'Lưu phụ đề *';
+        persistDrafts();
         updateBatch();
       });
     article.append(
@@ -142,7 +224,11 @@ function render() {
     );
     if (cue.reason) article.append(element('p', cue.reason, 'reason'));
     const actions = element('div', undefined, 'actions');
-    const save = element('button', 'Lưu phụ đề', 'primary');
+    const save = element(
+      'button',
+      split ? 'Lưu lời đọc' : 'Lưu phụ đề',
+      'primary',
+    );
     // A cue saved blank that still plays a clip offers to drop that voice from the mix.
     const removing = !cue.text_vi.trim();
     const voice = element('button', removing ? 'Xoá giọng' : 'Tạo lại giọng');
@@ -163,11 +249,13 @@ function render() {
           body: JSON.stringify(command),
         });
         edits.delete(cue.id);
+        persistDrafts();
         preview.src = `/preview?revision=${project.revision}`;
+        const saved = split ? 'lời đọc' : 'phụ đề';
         message(
           project.cues.find((c) => c.id === cue.id)?.text_vi.trim()
-            ? 'Đã lưu phụ đề. Giọng cũ được giữ cho tới khi tạo lại giọng.'
-            : 'Đã lưu phụ đề trống. Giọng cũ vẫn phát cho tới khi bấm "Xoá giọng".',
+            ? `Đã lưu ${saved}. Giọng cũ được giữ cho tới khi tạo lại giọng.`
+            : `Đã lưu ${saved} trống. Giọng cũ vẫn phát cho tới khi bấm "Xoá giọng".`,
         );
       }),
     );
@@ -176,8 +264,8 @@ function render() {
         if (edits.has(cue.id))
           throw new Error(
             removing
-              ? 'Lưu phụ đề trống của câu này trước khi xoá giọng.'
-              : 'Lưu phụ đề của câu này trước khi tạo lại giọng.',
+              ? `Lưu ${split ? 'lời đọc' : 'phụ đề'} trống của câu này trước khi xoá giọng.`
+              : `Lưu ${split ? 'lời đọc' : 'phụ đề'} của câu này trước khi tạo lại giọng.`,
           );
         if (localStorage.getItem(jobKey()))
           throw new Error(
@@ -199,11 +287,75 @@ function render() {
   }
   updateBatch();
 }
+function renderSubs() {
+  subsSection.hidden = !sourceSub();
+  subs.replaceChildren();
+  if (!sourceSub()) return;
+  if (!project.sub_cues.length) {
+    subs.append(
+      element(
+        'p',
+        'Video này không có phụ đề gốc nên không có phụ đề Việt.',
+      ),
+    );
+    return;
+  }
+  const flagged = project.sub_cues.filter((c) => c.status !== 'translated');
+  if (flagged.length)
+    subs.append(
+      element(
+        'p',
+        `${flagged.length} dòng cần xem lại. Chưa thể chuyển sang bước tiếp cho tới khi sửa xong.`,
+        'reason flagged',
+      ),
+    );
+  for (const line of project.sub_cues) {
+    const article = element('article', undefined, 'cue');
+    article.dataset.sub = `sub-${line.id}`;
+    const title = element('h3', `Dòng #${line.id} `);
+    title.append(
+      element(
+        'span',
+        line.status === 'translated' ? '· Đã dịch' : '· Cần xem lại',
+        line.status === 'translated' ? 'state' : 'state mismatch',
+      ),
+    );
+    article.append(title);
+    article.append(element('p', `Sub gốc: ${line.text_zh || '(trống)'}`, 'spoken'));
+    const values = subEdits.get(line.id) || {
+      text: line.text_vi,
+      start_ms: line.start_ms,
+      end_ms: line.end_ms,
+    };
+    const text = field(article, 'Phụ đề Việt', values.text, 'textarea');
+    text.maxLength = 1000;
+    const timing = element('div', undefined, 'timing');
+    article.append(timing);
+    const start = field(timing, 'Bắt đầu (ms)', values.start_ms, 'number');
+    const end = field(timing, 'Kết thúc (ms)', values.end_ms, 'number');
+    for (const input of [text, start, end])
+      input.addEventListener('input', () => {
+        subEdits.set(line.id, {
+          text: text.value,
+          start_ms: Number(start.value),
+          end_ms: Number(end.value),
+        });
+        persistDrafts();
+        updateBatch();
+      });
+    if (line.reason)
+      article.append(
+        element('p', `Cần xem lại: ${line.reason}`, 'reason flagged'),
+      );
+    subs.append(article);
+  }
+}
 async function action(callback) {
   if (busy) return;
   busy = true;
   for (const button of cues.querySelectorAll('button')) button.disabled = true;
   batchButton.disabled = true;
+  saveSubsButton.disabled = true;
   try {
     await callback();
   } catch (error) {
@@ -215,6 +367,7 @@ async function action(callback) {
 }
 async function load() {
   project = await api('/api/project');
+  restoreDrafts();
   render();
   preview.src = `/preview?revision=${project.revision}`;
   const pending = localStorage.getItem(jobKey());
@@ -289,60 +442,82 @@ function watch(requestId, label) {
   }
   jobs.set(requestId, setTimeout(poll, 1000));
 }
-batchButton.addEventListener('click', () =>
-  action(async () => {
-    if (localStorage.getItem(jobKey()))
-      throw new Error(
-        'Đang có yêu cầu tạo giọng. Chờ kết quả rồi bấm tiếp.',
-      );
-    const changed = changedEdits();
-    if (!changed.length) return;
-    const wrong = changed.find(
-      (e) => !(e.start_ms >= 0 && e.end_ms > e.start_ms),
+// Saves the changed voice cues and subtitle lines as one revision; only voice cues whose
+// voice no longer matches are then revoiced, and only those keep a job to follow.
+async function commit(voiceChanges, subChanges) {
+  if (localStorage.getItem(jobKey()))
+    throw new Error('Đang có yêu cầu tạo giọng. Chờ kết quả rồi bấm tiếp.');
+  if (!voiceChanges.length && !subChanges.length) return;
+  const wrong = voiceChanges.find(
+    (e) => !(e.start_ms >= 0 && e.end_ms > e.start_ms),
+  );
+  if (wrong)
+    throw new Error(
+      `Câu #${wrong.cueId}: thời gian bắt đầu phải nhỏ hơn kết thúc.`,
     );
-    if (wrong)
-      throw new Error(
-        `Câu #${wrong.cueId}: thời gian bắt đầu phải nhỏ hơn kết thúc.`,
-      );
-    const requestId = crypto.randomUUID();
-    const label = `${changed.length} câu đã sửa`;
-    // Kept before dispatch, so a lost response is still followed after a reload.
+  const wrongSub = subChanges.find(
+    (e) => !(e.start_ms >= 0 && e.end_ms > e.start_ms),
+  );
+  if (wrongSub)
+    throw new Error(
+      `Dòng phụ đề #${wrongSub.subId}: thời gian bắt đầu phải nhỏ hơn kết thúc.`,
+    );
+  const requestId = crypto.randomUUID();
+  const label = `${voiceChanges.length} câu đã sửa`;
+  // Kept before dispatch, so a lost response is still followed after a reload.
+  if (voiceChanges.length)
     localStorage.setItem(
       jobKey(),
       JSON.stringify({ batch: true, requestId, label }),
     );
-    let result;
-    try {
-      result = await api('/api/revoice-batch', {
-        method: 'POST',
-        body: JSON.stringify({
-          requestId,
-          expectedRevision: project.revision,
-          headETag: project.headETag,
-          edits: changed,
-        }),
-      });
-    } catch (error) {
-      if ([409, 413, 422].includes(error.status))
-        localStorage.removeItem(jobKey());
-      throw error;
-    }
-    for (const edit of changed) edits.delete(edit.cueId);
-    project = result.project;
-    preview.src = `/preview?revision=${project.revision}`;
-    if (result.status !== 'accepted') {
+  let result;
+  try {
+    result = await api('/api/revoice-batch', {
+      method: 'POST',
+      body: JSON.stringify({
+        requestId,
+        expectedRevision: project.revision,
+        headETag: project.headETag,
+        edits: voiceChanges,
+        subEdits: subChanges,
+      }),
+    });
+  } catch (error) {
+    if ([409, 413, 422].includes(error.status))
       localStorage.removeItem(jobKey());
-      message(
-        `Đã lưu ${changed.length} câu. Không câu nào cần tạo lại giọng.`,
-      );
-      return;
-    }
-    watch(requestId, `${result.cueIds.length} câu đã sửa`);
-  }),
+    throw error;
+  }
+  for (const edit of voiceChanges) edits.delete(edit.cueId);
+  for (const edit of subChanges) subEdits.delete(edit.subId);
+  persistDrafts();
+  project = result.project;
+  preview.src = `/preview?revision=${project.revision}`;
+  const saved = [
+    voiceChanges.length && `${voiceChanges.length} câu`,
+    subChanges.length && `${subChanges.length} dòng phụ đề`,
+  ]
+    .filter(Boolean)
+    .join(' và ');
+  if (result.status !== 'accepted') {
+    localStorage.removeItem(jobKey());
+    message(
+      voiceChanges.length
+        ? `Đã lưu ${saved}. Không câu nào cần tạo lại giọng.`
+        : `Đã lưu ${saved}. Giọng không đổi.`,
+    );
+    return;
+  }
+  watch(requestId, `${result.cueIds.length} câu đã sửa`);
+}
+batchButton.addEventListener('click', () =>
+  action(() => commit(changedEdits(), changedSubEdits())),
+);
+saveSubsButton.addEventListener('click', () =>
+  action(() => commit([], changedSubEdits())),
 );
 document.querySelector('#reload').addEventListener('click', () => action(load));
 window.addEventListener('beforeunload', (event) => {
-  if (edits.size) {
+  if (edits.size || subEdits.size) {
     event.preventDefault();
     event.returnValue = '';
   }

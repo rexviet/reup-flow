@@ -9,12 +9,9 @@ around it. The result is a new transcript document beside the first; the first i
 """
 
 import asyncio
-import difflib
 import hashlib
 import json
-import re
 import tempfile
-import unicodedata
 from collections.abc import Sequence
 from pathlib import Path
 
@@ -44,6 +41,7 @@ from localization.storage.object_store import (
     source_video_key,
     work_key_for,
 )
+from localization.text.subtitle_lines import repeats
 
 PROMPT_VERSION = "subtitle-speech-1"
 # A stretch shorter than this between two spoken lines is the pause between them, during
@@ -57,8 +55,6 @@ DOCUMENT_NAME = "transcript.subtitles.json"
 # A reading this alike to a spoken neighbour's text (ASR and OCR of one line differ by a
 # character or two) is that neighbour's subtitle.
 SAME_LINE_RATIO = 0.6
-
-_NOT_TEXT = re.compile(r"[\W_]+")
 
 
 def uncovered_spans(
@@ -81,17 +77,9 @@ def uncovered_spans(
     return [(a, b) for a, b in spans if b - a >= min_ms]
 
 
-def _plain(text: str) -> str:
-    return _NOT_TEXT.sub("", unicodedata.normalize("NFKC", text)).lower()
-
-
 def _repeats(text: str, neighbours: Sequence[str]) -> bool:
     """Whether a reading is the subtitle of a spoken neighbour still (or already) shown."""
-    plain = _plain(text)
-    return any(
-        difflib.SequenceMatcher(None, plain, _plain(other)).ratio() >= SAME_LINE_RATIO
-        for other in neighbours
-    )
+    return repeats(text, neighbours, SAME_LINE_RATIO)
 
 
 def segments_from_readings(

@@ -6,6 +6,26 @@ stable cue ID. HEAD trong MinIO là bản đã commit; thư mục `data/review` 
 Lưu phụ đề không gọi TTS. Caption trống vẫn giữ hàng review và audio active cũ,
 nhưng không xuất cue SRT.
 
+Với run bật `LOCALIZATION_SUB_TRACK` (project có `caption_mode = "source_sub"`), chữ
+hiện trên video là một track riêng: mỗi dòng sub gốc đọc từ hình (OCR) cho đúng một dòng sub
+Việt (`sub_cues`), hiện đúng lúc dòng gốc hiện, tối đa 2 dòng chữ. Giọng đọc (`cues`) vẫn
+đi đường giọng và không còn quyết định chữ trên hình. Hai track độc lập: sửa chữ giọng
+không đổi sub, sửa sub không đổi giọng. Project cũ (`caption_mode = "voice"`) mở và vẽ y như trước.
+
+- Bàn duyệt có hai danh sách: **Phụ đề (theo sub gốc)** (chữ Trung gốc, chữ Việt, giờ,
+  cờ "Cần xem lại" kèm lý do) và **Giọng đọc** (cue như cũ, nhãn "Lời đọc").
+- **Lưu phụ đề** chỉ lưu sub, không gọi TTS. **Lưu & tạo lại giọng** lưu cả hai trong một
+  lệnh (một revision) và chỉ revoice khi có cue giọng đổi. Chữ sub gõ lại dài quá 2 dòng
+  thì bị từ chối, không lưu gì.
+- Dòng sub có liên hệ (số điện thoại, ID mạng xã hội, URL), lời kêu gọi theo dõi hoặc quyên
+  góp bị gỡ (`unresolved`, lý do nêu rõ); dòng dôi 2 dòng hoặc suy đoán được gắn cờ. Còn
+  dòng nào chưa `translated` thì run đi `needs_human` và cổng publish chặn `ready_for_review`.
+- Video không có sub gốc: `sub_cues` rỗng, không có caption, bàn duyệt ghi "Video này không
+  có phụ đề gốc nên không có phụ đề Việt." Khung che chữ gốc vẫn phủ suốt video (`region`
+  rỗng chỉ nghĩa là chưa định vị được dải sub), watermark giữ như cũ.
+- SRT của `source_sub` được dựng từ `sub_cues`, không từ chữ giọng. Style Studio của
+  `sub-N` sống qua lưu sub, lưu giọng, revoice và relayout.
+
 Launcher dùng [boundary preload](../scripts/studio-boundary.mjs) để bind loopback
 và kiểm exact Host/Origin trước vendor handlers, kể cả websocket upgrade. Probe
 project rỗng và project thật vẫn bắt buộc; pin không đổi. Canary đã mở/phát full
@@ -174,6 +194,9 @@ làm bốn việc mỗi vòng 5 giây, đều trên máy này:
   Dưới `REVIEW_WORKER_MIN_FREE_GB` (mặc định 5) đĩa trống thì worker không nhận việc và ghi lý
   do vào heartbeat. `FINAL_RENDER_WORKERS` (mặc định 2) là số Chrome của một render.
   `FINAL_RENDER_GPU=true` thêm `--gpu` vào lệnh render (mặc định tắt).
+  Collection có **Tốc độ render (%)** (`collections.render_speed_pct`, 50..300, trống = 100) thì
+  sau render worker dùng ffmpeg đổi tốc độ MP4 (hình, giọng giữ cao độ) và chia thời gian SRT
+  theo đó; đọc lúc render nên đổi setting chỉ cần render lại. Bàn review và Studio vẫn phát 1x.
 - **Quét review.** Mỗi 60 giây ghi `localization.review_status`: số cue, số mismatch và
   project có chỉnh sửa chưa lưu hay không. Chỉ đọc: không materialize, không ghi marker (host
   và container bridge không có khóa file chung đáng tin cậy, nên chỉ bridge ghi marker).

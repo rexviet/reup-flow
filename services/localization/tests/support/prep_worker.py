@@ -57,6 +57,7 @@ async def prep_workers(
     classifying: AdFakes | None = None,
     voicing: VoiceFakes | None = None,
     project_activities=(),
+    subtitle_activities=(),
 ) -> AsyncIterator[None]:
     """The real workflow on the `workflows` queue, fake activities on the others.
     The Localizer stage runs for real (agent, validator, durable activities) on a
@@ -70,7 +71,8 @@ async def prep_workers(
     ad check: the real activity on a stand-in Jev that finds no advertisement unless the
     test says otherwise. `voicing` is the voice check: the real activity on a stand-in
     detector that hears a voice unless the test says otherwise, over the bucket `publish`
-    copies from."""
+    copies from. `subtitle_activities` are the stand-ins for the subtitle track's two steps
+    (`read_source_subtitles` on `io`, `translate_subtitles` on `llm`)."""
     acts = fake_activities(fakes)
     (classify,) = (classifying or AdFakes()).activities()
     reviewing = reviewing or ReviewFakes()
@@ -93,6 +95,12 @@ async def prep_workers(
         )
     ]
     context = AgentContextActivities(localizing.mode, dubbing.mode)
+    reading = [
+        a
+        for a in subtitle_activities
+        if a.__temporal_activity_definition.name == "read_source_subtitles"  # type: ignore[attr-defined]
+    ]
+    translating = [a for a in subtitle_activities if a not in reading]
 
     @activity.defn(name="localizer_source_evidence")
     async def source_evidence(deps: LocalizerDeps) -> SourceEvidenceDocument:
@@ -124,6 +132,7 @@ async def prep_workers(
                         "io",
                         activities=[
                             *project_activities,
+                            *reading,
                             acts["detect_subtitles"],  # type: ignore[list-item]
                             acts["complete_transcript"],  # type: ignore[list-item]
                             acts["detect_singing"],  # type: ignore[list-item]
@@ -156,6 +165,7 @@ async def prep_workers(
                             review["review_before_render"],  # type: ignore[list-item]
                             review["review_render"],  # type: ignore[list-item]
                             classify,  # type: ignore[list-item]
+                            *translating,
                         ],
                         plugins=agents,
                     ),
