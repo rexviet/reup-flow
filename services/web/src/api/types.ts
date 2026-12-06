@@ -77,6 +77,7 @@ export interface CookieStatus {
  * Vietnamese strings (attention reasons, health reasons, skip reasons) are built by the server and shown as is.
  */
 export const STAGES = [
+  'download_queued',
   'downloading',
   'download_failed',
   'held',

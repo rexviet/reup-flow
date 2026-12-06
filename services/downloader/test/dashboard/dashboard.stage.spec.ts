@@ -29,7 +29,9 @@ const ctx = (o?: readonly OpenGeneration[]) => ({ nowMs: NOW, stuckMs: 30 * MIN,
 
 describe('computeStage', () => {
   it.each([
-    ['pending', 'downloading'],
+    // A queued download is not a running one: a batch of a thousand pending videos must not
+    // read as a thousand transfers in progress.
+    ['pending', 'download_queued'],
     ['downloading', 'downloading'],
     ['failed', 'download_failed'],
     ['skipped', 'download_failed'],
