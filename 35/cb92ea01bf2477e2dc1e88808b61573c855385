@@ -1,0 +1,23 @@
+services/downloader/src/db/follow.repository.ts
+  s_2646449ddba5cb::t_81cf6936dcd587 3,7-8,24-29,31-34
+services/downloader/src/lanes/channel-follow.lane.ts
+  s_2646449ddba5cb::t_0b67d3156f3488 138
+services/downloader/test/lanes/channel-follow.lane.spec.ts
+  s_2646449ddba5cb::t_508fdd74542dc4 14,231-245
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "35cb92ea01bf2477e2dc1e88808b61573c855385",
+  "prompts": {},
+  "sessions": {
+    "s_2646449ddba5cb": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "da42d26f-799c-4b5c-a4bd-2ae662f4e3f0",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Viet Phung <vietphung@everfit.io>"
+    }
+  }
+}
