@@ -114,10 +114,7 @@ export class S3Storage implements Storage {
       let pending: Buffer[] = [];
       let pendingBytes = 0;
 
-      const flush = async (): Promise<void> => {
-        const body = Buffer.concat(pending, pendingBytes);
-        pending = [];
-        pendingBytes = 0;
+      const uploadPart = async (body: Buffer): Promise<void> => {
         const partNumber = parts.length + 1;
         const res = await this.client.send(
           new UploadPartCommand({
@@ -131,19 +128,35 @@ export class S3Storage implements Storage {
         parts.push({ ETag: res.ETag, PartNumber: partNumber });
       };
 
+      // Every non-trailing part is EXACTLY `partSize` bytes. R2 refuses to
+      // complete an upload whose non-trailing parts differ in length
+      // (`InvalidPart: All non-trailing parts must have the same length`),
+      // which S3 and MinIO tolerate; sending "whatever is pending once it
+      // crosses the threshold" works on MinIO and fails every put on R2.
+      //
       // Counted as it is sent, not read back from the store afterwards: a
       // dropped connection yields a short body that is otherwise
       // indistinguishable from a complete one.
       for await (const chunk of stream) {
-        const buf = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk as Uint8Array);
+        let buf = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk as Uint8Array);
         bytes += buf.length;
-        pending.push(buf);
-        pendingBytes += buf.length;
-        if (pendingBytes >= this.partSize) await flush();
+        while (pendingBytes + buf.length >= this.partSize) {
+          const take = this.partSize - pendingBytes;
+          pending.push(buf.subarray(0, take));
+          buf = buf.subarray(take);
+          const body = Buffer.concat(pending, this.partSize);
+          pending = [];
+          pendingBytes = 0;
+          await uploadPart(body);
+        }
+        if (buf.length > 0) {
+          pending.push(buf);
+          pendingBytes += buf.length;
+        }
       }
       // The final part may be short; an empty body still needs one part, since
       // a multipart upload cannot be completed with none.
-      if (pendingBytes > 0 || parts.length === 0) await flush();
+      if (pendingBytes > 0 || parts.length === 0) await uploadPart(Buffer.concat(pending, pendingBytes));
 
       if (expectedBytes !== undefined && bytes !== expectedBytes) {
         throw new Error(
