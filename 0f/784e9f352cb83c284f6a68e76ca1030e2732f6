@@ -1,0 +1,175 @@
+services/localization/src/localization/review_bridge/server.py
+  s_1da7ad0ee1c8bc::t_f837c5ffaac74f 22,257-258
+services/localization/src/localization/activities/review_render.py
+  s_1da7ad0ee1c8bc::t_f837c5ffaac74f 301-308,331,335,353,357,384,397-398
+services/localization/src/localization/review_bridge/visual.py
+  s_1da7ad0ee1c8bc::t_f837c5ffaac74f 25-32,68,70
+services/localization/src/localization/activities/translate_subtitles.py
+  s_1da7ad0ee1c8bc::t_dbd97270199b8d 1-168
+docker-compose.yml
+  s_1da7ad0ee1c8bc::t_f837c5ffaac74f 494-495,527
+  s_1da7ad0ee1c8bc::t_aa68c5aad49374 582,616
+services/localization/tests/support/prep_worker.py
+  s_1da7ad0ee1c8bc::t_f837c5ffaac74f 60,74-75,98-103,135,168
+services/localization/src/localization/workers/run.py
+  s_1da7ad0ee1c8bc::t_f837c5ffaac74f 44,54,235-243,285,314-315,325,342
+services/localization/tests/support/review_project.py
+  s_1da7ad0ee1c8bc::t_f837c5ffaac74f 16,19,21,23,131-166
+services/localization/src/localization/review_bridge/repository.py
+  s_1da7ad0ee1c8bc::t_f837c5ffaac74f 16,119,124-126,142-144,160-161,174-179
+  s_1da7ad0ee1c8bc::t_f6ed0e5fa1bdad 184
+services/localization/src/localization/review_bridge/models.py
+  s_1da7ad0ee1c8bc::t_f837c5ffaac74f 51-65,67-69,74-75,79-80,83-84
+services/localization/src/localization/review_bridge/static/styles.css
+  s_1da7ad0ee1c8bc::t_f837c5ffaac74f 238-243
+services/localization/tests/starter/test_grants.py
+  s_1da7ad0ee1c8bc::t_a157fb11f7f527 127-128,131
+docs/hyperframes-review.md
+  s_1da7ad0ee1c8bc::t_f837c5ffaac74f 76-103
+services/localization/src/localization/providers/llm.py
+  s_1da7ad0ee1c8bc::t_f837c5ffaac74f 11,46-49
+README.md
+  s_1da7ad0ee1c8bc::t_f837c5ffaac74f 80
+services/localization/src/localization/activities/complete_transcript.py
+  s_1da7ad0ee1c8bc::t_f837c5ffaac74f 44,82
+docs/review-companion.md
+  s_1da7ad0ee1c8bc::t_f837c5ffaac74f 9-28
+  s_1da7ad0ee1c8bc::t_d91a627e0330c1 197-199
+services/localization/tests/activities/test_review_before_render.py
+  s_1da7ad0ee1c8bc::t_f837c5ffaac74f 17,19,66,69,120-139
+  s_1da7ad0ee1c8bc::t_bfc3c14b98265e 140-141
+services/localization/src/localization/review_bridge/static/app.js
+  s_1da7ad0ee1c8bc::t_55c881694e1128 139-161,215,252,343,370,492
+  s_1da7ad0ee1c8bc::t_f837c5ffaac74f 6,9-12,80-96,98-100,102-121,123-124,130-134,166,168-169,171-178,196-201,214,227-231,254,257-258,267-268,290-342,344-352,358,445-456,458-468,473-486,488-491,493-516,520
+services/localization/tests/architecture/import_scanner.py
+  s_1da7ad0ee1c8bc::t_f837c5ffaac74f 25-26
+contracts/review-project.schema.json
+  s_1da7ad0ee1c8bc::t_5a735e113485e0 39,55-66,471-483,669-681
+  s_1da7ad0ee1c8bc::t_f837c5ffaac74f 217-278,498-505,757-763
+  s_1da7ad0ee1c8bc::t_dbd97270199b8d 280,484,506-520,682,764
+  s_1da7ad0ee1c8bc::t_1af69b098bcb97 279
+services/localization/src/localization/activities/review_project.py
+  s_1da7ad0ee1c8bc::t_09d1980c03e0db 358-360
+  s_1da7ad0ee1c8bc::t_dbd97270199b8d 147,149-150,210
+  s_1da7ad0ee1c8bc::t_f837c5ffaac74f 16,40,42,45,48,102-146,148,151-174,189-190,196-198,208,223-224,226-228,233,281,285,290-293,382-441,481-482,565-568,570-571,611,613-614,618-620,622-623
+  s_1da7ad0ee1c8bc::t_88f416a7fab09f 348-353
+  s_1da7ad0ee1c8bc::t_f6ed0e5fa1bdad 569
+services/localization/src/localization/contracts/models.py
+  s_1da7ad0ee1c8bc::t_f837c5ffaac74f 59-62
+.env.example
+  s_1da7ad0ee1c8bc::t_aa68c5aad49374 261-263
+  s_1da7ad0ee1c8bc::t_f837c5ffaac74f 123-124,150-152
+services/localization/src/localization/contracts/__init__.py
+  s_1da7ad0ee1c8bc::t_f837c5ffaac74f 116,118-127,133,138,140-146
+services/localization/tests/review_bridge/conftest.py
+  s_1da7ad0ee1c8bc::t_f837c5ffaac74f 2,15-23
+  s_1da7ad0ee1c8bc::t_a163c354c982a4 24-26
+services/localization/src/localization/contracts/review_project.py
+  s_1da7ad0ee1c8bc::t_f6ed0e5fa1bdad 10,165
+  s_1da7ad0ee1c8bc::t_266cd80f6a1788 9,17,38-41,45,155,157-159
+  s_1da7ad0ee1c8bc::t_f837c5ffaac74f 21,81-100,134-138,222-225,249-256
+services/localization/src/localization/activities/publish.py
+  s_1da7ad0ee1c8bc::t_f837c5ffaac74f 157
+services/localization/tests/replay/test_replay.py
+  s_1da7ad0ee1c8bc::t_f837c5ffaac74f 21,159-185
+  s_1da7ad0ee1c8bc::t_9905af8c7b2489 186-187
+services/localization/src/localization/review_bridge/service.py
+  s_1da7ad0ee1c8bc::t_f837c5ffaac74f 10,29-32,48-49,60-62,94,108-110,113,120,122-133,149-189,283
+services/localization/src/localization/workflows/video_localization.py
+  s_1da7ad0ee1c8bc::t_f837c5ffaac74f 17,52-54,56,131-134,308-334,430-436,445,455-457,478-481,483,485,496-591,731-736,1000,1026-1027,1054-1069
+services/localization/src/localization/review_bridge/static/index.html
+  s_1da7ad0ee1c8bc::t_f837c5ffaac74f 46-56
+.env.lite.example
+  s_1da7ad0ee1c8bc::t_f837c5ffaac74f 43-52
+services/localization/src/localization/config.py
+  s_1da7ad0ee1c8bc::t_aa68c5aad49374 167-169
+  s_1da7ad0ee1c8bc::t_f837c5ffaac74f 101-105
+docs/journals/261206-0100-doc-sub-goc-bang-ocr-co-dinh-roi-chia-doi-ranh-gioi.md
+  s_1da7ad0ee1c8bc::t_6256ebb1119385 1-30
+docs/journals/261206-0130-dich-sub-theo-ca-bai-1-1-voi-dong-goc.md
+  s_1da7ad0ee1c8bc::t_e249b317c8d3bb 1-28
+docs/journals/261206-0200-noi-nhanh-sub-vao-workflow-song-song-voi-duong-giong.md
+  s_1da7ad0ee1c8bc::t_6827fbc7d9290d 1-35
+docs/journals/261206-0300-dung-project-tu-sub-cues-khung-che-giu-nguyen.md
+  s_1da7ad0ee1c8bc::t_021df8dbac31c1 1-43
+docs/journals/261206-0400-ban-duyet-hai-danh-sach-luu-sub-khong-revoice.md
+  s_1da7ad0ee1c8bc::t_74e2f3e6edd497 1-33
+docs/journals/261206-0500-chay-that-track-sub-rieng-tren-video-7404760082623319347.md
+  s_1da7ad0ee1c8bc::t_4b8815b697197c 1-55
+plans/261205-2349-separate-sub-track/phase-01-contracts-and-fixtures.md
+  s_1da7ad0ee1c8bc::t_a909ca66e9fbfb 1-51
+plans/261205-2349-separate-sub-track/phase-02-read-source-subtitles.md
+  s_1da7ad0ee1c8bc::t_3ec8fd75151f13 1-64
+plans/261205-2349-separate-sub-track/phase-03-translate-subtitles.md
+  s_1da7ad0ee1c8bc::t_72431a3d008883 1-64
+plans/261205-2349-separate-sub-track/phase-04-workflow-wiring.md
+  s_1da7ad0ee1c8bc::t_c4466810bab15c 1-54
+plans/261205-2349-separate-sub-track/phase-05-project-build.md
+  s_1da7ad0ee1c8bc::t_6f89cdceff2d06 1-56
+plans/261205-2349-separate-sub-track/phase-06-review-desk.md
+  s_1da7ad0ee1c8bc::t_a768fa465e2eb0 1-45
+plans/261205-2349-separate-sub-track/phase-07-real-run-and-docs.md
+  s_1da7ad0ee1c8bc::t_c9b0388aef0114 1-39
+plans/261205-2349-separate-sub-track/plan.md
+  s_1da7ad0ee1c8bc::t_472a8da68635e4 1-175
+services/localization/src/localization/activities/read_source_subtitles.py
+  s_1da7ad0ee1c8bc::t_31b1ef0e4aaeab 1-290
+services/localization/src/localization/agents/subtitle_translator.py
+  s_1da7ad0ee1c8bc::t_823c5c3196fa9e 1-519
+services/localization/src/localization/text/subtitle_lines.py
+  s_1da7ad0ee1c8bc::t_583978fa39f21d 1-53
+services/localization/tests/activities/test_read_source_subtitles.py
+  s_1da7ad0ee1c8bc::t_8b500fc1864358 1-278
+services/localization/tests/activities/test_review_project_sub_track.py
+  s_1da7ad0ee1c8bc::t_0dee70c49c439b 1-288
+services/localization/tests/activities/test_translate_subtitles.py
+  s_1da7ad0ee1c8bc::t_3ce6135bd49389 1-223
+services/localization/tests/agents/test_subtitle_translator.py
+  s_1da7ad0ee1c8bc::t_fbc412bad734d0 1-470
+services/localization/tests/contracts/test_source_subtitles.py
+  s_1da7ad0ee1c8bc::t_fc1308cfb71641 1-182
+services/localization/tests/fixtures/review_html_legacy_voice_g3.html
+  s_1da7ad0ee1c8bc::t_16f12a42296077 1-95
+services/localization/tests/fixtures/review_manifest_legacy_voice_g3.json
+  s_1da7ad0ee1c8bc::t_e0c0c1c4e03b8f 1
+services/localization/tests/fixtures/sub_track_7404760082623319347/labels_0_25s.json
+  s_1da7ad0ee1c8bc::t_15d6110d301ef4 1-86
+services/localization/tests/fixtures/sub_track_7404760082623319347/raw_ocr_2fps.json
+  s_1da7ad0ee1c8bc::t_96b35753d0c908 1-1978
+services/localization/tests/fixtures/sub_track_7404760082623319347/source_subtitles_g3.json
+  s_1da7ad0ee1c8bc::t_294ab287ce2722 1
+services/localization/tests/fixtures/sub_track_7404760082623319347/subtitle_script_g3.json
+  s_1da7ad0ee1c8bc::t_cb3fb181b60fd0 1
+services/localization/tests/replay/real_runs/real-run-delivers-the-voice-project.json
+  s_1da7ad0ee1c8bc::t_58f3e0e7a05c18 1
+services/localization/tests/review_bridge/test_sub_edit_save.py
+  s_1da7ad0ee1c8bc::t_1cefe423ccf1bf 1-232
+services/localization/tests/review_bridge/test_sub_track_project.py
+  s_1da7ad0ee1c8bc::t_59d1a53ff045bc 1-125
+services/localization/tests/support/sub_track_fakes.py
+  s_1da7ad0ee1c8bc::t_bceda7c0ca6756 1-174
+services/localization/tests/support/subtitle_fakes.py
+  s_1da7ad0ee1c8bc::t_bc161d7dec5199 1-113
+services/localization/tests/text/test_subtitle_lines.py
+  s_1da7ad0ee1c8bc::t_ba94357367e574 1-61
+services/localization/tests/workflows/test_sub_track.py
+  s_1da7ad0ee1c8bc::t_f639d39dcc8490 1-398
+services/localization/src/localization/contracts/source_subtitles.py
+  s_1da7ad0ee1c8bc::t_cee023b725d2e3 1-116
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "0f784e9f352cb83c284f6a68e76ca1030e2732f6",
+  "prompts": {},
+  "sessions": {
+    "s_1da7ad0ee1c8bc": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "d5d51678-96da-4c23-9731-ac043997b6e4",
+        "model": "claude-sonnet-5-5"
+      },
+      "human_author": "Viet Phung <vietphung@everfit.io>"
+    }
+  }
+}
