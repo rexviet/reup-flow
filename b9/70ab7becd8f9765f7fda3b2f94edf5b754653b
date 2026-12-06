@@ -1,0 +1,19 @@
+services/downloader/test/dashboard/dashboard.service.spec.ts
+  s_2646449ddba5cb::t_5a51820e2357a5 183-197
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "b970ab7becd8f9765f7fda3b2f94edf5b754653b",
+  "prompts": {},
+  "sessions": {
+    "s_2646449ddba5cb": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "da42d26f-799c-4b5c-a4bd-2ae662f4e3f0",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Viet Phung <vietphung@everfit.io>"
+    }
+  }
+}
