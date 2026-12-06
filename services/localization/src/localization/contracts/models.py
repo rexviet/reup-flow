@@ -455,9 +455,10 @@ class Caption(Contract):
 # else made, so the frame size and rate have a ceiling. Length has none: a long video is
 # wanted, and the render's deadline grows with it.
 MAX_FRAME_PX = 4096
-# The render's memory and scratch budget was measured on a 1080x1920 clip and sized for
-# frames up to this many pixels: a long side alone does not bound it.
-MAX_FRAME_AREA = 1920 * 1088
+# The render's memory and scratch budget was measured on a 1080x1920 clip; it grows with
+# the frame's area, and this many pixels (1440p) leaves room for ultrawide sources such as
+# 2520x1080: a long side alone does not bound it.
+MAX_FRAME_AREA = 2560 * 1440
 MAX_FPS = 120
 MAX_CAPTIONS = 2000
 

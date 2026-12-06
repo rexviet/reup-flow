@@ -521,8 +521,8 @@ async def test_nothing_is_stored_when_the_layout_is_refused(store: ObjectStore) 
     [
         ({"width": 8192}, "8192x1920"),
         ({"height": 4097}, "4097"),
-        ({"width": 3840, "height": 2160}, "3840x2160 is over 2088960 pixels"),
-        ({"width": 4096, "height": 4096}, "4096x4096 is over 2088960 pixels"),
+        ({"width": 3840, "height": 2160}, "3840x2160 is over 3686400 pixels"),
+        ({"width": 4096, "height": 4096}, "4096x4096 is over 3686400 pixels"),
         ({"fps": 240}, "240 fps"),
         ({"duration_ms": 0}, "no length"),
     ],
