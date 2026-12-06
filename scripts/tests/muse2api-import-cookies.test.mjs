@@ -202,7 +202,7 @@ async function startDouble() {
       if (req.method === 'POST' && req.url === '/admin/accounts') {
         const acc = { id: `acc_${accounts.size + 1}`, label: body.label ?? '', status: 'active', enabled: true, cookies: body.cookies };
         accounts.set(acc.id, acc);
-        const missing = ['hatch_sess', 'hatch_gw', 'hatch_vml', 'hatch_native_auth_device'].filter(n => !body.cookies[n]);
+        const missing = ['hatch_sess', 'hatch_vml', 'hatch_native_auth_device'].filter(n => !body.cookies[n]);
         return send(200, { account: view(acc), missing_cookies: missing });
       }
       const match = /^\/admin\/accounts\/([^/]+)$/.exec(req.url);

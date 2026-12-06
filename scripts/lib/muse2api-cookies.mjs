@@ -4,7 +4,7 @@
 import { publishedPort } from './host-voice-env.mjs';
 
 /** The cookies muse2api needs for a session (`SESSION_COOKIES` in its upstream/muse.py). */
-export const SESSION_COOKIES = ['hatch_sess', 'hatch_gw', 'hatch_vml', 'hatch_native_auth_device'];
+export const SESSION_COOKIES = ['hatch_sess', 'hatch_vml', 'hatch_native_auth_device'];
 
 const SERVICE = 'muse2api';
 const PORT = 18610;
