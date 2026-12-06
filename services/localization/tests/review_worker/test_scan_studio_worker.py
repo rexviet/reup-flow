@@ -302,6 +302,18 @@ def test_code_version_falls_back_to_unknown_without_git(monkeypatch):
         version.code_version.cache_clear()
 
 
+def test_studio_helper_env_keeps_the_stack_selection_and_no_credentials(cfg, monkeypatch):
+    from unittest.mock import MagicMock
+
+    monkeypatch.setenv("COMPOSE_FILE", "docker-compose.lite.yml")
+    monkeypatch.setenv("COMPOSE_ENV_FILES", ".env,.env.lite")
+    monkeypatch.setenv("LOC_DATABASE_URL", "postgresql://u:secret@host/db")
+    worker = Worker(cfg, MagicMock(), connector=lambda _cfg: None, probe=lambda: {})
+    assert worker.studio_env["COMPOSE_FILE"] == "docker-compose.lite.yml"
+    assert worker.studio_env["COMPOSE_ENV_FILES"] == ".env,.env.lite"
+    assert "LOC_DATABASE_URL" not in worker.studio_env
+
+
 def test_voicestudio_probe_carries_the_share_pin():
     seen = []
 

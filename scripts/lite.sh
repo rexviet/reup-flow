@@ -21,9 +21,12 @@ cd "$(dirname "$0")/.."
 
 export COMPOSE_FILE=docker-compose.lite.yml
 export COMPOSE_ENV_FILES=.env,.env.lite
+# One machine: the review worker renders as well as serving Studio (the full stack leaves
+# rendering to the Windows PC).
+export REVIEW_WORKER_ROLES=all
 # worker-agents and worker-media run on this Mac under pm2 (reup-agents-worker,
 # reup-media-worker): their compose services stay defined for their settings, never started.
-export REUP_SERVICES="nest web localization-starter"
+export REUP_SERVICES="nest web localization-starter review-bridge"
 export REUP_LOC_WORKERS_ON_HOST=1
 export REUP_HOST_PORTS=7233
 

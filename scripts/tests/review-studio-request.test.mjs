@@ -78,6 +78,7 @@ test('reopening an already running project waits for the pages launcher to exit'
 test('worker environment adds the render settings and drops nothing the host needs', () => {
   const config = { services: { 'worker-agents': { environment: {
     LOC_DATABASE_URL: 'postgres://u:p@postgres:5432/db', VOICESTUDIO_URL: 'http://x:3900',
+    VOICE_QUEUES_ON_HOST: 'true',
   } }, postgres: { ports: [{ target: 5432, published: 5433 }] } } };
   const env = workerEnv(config, '/repo', { PATH: '/bin', HOME: '/h', FINAL_RENDER_WORKERS: '3' },
     { node: '/n/node', hyperframes: '/h/hyperframes.mjs' });
@@ -91,6 +92,25 @@ test('worker environment adds the render settings and drops nothing the host nee
   assert.equal(env.VOICESTUDIO_URL, 'http://127.0.0.1:3900');
   assert.equal(env.REVIEW_WORKER_ROLES, undefined);
   assert.equal(env.REVIEW_WORKER_NAME, undefined);
+});
+
+test('a VoiceStudio in the LAN keeps its address for the heartbeat probe', () => {
+  const config = { services: { 'worker-agents': { environment: {
+    VOICESTUDIO_URL: 'http://192.168.1.3:3901', VOICE_QUEUES_ON_HOST: 'false',
+  } } } };
+  const env = workerEnv(config, '/repo', { PATH: '/bin' },
+    { node: '/n/node', hyperframes: '/h/hyperframes.mjs' });
+  assert.equal(env.VOICESTUDIO_URL, 'http://192.168.1.3:3901');
+});
+
+test('worker environment keeps the compose stack selection for the Studio helper', () => {
+  const config = { services: { 'worker-agents': { environment: {} } } };
+  const tools = { node: '/n/node', hyperframes: '/h/hyperframes.mjs' };
+  const env = workerEnv(config, '/repo',
+    { PATH: '/bin', COMPOSE_FILE: 'docker-compose.lite.yml', COMPOSE_ENV_FILES: '.env,.env.lite' }, tools);
+  assert.equal(env.COMPOSE_FILE, 'docker-compose.lite.yml');
+  assert.equal(env.COMPOSE_ENV_FILES, '.env,.env.lite');
+  assert.equal(workerEnv(config, '/repo', { PATH: '/bin' }, tools).COMPOSE_FILE, undefined);
 });
 
 test('worker environment passes the role split on from pm2', () => {

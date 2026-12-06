@@ -78,8 +78,12 @@ class Worker:
         self.current: dict | None = None
         self.last_scan = float("-inf")
         self.conn: psycopg.Connection | None = None
+        # No credentials here: the helper only needs to find the Docker stack this worker
+        # belongs to (COMPOSE_FILE and COMPOSE_ENV_FILES are file names, set by scripts/lite.sh).
         self.studio_env = {
-            key: os.environ[key] for key in ("PATH", "HOME", "TMPDIR", "LANG") if key in os.environ
+            key: os.environ[key]
+            for key in ("PATH", "HOME", "TMPDIR", "LANG", "COMPOSE_FILE", "COMPOSE_ENV_FILES")
+            if key in os.environ
         }
 
     # -- helpers --------------------------------------------------------------
