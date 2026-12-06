@@ -1,0 +1,19 @@
+services/localization/src/localization/review_bridge/static/app.js
+  s_1da7ad0ee1c8bc::t_e272857b1b6edf 142-143,145,154
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "beda55c25f19f9f483e43680cd46f76c850a82e7",
+  "prompts": {},
+  "sessions": {
+    "s_1da7ad0ee1c8bc": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "d5d51678-96da-4c23-9731-ac043997b6e4",
+        "model": "claude-sonnet-5-5"
+      },
+      "human_author": "Viet Phung <vietphung@everfit.io>"
+    }
+  }
+}
