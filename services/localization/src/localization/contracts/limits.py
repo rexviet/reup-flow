@@ -14,7 +14,9 @@ from typing import Any
 from pydantic import BaseModel
 from temporalio.exceptions import ApplicationError
 
-MAX_PAYLOAD_BYTES = 256 * 1024
+# Temporal's server refuses a payload over 2 MiB. 1 MiB leaves room for the Dubber's
+# conversation over a long video (168 lines reached 302 KB) without nearing that.
+MAX_PAYLOAD_BYTES = 1024 * 1024
 
 
 def payload_size(value: Any) -> int:

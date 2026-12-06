@@ -8,7 +8,7 @@ from localization.contracts.limits import MAX_PAYLOAD_BYTES
 
 
 class SizeGuardCodec(PayloadCodec):
-    """Fails any payload over 256 KiB at encode time.
+    """Fails any payload over `MAX_PAYLOAD_BYTES` (1 MiB) at encode time.
 
     Payloads carry object keys, never bytes. A codec is the right seam because
     `PydanticAIPlugin` swaps the client's `PayloadConverter` but keeps the codec;

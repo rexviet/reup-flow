@@ -212,7 +212,7 @@ async def test_a_conversation_grown_by_a_long_wrong_answer_fails_the_run_instead
     request may carry. The run must end FAILED, not sit RUNNING."""
     segments = [SegmentView(i, i * 3000, i * 3000 + 2800, "这是一个句子，" * 90) for i in range(60)]
     long_wrong = ScriptedModel(
-        answers=(lambda ids: [{"id": i, "text_vi": "dài " * 700} for i in ids[:-1]],)
+        answers=(lambda ids: [{"id": i, "text_vi": "dài " * 2600} for i in ids[:-1]],)
     )
     localizing = LocalizerFakes(ports=FakePorts(segment_list=segments), model=long_wrong)
     started = time.monotonic()

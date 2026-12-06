@@ -57,7 +57,7 @@ def _causes(exc: BaseException | None) -> list[BaseException]:
 
 async def test_activity_result_over_the_limit_fails_the_workflow(temporal_client: Client) -> None:
     with pytest.raises(WorkflowFailureError) as info:
-        await _run(temporal_client, 300 * 1024)
+        await _run(temporal_client, MAX_PAYLOAD_BYTES + 100 * 1024)
     chain = _causes(info.value)
     assert any(isinstance(c, ActivityError) for c in chain)
     guard = [c for c in chain if isinstance(c, ApplicationError) and c.type == "PayloadTooLarge"]

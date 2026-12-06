@@ -26,7 +26,7 @@ async def test_a_conversation_well_under_the_limit_is_sent() -> None:
     assert await ConversationSizeGuard().before_model_request(None, context) is context  # type: ignore[arg-type]
 
 
-@pytest.mark.parametrize("kib", [200, 220, 250])
+@pytest.mark.parametrize("kib", [800, 900, 1000])
 async def test_a_conversation_over_the_guard_limit_but_under_the_payload_limit_is_refused(
     kib: int,
 ) -> None:
@@ -39,7 +39,7 @@ async def test_a_conversation_over_the_guard_limit_but_under_the_payload_limit_i
 
 def test_the_guard_leaves_a_margin_for_what_a_request_carries_besides_messages() -> None:
     assert MAX_CONVERSATION_BYTES == MAX_PAYLOAD_BYTES * 3 // 4
-    assert MAX_CONVERSATION_BYTES == 192 * 1024
+    assert MAX_CONVERSATION_BYTES == 768 * 1024
 
 
 @pytest.mark.parametrize(

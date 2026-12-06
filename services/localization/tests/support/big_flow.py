@@ -6,10 +6,10 @@ from datetime import timedelta
 from temporalio import workflow
 
 with workflow.unsafe.imports_passed_through():
-    from localization.contracts.limits import ensure_payload_fits
+    from localization.contracts.limits import MAX_PAYLOAD_BYTES, ensure_payload_fits
 
 TASK_QUEUE = "big-flow"
-BIG = 300 * 1024
+BIG = MAX_PAYLOAD_BYTES + 100 * 1024
 
 
 @workflow.defn
