@@ -112,6 +112,12 @@ def _plain(text: str) -> str:
     return _NOT_TEXT.sub("", unicodedata.normalize("NFKC", text)).lower()
 
 
+def _no_words(text: str) -> bool:
+    """A reading of dashes or marks only (a dash "——" is often read as "一一"): the band
+    shows no line, so nobody's speech is covered by it."""
+    return not _plain(text).replace("一", "")
+
+
 def _alike(a: str, b: str) -> float:
     return difflib.SequenceMatcher(None, _plain(a), _plain(b)).ratio()
 
@@ -127,12 +133,13 @@ def lines_from_readings(
     """(start, end, text) of each line read across the whole video, in order. A line runs
     from the first frame it is read on to the frame after its last, within the video: only
     time it is known to be on screen, never time the line before may still hold. A blank
-    frame ends it; a reading close enough to it (one misread character) continues it."""
+    frame, or one showing only dashes or marks, ends it; a reading close enough to it (one
+    misread character) continues it."""
     lines: list[list] = []
     current: list | None = None
     for reading in sorted(readings, key=lambda r: r.time_ms):
         text = " ".join(reading.text.split())
-        if not text:
+        if not text or _no_words(text):
             current = None
             continue
         if current is not None and _alike(text, current[2]) >= SAME_READING_RATIO:

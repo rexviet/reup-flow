@@ -479,3 +479,17 @@ async def test_the_whole_band_is_read_two_frames_a_second_eight_to_a_request(rev
     assert sorted(frames) == list(range(250, 20_000, 500))
     assert all(1 <= len(call) <= 8 for call in reader.calls)
     assert len(reader.calls) == 5
+
+
+def test_a_reading_of_dashes_only_is_no_line() -> None:
+    # 7710124092921318707 at 2:08: the band showed a dash, read as "一", and the shout
+    # under it ("Yes!") was dubbed as if a subtitle showed it.
+    from localization.activities.complete_transcript import lines_from_readings
+
+    readings = [
+        reading(1000, "一一"),
+        reading(1500, "——"),
+        reading(2000, "一"),
+        reading(3000, "一一我来了"),
+    ]
+    assert [text for *_, text in lines_from_readings(readings, 5000)] == ["一一我来了"]
