@@ -1,0 +1,29 @@
+docs/admin-dashboard.md
+  s_2646449ddba5cb::t_d12eac94eda6f2 28-29
+services/downloader/src/dashboard/dashboard.stage.ts
+  s_2646449ddba5cb::t_51c4da444ab06d 10,130-132
+services/downloader/test/dashboard/dashboard.stage.spec.ts
+  s_2646449ddba5cb::t_0af49868fa13e4 32-34
+services/web/src/api/types.ts
+  s_2646449ddba5cb::t_608d0f27dd2d51 80
+services/web/src/dashboard/format.test.ts
+  s_2646449ddba5cb::t_1963a03131fa60 2,19-27
+services/web/src/dashboard/format.ts
+  s_2646449ddba5cb::t_45bcaf8ed04d5f 5,34
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "24f7488add72948cd808367e45aea61d362ea276",
+  "prompts": {},
+  "sessions": {
+    "s_2646449ddba5cb": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "da42d26f-799c-4b5c-a4bd-2ae662f4e3f0",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Viet Phung <vietphung@everfit.io>"
+    }
+  }
+}
