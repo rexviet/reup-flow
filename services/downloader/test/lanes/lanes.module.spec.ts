@@ -23,6 +23,7 @@ import {
   ENUMERATE_IDLE_MS,
   EnumerateLane,
 } from '../../src/lanes/enumerate.lane';
+import { ChannelFollowLane } from '../../src/lanes/channel-follow.lane';
 import type { LaneRunner } from '../../src/lanes/lane.runner';
 import { LaneSupervisor } from '../../src/lanes/lane.supervisor';
 import { LANES } from '../../src/lanes/lanes.tokens';
@@ -105,10 +106,18 @@ describe('the production LANES array', () => {
     expect(lanes.filter((lane) => lane instanceof DownloadLane)).toHaveLength(4);
   });
 
+  it('contains exactly one channel-follow lane, polling every FOLLOW_POLL_MINUTES', () => {
+    // It pages Douyin through the same parser and cookie as enumerate, so a
+    // second one would double that request budget for nothing.
+    const follow = lanes.filter((lane) => lane instanceof ChannelFollowLane);
+    expect(follow).toHaveLength(1);
+    expect(follow[0]!.idleDelayMs).toBe(30 * 60_000);
+  });
+
   it('contains nothing else', () => {
     // An extra entry is a mistake; an entry that vanished is a queue that
     // silently never drains.
-    expect(lanes).toHaveLength(6);
+    expect(lanes).toHaveLength(7);
   });
 
   it('gives every download lane its own name, so the staleness alert can name it', () => {
@@ -143,6 +152,7 @@ describe('the production LANES array', () => {
     // starting lanes nobody can observe, and reporting staleness for lanes
     // nobody started.
     expect(supervisor.staleLanes().map((lane) => lane.name).sort()).toEqual([
+      'channel-follow',
       'download-1',
       'download-2',
       'download-3',

@@ -4,7 +4,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import * as client from '../api/client';
 import { DashboardPage } from './DashboardPage';
 import { LIST_POLL_MS } from './useDashboard';
-import { collection, emptyAttention, emptyChannels, health, item, list } from './test-fixtures';
+import { collection, emptyChannels, emptyNotifications, health, item, list } from './test-fixtures';
 
 vi.mock('../api/client');
 
@@ -17,7 +17,7 @@ beforeEach(() => {
   vi.mocked(client.listJobs).mockResolvedValue({ items: [], total: 0, limit: 100, offset: 0 });
   vi.mocked(client.getHealth).mockResolvedValue(health());
   vi.mocked(client.getDashboardVideos).mockResolvedValue(list([review, held, failed]));
-  vi.mocked(client.getAttention).mockResolvedValue(emptyAttention);
+  vi.mocked(client.getNotifications).mockResolvedValue(emptyNotifications);
   vi.mocked(client.getChannels).mockResolvedValue(emptyChannels);
   vi.mocked(client.listCollections).mockResolvedValue({ items: [] });
 });
@@ -393,34 +393,10 @@ describe('DashboardPage thumbnails', () => {
   });
 });
 
-describe('DashboardPage attention and channels', () => {
-  it('lists blocked jobs and videos with their reason and a suggested action', async () => {
-    vi.mocked(client.getAttention).mockResolvedValue({
-      jobs: [{ id: 'j1', sec_user_id: 'sec1', channel: 'Kênh A', status: 'blocked', error: null, updated_at: '2026-11-12T00:00:00Z', reason: 'Job tải bị chặn.', action: 'Đẩy cookie mới.' }],
-      items: [item({ aweme_id: '7003', stage: 'run_failed', attention: [{ code: 'run_failed', reason: 'Lần chạy localization thất bại.', action: 'Chạy lại video.' }] })],
-      sources: { postgres: 'ok', temporal: 'ok' },
-    });
-    vi.mocked(client.runAction).mockResolvedValue({ done: ['7003'], skipped: [] });
-    vi.mocked(client.retryJob).mockResolvedValue({ job: {} as never, videos_reset: 0 });
-    render(<DashboardPage />);
-    await flush();
-
-    expect(screen.getByTestId('attention-job')).toHaveTextContent('Job tải bị chặn.');
-    const row = screen.getByTestId('attention-item');
-    expect(row).toHaveTextContent('Lần chạy localization thất bại.');
-
-    await userEvent.click(within(screen.getByTestId('attention-job')).getByRole('button', { name: 'Thử lại job' }));
-    expect(client.retryJob).toHaveBeenCalledWith('j1');
-
-    await userEvent.click(within(row).getByRole('button', { name: 'Chạy lại' }));
-    await userEvent.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Xác nhận' }));
-    await flush();
-    expect(client.runAction).toHaveBeenCalledWith({ action: 'rerun', aweme_ids: ['7003'] });
-  });
-
+describe('DashboardPage notifications and channels', () => {
   it('flips a channel auto-localize switch and submits a channel link with the switch', async () => {
     vi.mocked(client.getChannels).mockResolvedValue({
-      items: [{ sec_user_id: 'sec1', nickname: 'Kênh A', auto_localize: false, last_synced_at: null, latest_job: null, total: 3, counts_by_stage: {} as never }],
+      items: [{ sec_user_id: 'sec1', nickname: 'Kênh A', auto_localize: false, followed: false, last_synced_at: null, latest_job: null, total: 3, counts_by_stage: {} as never }],
       sources: { postgres: 'ok', temporal: 'ok' },
     });
     vi.mocked(client.setAutoLocalize).mockResolvedValue();
@@ -454,15 +430,8 @@ describe('DashboardPage attention and channels', () => {
     expect(client.createVideo).toHaveBeenLastCalledWith('https://www.douyin.com/video/7101', undefined, undefined);
   });
 
-  it('names the revision and mismatch count in the approve confirmation and blocks a double job retry', async () => {
+  it('names the revision and mismatch count in the approve confirmation', async () => {
     vi.mocked(client.getDashboardVideos).mockResolvedValue(list([item({ revision: 'rev-77', mismatch_count: 0 })]));
-    vi.mocked(client.getAttention).mockResolvedValue({
-      jobs: [{ id: 'j1', sec_user_id: 's', channel: null, status: 'blocked', error: null, updated_at: '2026-11-12T00:00:00Z', reason: 'r', action: 'a' }],
-      items: [],
-      sources: { postgres: 'ok', temporal: 'ok' },
-    });
-    let finish: () => void = () => {};
-    vi.mocked(client.retryJob).mockReturnValue(new Promise((resolve) => { finish = () => resolve({ job: {} as never, videos_reset: 0 }); }));
     render(<DashboardPage />);
     await flush();
 
@@ -470,9 +439,24 @@ describe('DashboardPage attention and channels', () => {
     await userEvent.click(within(screen.getByRole('toolbar')).getByRole('button', { name: 'Duyệt' }));
     expect(screen.getByRole('alertdialog')).toHaveTextContent('revision rev-77, 0 chỗ lệch');
     await userEvent.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Hủy' }));
+  });
 
-    const retry = screen.getByRole('button', { name: 'Thử lại job' });
+  it('retries the failed job of a channel row and blocks a double retry', async () => {
+    vi.mocked(client.getChannels).mockResolvedValue({
+      items: [{
+        sec_user_id: 'sec1', nickname: 'Kênh A', auto_localize: false, followed: false, last_synced_at: null, total: 3, counts_by_stage: {} as never,
+        latest_job: { id: 'j1', status: 'blocked', created_at: '2026-11-12T00:00:00Z', total_videos: 3, downloaded_count: 0, failed_count: 0, error: null },
+      }],
+      sources: { postgres: 'ok', temporal: 'ok' },
+    });
+    let finish: () => void = () => {};
+    vi.mocked(client.retryJob).mockReturnValue(new Promise((resolve) => { finish = () => resolve({ job: {} as never, videos_reset: 0 }); }));
+    render(<DashboardPage />);
+    await flush();
+
+    const retry = within(screen.getByTestId('channel-row')).getByRole('button', { name: 'Thử lại job' });
     await userEvent.click(retry);
+    expect(client.retryJob).toHaveBeenCalledWith('j1');
     expect(retry).toBeDisabled();
     await act(async () => finish());
   });

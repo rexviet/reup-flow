@@ -254,15 +254,31 @@ describe('DashboardService.attention', () => {
     expect(out.jobs[0].reason).toMatch(/cookie/i);
     expect(out.items.map((i) => i.aweme_id)).toEqual(['2']);
   });
+
+  // The attention sweep resolves only on a complete read: a workflow whose activities could
+  // not be read hides its retrying/stuck reasons while Temporal itself still reads 'ok'.
+  it('is complete only when every open workflow had its activities read', async () => {
+    const open = [{ id: 'video-1-g1' }];
+    const ok = await svc(store([record('1')]), temporal({}, open)).attention();
+    expect(ok.sources.temporal).toBe('ok');
+    expect(ok.complete).toBe(true);
+
+    const partial = await svc(store([record('1')]), temporal({ pendingActivities: async () => down() }, open)).attention();
+    expect(partial.sources.temporal).toBe('ok');
+    expect(partial.complete).toBe(false);
+
+    const none = await svc(store([record('1')]), temporal({ listOpenLocalizationIds: async () => down() })).attention();
+    expect(none.complete).toBe(false);
+  });
 });
 
 describe('DashboardService.channels', () => {
   it('counts videos per channel and stage', async () => {
     const s = store([record('1'), record('2', { secUserId: 'chB' }), record('3', { runs: [run(1, 'failed')] })], {
       channels: async () => [
-        { secUserId: 'chA', nickname: 'Kênh A', autoLocalize: true, lastSyncedAt: null, latestJob: null },
-        { secUserId: 'chB', nickname: null, autoLocalize: false, lastSyncedAt: null, latestJob: null },
-        { secUserId: 'chC', nickname: null, autoLocalize: false, lastSyncedAt: null, latestJob: null },
+        { secUserId: 'chA', nickname: 'Kênh A', autoLocalize: true, followed: false, lastSyncedAt: null, latestJob: null },
+        { secUserId: 'chB', nickname: null, autoLocalize: false, followed: true, lastSyncedAt: null, latestJob: null },
+        { secUserId: 'chC', nickname: null, autoLocalize: false, followed: false, lastSyncedAt: null, latestJob: null },
       ],
     });
     const { items } = await svc(s, temporal()).channels();
@@ -272,6 +288,7 @@ describe('DashboardService.channels', () => {
       ['chC', 0, 0, 0],
     ]);
     expect(items[0].auto_localize).toBe(true);
+    expect(items.map((c) => c.followed)).toEqual([false, true, false]);
   });
 });
 

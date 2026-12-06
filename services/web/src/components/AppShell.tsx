@@ -11,16 +11,18 @@ export interface NavEntry {
 
 /** The pages of the hash router (`routeFromHash` in App.tsx). */
 export type Route =
-  | { page: 'dashboard' }
+  | { page: 'dashboard'; channel?: string }
+  | { page: 'notifications' }
   | { page: 'video'; awemeId: string }
   | { page: 'products' }
   | { page: 'match'; matchId: string }
   | { page: 'outfit'; projectId?: string };
 
-/** One entry per real route: the dashboard, products and, while open, the video or match being looked at. */
+/** One entry per real route: the dashboard, notifications, products, outfit and, while open, the video or match being looked at. */
 export function navEntries(route: Route): NavEntry[] {
   return [
     { href: '#/', label: 'Bảng điều khiển', icon: 'dashboard', current: route.page === 'dashboard' },
+    { href: '#/notifications', label: 'Thông báo', icon: 'bell', current: route.page === 'notifications' },
     { href: '#/products', label: 'Sản phẩm', icon: 'tag', current: route.page === 'products' },
     { href: '#/outfit', label: 'Đổi trang phục', icon: 'user', current: route.page === 'outfit' },
     ...(route.page === 'video'

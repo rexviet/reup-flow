@@ -153,27 +153,12 @@ export interface VideoListQuery {
   offset?: number;
 }
 
-export interface BlockedJobItem {
-  id: string;
-  sec_user_id: string;
-  channel: string | null;
-  status: string;
-  error: string | null;
-  updated_at: string;
-  reason: string;
-  action: string;
-}
-
-export interface AttentionResponse {
-  jobs: BlockedJobItem[];
-  items: VideoListItem[];
-  sources: DashboardSources;
-}
-
 export interface ChannelItem {
   sec_user_id: string;
   nickname: string | null;
   auto_localize: boolean;
+  /** Polled for new videos; each new one becomes a notification. */
+  followed: boolean;
   last_synced_at: string | null;
   latest_job: {
     id: string;
@@ -186,6 +171,33 @@ export interface ChannelItem {
   } | null;
   total: number;
   counts_by_stage: Record<Stage, number>;
+}
+
+/**
+ * `GET /api/notifications` (services/downloader/src/notifications/notifications.service.ts).
+ * `video` refs an aweme id, `channel` a sec_user_id, `external` an https douyin.com URL.
+ */
+export type NotificationTargetType = 'video' | 'channel' | 'external';
+
+export interface NotificationItem {
+  id: string;
+  kind: string;
+  title: string;
+  body: string;
+  target: { type: NotificationTargetType | (string & {}); ref: string };
+  created_at: string;
+  read_at: string | null;
+  resolved_at: string | null;
+}
+
+export interface NotificationsPage {
+  items: NotificationItem[];
+  /** Every unread notification, not only the ones on this page. */
+  unread_count: number;
+  /** Pass back as `before` for the next, older page; null on the last page. */
+  next_cursor: string | null;
+  /** Database clock when the page was read: what read-all must send back. */
+  as_of: string;
 }
 
 export interface ChannelListResponse {

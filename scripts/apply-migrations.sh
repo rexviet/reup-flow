@@ -34,6 +34,7 @@ MIGRATIONS=(
   services/downloader/migrations/261206-collection-caption-size.sql
   services/downloader/migrations/261206-collection-volumes.sql
   services/downloader/migrations/261206-collection-render-speed.sql
+  services/downloader/migrations/261206-notifications.sql
 )
 psql_() {
   docker compose exec -T -e MIGRATION_TEST_DATABASE="${MIGRATION_TEST_DATABASE:-}" postgres sh -c \

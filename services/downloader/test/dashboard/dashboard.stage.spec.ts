@@ -70,6 +70,69 @@ describe('computeStage', () => {
     expect(computeStage(f, [open(1)])).toMatchObject({ stage: 'localizing', step: 'unknown' });
   });
 
+  describe('activities running side by side', () => {
+    const f = facts({ outbox: { generation: 1, state: 'dispatched', dispatchedAtMs: NOW - MIN } });
+    const many = (...pending: Array<[string, number]>): OpenGeneration => ({
+      generation: 1,
+      pending: pending.map(([name, atMs]) => ({ name, attempt: 1, atMs })),
+    });
+
+    // With LOCALIZATION_SUB_TRACK off the only parallel activities are the voice's batches.
+    it('without a subtitle track, parallel voice batches are the dub step', () => {
+      const o = many(['synthesize_segments', NOW - 2 * MIN], ['synthesize_segments', NOW - MIN]);
+      expect(computeStage(f, [o])).toMatchObject({ stage: 'localizing', step: 'dub' });
+    });
+
+    // `voice_rate` starts with `ingest` and may still run (a busy tts queue, retries) while the
+    // voice is transcribed: it is work beside the video, not where the video is.
+    it.each([
+      [['ingest', 'voice_rate']],
+      [['transcribe', 'detect_subtitles', 'voice_rate']],
+      [['voice_rate', 'transcribe', 'detect_subtitles']],
+    ])('the voice rate measured beside %j leaves the step at prepare', (names) => {
+      const forward = many(...names.map((n, i): [string, number] => [n, NOW - 10 * MIN + i * MIN]));
+      const backward = many(...names.map((n, i): [string, number] => [n, NOW - i * MIN]));
+      expect(computeStage(f, [forward])).toMatchObject({ step: 'prepare' });
+      expect(computeStage(f, [backward])).toMatchObject({ step: 'prepare' });
+    });
+
+    it('the voice rate pending alone is its own step', () => {
+      expect(computeStage(f, [many(['voice_rate', NOW - MIN])])).toMatchObject({ step: 'dub' });
+    });
+
+    // With it on, `read_source_subtitles` and `translate_subtitles` run beside the voice and
+    // may start after it: the step is where the voice is, whichever started last.
+    it.each([
+      [['complete_transcript', 'read_source_subtitles'], 'prepare'],
+      // The read may finish before the voice's preparation does: the translation starts then.
+      [['complete_transcript', 'translate_subtitles'], 'prepare'],
+      [['detect_singing', 'translate_subtitles'], 'prepare'],
+      // A lost transcript made again while the subtitle track goes on.
+      [['transcribe', 'translate_subtitles'], 'prepare'],
+      [['localizer_context', 'read_source_subtitles'], 'translate'],
+      [['synthesize_segments', 'read_source_subtitles'], 'dub'],
+      [['synthesize_segments', 'synthesize_segments', 'translate_subtitles'], 'dub'],
+      [['build_review_project_v2'], 'review'],
+    ])('with a subtitle track, %j is step %s in any start order', (names, step) => {
+      const forward = many(...names.map((n, i): [string, number] => [n, NOW - 10 * MIN + i * MIN]));
+      const backward = many(...names.map((n, i): [string, number] => [n, NOW - i * MIN]));
+      expect(computeStage(f, [forward])).toMatchObject({ stage: 'localizing', step });
+      expect(computeStage(f, [backward])).toMatchObject({ stage: 'localizing', step });
+    });
+
+    // The voice done, the run waits for the subtitle track before the layout: only its own
+    // activity is pending, and the step is the one it belongs to.
+    it('a subtitle activity pending alone is its own step', () => {
+      expect(computeStage(f, [many(['translate_subtitles', NOW - MIN])])).toMatchObject({ step: 'translate' });
+      expect(computeStage(f, [many(['read_source_subtitles', NOW - MIN])])).toMatchObject({ step: 'prepare' });
+    });
+
+    it('a mapped activity decides the step over one no rule knows', () => {
+      const o = many(['transcribe', NOW - 2 * MIN], ['something_new', NOW - MIN]);
+      expect(computeStage(f, [o])).toMatchObject({ step: 'prepare' });
+    });
+  });
+
   it('a run row ends the localizing stage even if the workflow is still listed', () => {
     const f = facts({ runs: [run(1, 'ready_for_review')] });
     expect(computeStage(f, [open(1, 'publish')]).stage).toBe('awaiting_review');
@@ -235,6 +298,13 @@ describe('attentionOf', () => {
     expect(codes(f, [open(1, 'transcribe', 2)])).toContain('retrying');
     expect(codes(f, [open(1, 'transcribe', 1, NOW - 31 * MIN)])).toContain('stuck');
     expect(codes(f, [open(1, 'transcribe', 1, NOW - 29 * MIN)])).toEqual([]);
+  });
+
+  it('names the activity on a retrying or stuck reason, so the notifier can key on the step', () => {
+    const f = facts({ outbox: { generation: 1, state: 'dispatched', dispatchedAtMs: NOW - 60 * MIN } });
+    const at = (o: OpenGeneration) => attentionOf(f, computeStage(f, [o]), ctx([o]));
+    expect(at(open(1, 'transcribe', 2))).toEqual([expect.objectContaining({ code: 'retrying', step: 'transcribe' })]);
+    expect(at(open(1, 'translate', 1, NOW - 31 * MIN))).toEqual([expect.objectContaining({ code: 'stuck', step: 'translate' })]);
   });
 
   it('flags a lost video: dispatched over ten minutes ago, no workflow, no run', () => {

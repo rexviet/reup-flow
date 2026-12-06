@@ -602,7 +602,7 @@ import pathlib
 p = pathlib.Path("src/lanes/lanes.module.ts")
 s = p.read_text()
 # The factory grew an argument in phase 5 (enumerate) and another in phase 6
-# (the download lanes). A mutation whose `old` text no longer exists matches
+# (the download lanes), and another for the channel-follow lane. A mutation whose `old` text no longer exists matches
 # NOTHING, and `_apply` reports that as a hard error rather than a pass -- rule
 # 1. That is why this string has to be kept in step with the module: a stale
 # mutation is a guard nobody is watching, and it fails silently in the one
@@ -611,15 +611,18 @@ old = """      useFactory: (
         reaper: ReaperLane,
         enumerate: EnumerateLane,
         downloads: DownloadLane[],
-      ): LaneRunner[] => [reaper, enumerate, ...downloads],"""
+        follow: ChannelFollowLane | null,
+      ): LaneRunner[] => [reaper, enumerate, ...downloads, ...followLanes(follow)],"""
 new = """      useFactory: (
         reaper: ReaperLane,
         enumerate: EnumerateLane,
         downloads: DownloadLane[],
+        follow: ChannelFollowLane | null,
       ): LaneRunner[] => {
         void reaper;
         void enumerate;
         void downloads;
+        void follow;
         return [];
       },"""
 assert old in s, "LANES factory shape changed"

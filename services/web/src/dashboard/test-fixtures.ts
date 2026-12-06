@@ -1,8 +1,8 @@
 import type {
-  AttentionResponse,
   CollectionItem,
   ChannelListResponse,
   HealthReport,
+  NotificationsPage,
   Stage,
   VideoDetailResponse,
   VideoListItem,
@@ -70,7 +70,7 @@ export function list(items: VideoListItem[], over: Partial<VideoListResponse> = 
   return { items, total: items.length, counts_by_stage: counts(byStage), sources: { postgres: 'ok', temporal: 'ok' }, ...over };
 }
 
-export const emptyAttention: AttentionResponse = { jobs: [], items: [], sources: { postgres: 'ok', temporal: 'ok' } };
+export const emptyNotifications: NotificationsPage = { items: [], unread_count: 0, next_cursor: null, as_of: '2026-12-06T03:00:00.000Z' };
 export const emptyChannels: ChannelListResponse = { items: [], sources: { postgres: 'ok', temporal: 'ok' } };
 
 const ok = { status: 'ok' as const, reason: 'Bình thường.' };

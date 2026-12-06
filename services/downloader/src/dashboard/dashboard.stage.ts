@@ -1,4 +1,4 @@
-import { stepOf, type Step } from '../workspace/workspace.steps';
+import { STEPS, stepOf, type Step } from '../workspace/workspace.steps';
 import { renderFailureOf } from './render-failure';
 
 /**
@@ -123,6 +123,32 @@ function runStage(
   return 'render_queued';
 }
 
+/**
+ * Work the workflow runs beside the video's own path, which may be ahead of it or behind it:
+ * the voice rate (started with the ingest, it can still run while the voice is transcribed) and,
+ * with `LOCALIZATION_SUB_TRACK` on, the subtitle track's read and translation.
+ */
+const BESIDE: ReadonlySet<string> = new Set(['voice_rate', 'read_source_subtitles', 'translate_subtitles']);
+
+function furthestOf(pending: readonly PendingActivityFact[]): Step | undefined {
+  let best: Step | undefined;
+  for (const p of pending) {
+    const step = stepOf(p.name);
+    if (step && (best === undefined || STEPS.indexOf(step) > STEPS.indexOf(best))) best = step;
+  }
+  return best;
+}
+
+/**
+ * Where the video is among the activities running now, whatever order they started in: the
+ * furthest step of its own path (several voice batches run side by side). Work running beside
+ * it decides only when nothing else runs (between two activities of the path, or the run waiting
+ * for the subtitle track before the layout).
+ */
+function stepNow(pending: readonly PendingActivityFact[]): LocalizingStep {
+  return furthestOf(pending.filter((p) => !BESIDE.has(p.name))) ?? furthestOf(pending) ?? 'unknown';
+}
+
 export function computeStage(
   facts: StageFacts,
   open: readonly OpenGeneration[] | undefined,
@@ -158,9 +184,7 @@ function decide(
 
   const openNow = open?.find((o) => o.generation === currentGen);
   if (openNow) {
-    const newest = [...(openNow.pending ?? [])].sort((a, b) => b.atMs - a.atMs)[0];
-    const step = newest ? (stepOf(newest.name) ?? 'unknown') : 'unknown';
-    return { currentGen, stage: 'localizing', step };
+    return { currentGen, stage: 'localizing', step: stepNow(openNow.pending ?? []) };
   }
 
   // The outbox only speaks for the generation it holds.
@@ -203,6 +227,8 @@ export interface AttentionItem {
   reason: string;
   /** Vietnamese suggested action. */
   action: string;
+  /** The Temporal activity a `retrying` or `stuck` reason is about; absent on other codes. */
+  step?: string;
 }
 
 export interface AttentionContext {
@@ -261,10 +287,15 @@ export function attentionOf(
     const openNow = ctx.open?.find((o) => o.generation === currentGen);
     for (const p of openNow?.pending ?? []) {
       if (p.attempt > 1) {
-        items.push({ code: 'retrying', reason: `Bước ${p.name} đang thử lại lần ${p.attempt}.`, action: 'Xem log worker; bước tự thử lại.' });
+        items.push({
+          code: 'retrying',
+          reason: `Bước ${p.name} đang thử lại lần ${p.attempt}.`,
+          action: 'Xem log worker; bước tự thử lại.',
+          step: p.name,
+        });
       } else if (ctx.nowMs - p.atMs > ctx.stuckMs) {
         const minutes = Math.round((ctx.nowMs - p.atMs) / 60_000);
-        items.push({ code: 'stuck', reason: `Bước ${p.name} chạy đã ${minutes} phút.`, action: 'Xem worker và Temporal UI.' });
+        items.push({ code: 'stuck', reason: `Bước ${p.name} chạy đã ${minutes} phút.`, action: 'Xem worker và Temporal UI.', step: p.name });
       }
     }
   }

@@ -80,6 +80,36 @@ export async function setProfileAutoLocalize(
   return rows.length > 0;
 }
 
+export interface ProfileSwitches {
+  autoLocalize: boolean;
+  followed: boolean;
+}
+
+/**
+ * Sets the channel switches that are given and returns both as they now stand, or null
+ * for an unknown channel. Turning follow on from off clears the watermark, so the next
+ * poll only records where the channel is; turning it on again while on keeps it, so
+ * videos posted since the last poll still raise notifications.
+ */
+export async function setProfileSwitches(
+  exec: Executor,
+  secUserId: string,
+  change: Partial<ProfileSwitches>,
+): Promise<ProfileSwitches | null> {
+  const rows = await exec
+    .update(profiles)
+    .set({
+      ...(change.autoLocalize !== undefined && { autoLocalize: change.autoLocalize }),
+      ...(change.followed !== undefined && { followed: change.followed }),
+      ...(change.followed === true && {
+        followWatermark: sql`CASE WHEN ${profiles.followed} THEN ${profiles.followWatermark} END`,
+      }),
+    })
+    .where(eq(profiles.secUserId, secUserId))
+    .returning({ autoLocalize: profiles.autoLocalize, followed: profiles.followed });
+  return rows[0] ?? null;
+}
+
 /** Records the per-video override read by `markDone`. Overrides the channel switch. */
 export async function setLocalizeOnDone(
   exec: Executor,

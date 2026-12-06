@@ -1,16 +1,16 @@
 import { useCallback, useMemo, useState } from 'react';
-import { getCookieStatus, moveCollection, retryJob } from '../api/client';
+import { getCookieStatus, moveCollection } from '../api/client';
 import type { DashboardActionName, VideoListQuery } from '../api/types';
 import { usePolling } from '../hooks/usePolling';
+import { NotificationsCard } from '../notifications/NotificationsCard';
 import { ActionNotice } from './ActionNotice';
-import { AttentionList } from './AttentionList';
 import { AutoQueueSwitch } from './AutoQueueSwitch';
 import { BulkActionBar } from './BulkActionBar';
 import { ChannelsPanel } from './ChannelsPanel';
 import { CollectionsPanel } from './CollectionsPanel';
 import { HealthBar } from './HealthBar';
 import { EMPTY_FILTERS, PAGE_SIZE, PipelineTable, type PipelineFilters } from './PipelineTable';
-import { useAttention, useChannels, useCollections, useHealth, useJobs, useRenderCost, useVideoList } from './useDashboard';
+import { useChannels, useCollections, useHealth, useJobs, useRenderCost, useVideoList } from './useDashboard';
 import { useVideoActions } from './useVideoActions';
 
 function queryOf(f: PipelineFilters): VideoListQuery {
@@ -26,14 +26,14 @@ function queryOf(f: PipelineFilters): VideoListQuery {
   };
 }
 
-export function DashboardPage() {
+/** `channel` comes from `#/?channel=<sec_user_id>`: the channels panel scrolls to that row. */
+export function DashboardPage({ channel }: { channel?: string } = {}) {
   const [filters, setFilters] = useState<PipelineFilters>(EMPTY_FILTERS);
   const [selected, setSelected] = useState<ReadonlySet<string>>(new Set());
 
   const health = useHealth();
   const renderCost = useRenderCost();
   const list = useVideoList(useMemo(() => queryOf(filters), [filters]));
-  const attention = useAttention();
   const channels = useChannels();
   const jobs = useJobs();
   const collections = useCollections();
@@ -42,39 +42,20 @@ export function DashboardPage() {
   const cookie = usePolling(cookieFetcher, 10_000, { pauseWhenHidden: true });
 
   const refreshList = list.refresh;
-  const refreshAttention = attention.refresh;
   const refreshChannels = channels.refresh;
   const refreshJobs = jobs.refresh;
   const refreshCollections = collections.refresh;
   const refreshAll = useCallback(() => {
     refreshList();
-    refreshAttention();
     refreshChannels();
     refreshJobs();
     refreshCollections();
-  }, [refreshList, refreshAttention, refreshChannels, refreshJobs, refreshCollections]);
+  }, [refreshList, refreshChannels, refreshJobs, refreshCollections]);
   const [moveNotice, setMoveNotice] = useState<{ text: string; error: boolean } | null>(null);
-  const [retryingJobs, setRetryingJobs] = useState<ReadonlySet<string>>(new Set());
-  const [jobError, setJobError] = useState<string | null>(null);
   const actions = useVideoActions(refreshAll);
 
   const items = list.data?.items ?? [];
   const selectedItems = items.filter((i) => selected.has(i.aweme_id));
-
-  function retryBlockedJob(id: string) {
-    setJobError(null);
-    setRetryingJobs((prev) => new Set(prev).add(id));
-    void retryJob(id)
-      .catch((err: unknown) => setJobError(err instanceof Error ? err.message : String(err)))
-      .finally(() => {
-        setRetryingJobs((prev) => {
-          const next = new Set(prev);
-          next.delete(id);
-          return next;
-        });
-        refreshAll();
-      });
-  }
 
   function toggle(id: string) {
     setSelected((prev) => {
@@ -127,18 +108,7 @@ export function DashboardPage() {
         <AutoQueueSwitch />
       </header>
 
-      <AttentionList
-        data={attention.data}
-        busy={actions.runner.busy}
-        retryingJobs={retryingJobs}
-        onAction={(action, item) => void actions.perform(action, [item])}
-        onRetryJob={retryBlockedJob}
-      />
-      {jobError ? (
-        <p role="alert" className="text-xs text-status-error-text">
-          Không thử lại được job: {jobError}
-        </p>
-      ) : null}
+      <NotificationsCard />
 
       <ActionNotice runner={actions.runner} />
       {moveNotice ? (
@@ -178,6 +148,7 @@ export function DashboardPage() {
         channels={channels.data}
         collections={collectionItems}
         onChanged={refreshAll}
+        highlightChannel={channel}
       />
       <CollectionsPanel
         collections={collections.data?.items ?? null}

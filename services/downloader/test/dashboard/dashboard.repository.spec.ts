@@ -210,6 +210,13 @@ describe('DashboardRepository (real downloader and localization schemas)', () =>
     expect(channels.find((c) => c.secUserId === 'chB')).toMatchObject({ autoLocalize: false });
   });
 
+  it('says which channels are followed', async () => {
+    await pool.query(`INSERT INTO profiles (sec_user_id, followed) VALUES ('chF', true), ('chN', false)`);
+    const channels = await repo.channels();
+    expect(channels.find((c) => c.secUserId === 'chF')).toMatchObject({ followed: true });
+    expect(channels.find((c) => c.secUserId === 'chN')).toMatchObject({ followed: false });
+  });
+
   it('records actions newest first and reads the host worker heartbeat', async () => {
     await pool.query(
       `INSERT INTO dashboard_actions (aweme_id, action, created_at) VALUES

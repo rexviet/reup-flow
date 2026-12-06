@@ -2,7 +2,6 @@ import type {
   ActionRequest,
   ApproveResult,
   ActionResult,
-  AttentionResponse,
   AutoQueueStatus,
   BatchMediaLink,
   ChannelListResponse,
@@ -24,6 +23,7 @@ import type {
   JobResponse,
   MediaKind,
   MatchDetail,
+  NotificationsPage,
   MediaLink,
   OutfitAcceptResult,
   OutfitClipsResult,
@@ -186,8 +186,20 @@ export async function getDashboardVideo(awemeId: string): Promise<VideoDetailRes
   return request<VideoDetailResponse>(`/api/dashboard/videos/${encodeURIComponent(awemeId)}`);
 }
 
-export async function getAttention(): Promise<AttentionResponse> {
-  return request<AttentionResponse>('/api/dashboard/attention');
+/** Newest first; `before` is the `next_cursor` of the previous page. */
+export async function getNotifications(query: { limit: number; before?: string }): Promise<NotificationsPage> {
+  const params = new URLSearchParams({ limit: String(query.limit) });
+  if (query.before !== undefined) params.set('before', query.before);
+  return request<NotificationsPage>(`/api/notifications?${params.toString()}`);
+}
+
+export async function markNotificationRead(id: string): Promise<{ id: string; read_at: string }> {
+  return request<{ id: string; read_at: string }>(`/api/notifications/${encodeURIComponent(id)}/read`, { method: 'POST' });
+}
+
+/** `asOf` is the `as_of` of the list the user saw (server clock), never the browser's clock. */
+export async function markAllNotificationsRead(asOf: string): Promise<{ updated: number }> {
+  return request<{ updated: number }>('/api/notifications/read-all', { method: 'POST', body: JSON.stringify({ as_of: asOf }) });
 }
 
 export async function getChannels(): Promise<ChannelListResponse> {
@@ -237,6 +249,13 @@ export async function setAutoLocalize(secUserId: string, autoLocalize: boolean):
   await request(`/api/profiles/${encodeURIComponent(secUserId)}`, {
     method: 'PATCH',
     body: JSON.stringify({ auto_localize: autoLocalize }),
+  });
+}
+
+export async function setFollowed(secUserId: string, followed: boolean): Promise<void> {
+  await request(`/api/profiles/${encodeURIComponent(secUserId)}`, {
+    method: 'PATCH',
+    body: JSON.stringify({ followed }),
   });
 }
 

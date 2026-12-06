@@ -10,13 +10,41 @@ import { PARSER_CLIENT } from '../parser/parser.module';
 import { STORAGE } from '../storage/storage.module';
 import type { Storage } from '../storage/storage.interface';
 import { DownloadLane, type VideoUrlSource } from './download.lane';
-import { EnumerateLane, type EnumerateParser } from './enumerate.lane';
+import { EnumerateLane, type EnumerateParser, type PostPageSource } from './enumerate.lane';
+import { ChannelFollowLane } from './channel-follow.lane';
+import { NOTIFIABLE, type INotifiable } from '../notifications/notifiable';
+import { NotificationsModule } from '../notifications/notifications.module';
 import { LaneSupervisor } from './lane.supervisor';
 import type { LaneLogger, LaneRunner } from './lane.runner';
 import { DOWNLOAD_LANES, LANE_LOGGER, LANES } from './lanes.tokens';
 import { ReaperLane } from './reaper.lane';
 import { ProbeHealthCheck } from '../parser/probe-health';
 import type { ProbeSource } from '../parser/f4-probe';
+
+/**
+ * The follow lane for this env, or null when `FOLLOW_POLL_MINUTES` is 0. Null rather
+ * than a lane with a zero wait: a zero `idleDelayMs` would re-poll every followed
+ * channel back to back on the cookie enumerate depends on.
+ */
+export function followLaneFrom(
+  logger: LaneLogger,
+  db: Executor,
+  parser: PostPageSource,
+  notifiable: INotifiable,
+  env: Env,
+): ChannelFollowLane | null {
+  if (env.FOLLOW_POLL_MINUTES === 0) return null;
+  return new ChannelFollowLane(logger, db, parser, notifiable, {
+    pollMs: env.FOLLOW_POLL_MINUTES * 60_000,
+    channelGapMs: env.FOLLOW_CHANNEL_GAP_SECONDS * 1_000,
+    pageSize: env.FOLLOW_PAGE_SIZE,
+  });
+}
+
+/** The follow lane's entries in `LANES`: none when it is off, never a null entry. */
+export function followLanes(follow: ChannelFollowLane | null): LaneRunner[] {
+  return follow ? [follow] : [];
+}
 
 /**
  * The lane layer.
@@ -38,6 +66,8 @@ import type { ProbeSource } from '../parser/f4-probe';
  * still only communicate through Postgres.
  */
 @Module({
+  // The neutral notifications module, for the follow lane's `NOTIFIABLE`.
+  imports: [NotificationsModule],
   providers: [
     {
       // One `RedactingLogger`, shared. Lanes handle Douyin responses and
@@ -117,8 +147,15 @@ import type { ProbeSource } from '../parser/f4-probe';
         ),
     },
     {
+      // Null when `FOLLOW_POLL_MINUTES` is 0: the lane is then left out of `LANES`,
+      // so the supervisor neither starts it nor reports it stale.
+      provide: ChannelFollowLane,
+      inject: [LANE_LOGGER, DB, PARSER_CLIENT, NOTIFIABLE, ENV],
+      useFactory: followLaneFrom,
+    },
+    {
       provide: LANES,
-      inject: [ReaperLane, EnumerateLane, DOWNLOAD_LANES],
+      inject: [ReaperLane, EnumerateLane, DOWNLOAD_LANES, ChannelFollowLane],
       // Exactly one reaper: a second would double every sweep's work for no
       // gain, since the sweeps are idempotent and the only effect is
       // contention.
@@ -139,11 +176,15 @@ import type { ProbeSource } from '../parser/f4-probe';
       // rate at which the cookie gets banned.
       // `test/lanes/enumerate-global-concurrency.spec.ts` measures the request
       // rate through this exact array so the diff cannot pass silently.
+      //
+      // One follow lane, for the same reason: it pages Douyin through the same
+      // parser and cookie, one channel at a time.
       useFactory: (
         reaper: ReaperLane,
         enumerate: EnumerateLane,
         downloads: DownloadLane[],
-      ): LaneRunner[] => [reaper, enumerate, ...downloads],
+        follow: ChannelFollowLane | null,
+      ): LaneRunner[] => [reaper, enumerate, ...downloads, ...followLanes(follow)],
     },
     {
       /**

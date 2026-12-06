@@ -76,7 +76,7 @@ describe('PATCH /api/profiles/:secUserId', () => {
     await db.insert(profiles).values({ secUserId: 'p1' });
     const on = await patch('p1', { auto_localize: true });
     expect(on.status).toBe(200);
-    expect(on.body).toEqual({ sec_user_id: 'p1', auto_localize: true });
+    expect(on.body).toEqual({ sec_user_id: 'p1', auto_localize: true, followed: false });
     expect((await db.select().from(profiles))[0]!.autoLocalize).toBe(true);
 
     await patch('p1', { auto_localize: false });
@@ -98,7 +98,52 @@ describe('PATCH /api/profiles/:secUserId', () => {
     expect((await patch('nope', { auto_localize: true })).status).toBe(404);
   });
 
-  it.each([['missing', {}], ['not a boolean', { auto_localize: 'yes' }]])(
+  it('turns follow on and clears the watermark, so the next poll only records one', async () => {
+    await db.insert(profiles).values({ secUserId: 'p1', followWatermark: new Date('2026-01-01T00:00:00Z') });
+    const on = await patch('p1', { followed: true });
+    expect(on.status).toBe(200);
+    expect(on.body).toEqual({ sec_user_id: 'p1', auto_localize: false, followed: true });
+    const [row] = await db.select().from(profiles);
+    expect(row).toMatchObject({ followed: true, followWatermark: null, autoLocalize: false });
+  });
+
+  it('keeps the watermark when follow is already on, so videos since the last poll are not lost', async () => {
+    const mark = new Date('2026-03-04T05:06:07Z');
+    await db.insert(profiles).values({ secUserId: 'p1', followed: true, followWatermark: mark });
+    expect((await patch('p1', { followed: true })).status).toBe(200);
+    expect((await db.select().from(profiles))[0]!.followWatermark).toEqual(mark);
+  });
+
+  it('turns follow off without touching auto_localize', async () => {
+    await db.insert(profiles).values({ secUserId: 'p1', followed: true, autoLocalize: true });
+    const off = await patch('p1', { followed: false });
+    expect(off.body).toEqual({ sec_user_id: 'p1', auto_localize: true, followed: false });
+    expect((await db.select().from(profiles))[0]).toMatchObject({ followed: false, autoLocalize: true });
+  });
+
+  it('sets both switches in one call', async () => {
+    await db.insert(profiles).values({ secUserId: 'p1' });
+    const res = await patch('p1', { auto_localize: true, followed: true });
+    expect(res.body).toEqual({ sec_user_id: 'p1', auto_localize: true, followed: true });
+  });
+
+  it('auto_localize alone leaves follow alone', async () => {
+    const mark = new Date('2026-03-04T05:06:07Z');
+    await db.insert(profiles).values({ secUserId: 'p1', followed: true, followWatermark: mark });
+    await patch('p1', { auto_localize: true });
+    expect((await db.select().from(profiles))[0]).toMatchObject({ followed: true, followWatermark: mark });
+  });
+
+  it('404s for an unknown channel when following', async () => {
+    expect((await patch('nope', { followed: true })).status).toBe(404);
+  });
+
+  it.each([
+    ['missing', {}],
+    ['not a boolean', { auto_localize: 'yes' }],
+    ['followed not a boolean', { followed: 1 }],
+    ['an unknown field only', { muted: true }],
+  ])(
     'rejects %s with 400',
     async (_label, body) => {
       await db.insert(profiles).values({ secUserId: 'p1' });

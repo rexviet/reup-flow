@@ -18,6 +18,7 @@ import { WorkspaceModule } from "./workspace/workspace.module";
 import { CollectionsModule } from "./collections/collections.module";
 import { ProductsModule } from "./products/products.module";
 import { OutfitModule } from "./outfit/outfit.module";
+import { NotificationsModule } from "./notifications/notifications.module";
 
 /**
  * `ApiKeyGuard` is registered here as `APP_GUARD` -- the one place that
@@ -62,6 +63,7 @@ import { OutfitModule } from "./outfit/outfit.module";
     CollectionsModule,
     ProductsModule,
     OutfitModule,
+    NotificationsModule,
   ],
   controllers: [HealthController],
   providers: [{ provide: APP_GUARD, useClass: ApiKeyGuard }],

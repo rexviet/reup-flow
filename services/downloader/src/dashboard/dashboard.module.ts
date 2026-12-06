@@ -18,6 +18,10 @@ import { DashboardHealthService } from './dashboard.health.service';
 import { DashboardRepository } from './dashboard.repository';
 import { DashboardService } from './dashboard.service';
 import { ProfilesController } from './profiles.controller';
+import { NOTIFIABLE, type INotifiable } from '../notifications/notifiable';
+import { NotificationsModule } from '../notifications/notifications.module';
+import { NotificationsService } from '../notifications/notifications.service';
+import { AttentionNotifier } from './attention.notifier';
 
 /**
  * The read side of the dashboard. Temporal reaches it only through the reader
@@ -25,7 +29,7 @@ import { ProfilesController } from './profiles.controller';
  * `ENV`, `PG_POOL`, `REDIS` and the task-queue probe come from global modules.
  */
 @Module({
-  imports: [WorkspaceModule],
+  imports: [WorkspaceModule, NotificationsModule],
   controllers: [
     DashboardController,
     DashboardActionsController,
@@ -51,6 +55,13 @@ import { ProfilesController } from './profiles.controller';
       inject: [DashboardRepository, DASHBOARD_TEMPORAL, ENV],
       useFactory: (repo: DashboardRepository, temporal: DashboardTemporal, env: Env) =>
         new DashboardService(repo, temporal, env.DASHBOARD_STUCK_MINUTES),
+    },
+    {
+      // Sweeps attention into notifications every NOTIFY_SWEEP_SECONDS (0 turns it off).
+      provide: AttentionNotifier,
+      inject: [DashboardService, NOTIFIABLE, NotificationsService, ENV],
+      useFactory: (dashboard: DashboardService, notifiable: INotifiable, notifications: NotificationsService, env: Env) =>
+        new AttentionNotifier(dashboard, notifiable, notifications, env.NOTIFY_SWEEP_SECONDS * 1000),
     },
   ],
   // The collection cover preview reads review manifests and signs source links with these;

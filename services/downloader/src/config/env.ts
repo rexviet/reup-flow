@@ -176,6 +176,22 @@ export const envSchema = z
      */
     DASHBOARD_STUCK_MINUTES: positiveInt("DASHBOARD_STUCK_MINUTES").default(30),
     /**
+     * How often the attention sweep turns the dashboard's attention reasons into
+     * notifications. `0` turns the sweep off. Each sweep reads Temporal once, like an
+     * open dashboard does.
+     */
+    NOTIFY_SWEEP_SECONDS: boundedInt("NOTIFY_SWEEP_SECONDS", 0, 86400).default(60),
+    /**
+     * Minutes between polls of the followed channels for new videos. `0` turns the
+     * follow lane off. Each poll asks Douyin for one page per followed channel, through
+     * the same parser and cookie as enumerate.
+     */
+    FOLLOW_POLL_MINUTES: boundedInt("FOLLOW_POLL_MINUTES", 0, 1440).default(30),
+    /** Seconds the follow poll waits between two channels, to spread its requests out. */
+    FOLLOW_CHANNEL_GAP_SECONDS: boundedInt("FOLLOW_CHANNEL_GAP_SECONDS", 0, 3600).default(5),
+    /** Items asked for on each followed channel's first page. */
+    FOLLOW_PAGE_SIZE: boundedInt("FOLLOW_PAGE_SIZE", 1, 50).default(20),
+    /**
      * HMAC key for the signed dashboard media URLs. Unset means the media routes answer
      * 503; there is no built-in default, because a published default would let anyone
      * who reads the source sign a URL.

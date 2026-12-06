@@ -404,3 +404,41 @@ describe("ADD_LIVE_TAG_API_KEY", () => {
     expect(message).not.toContain(short);
   });
 });
+
+describe("NOTIFY_SWEEP_SECONDS", () => {
+  it("defaults to 60 and accepts 0, which turns the attention sweep off", () => {
+    expect(parseEnv(validEnv()).NOTIFY_SWEEP_SECONDS).toBe(60);
+    expect(parseEnv(validEnv({ NOTIFY_SWEEP_SECONDS: "0" })).NOTIFY_SWEEP_SECONDS).toBe(0);
+    expect(parseEnv(validEnv({ NOTIFY_SWEEP_SECONDS: "300" })).NOTIFY_SWEEP_SECONDS).toBe(300);
+  });
+
+  it.each(["-1", "1.5", "abc", "86401"])("rejects %s", (value) => {
+    expect(() => parseEnv(validEnv({ NOTIFY_SWEEP_SECONDS: value }))).toThrow(/NOTIFY_SWEEP_SECONDS/);
+  });
+});
+
+describe("channel follow poll", () => {
+  it("defaults to a 30-minute poll, a 5-second gap and a 20-item page", () => {
+    const env = parseEnv(validEnv());
+    expect(env.FOLLOW_POLL_MINUTES).toBe(30);
+    expect(env.FOLLOW_CHANNEL_GAP_SECONDS).toBe(5);
+    expect(env.FOLLOW_PAGE_SIZE).toBe(20);
+  });
+
+  it("accepts 0 minutes, which turns the follow lane off", () => {
+    expect(parseEnv(validEnv({ FOLLOW_POLL_MINUTES: "0" })).FOLLOW_POLL_MINUTES).toBe(0);
+    expect(parseEnv(validEnv({ FOLLOW_CHANNEL_GAP_SECONDS: "0" })).FOLLOW_CHANNEL_GAP_SECONDS).toBe(0);
+  });
+
+  it.each([
+    ["FOLLOW_POLL_MINUTES", "-1"],
+    ["FOLLOW_POLL_MINUTES", "1.5"],
+    ["FOLLOW_POLL_MINUTES", "1441"],
+    ["FOLLOW_CHANNEL_GAP_SECONDS", "abc"],
+    ["FOLLOW_CHANNEL_GAP_SECONDS", "3601"],
+    ["FOLLOW_PAGE_SIZE", "0"],
+    ["FOLLOW_PAGE_SIZE", "51"],
+  ])("rejects %s=%s", (key, value) => {
+    expect(() => parseEnv(validEnv({ [key]: value }))).toThrow(new RegExp(key));
+  });
+});

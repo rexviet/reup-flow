@@ -51,7 +51,8 @@
       "files": [
         "services/downloader/src/jobs/**",
         "services/downloader/src/videos/**",
-        "services/downloader/src/cookie/**"
+        "services/downloader/src/cookie/**",
+        "services/downloader/src/notifications/**"
       ],
       "rules": {
         "no-restricted-imports": [

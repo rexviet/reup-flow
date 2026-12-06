@@ -11,6 +11,11 @@ const EXPECTED: Record<string, 'prepare' | 'translate' | 'dub' | 'review'> = {
   ingest: 'prepare',
   classify_video: 'prepare',
   detect_subtitles: 'prepare',
+  detect_watermarks: 'prepare',
+  // The subtitle track (LOCALIZATION_SUB_TRACK) runs beside the voice: the band is read at the
+  // end of the preparation and translated as the script is.
+  read_source_subtitles: 'prepare',
+  translate_subtitles: 'translate',
   detect_singing: 'prepare',
   transcribe: 'prepare',
   vbee_stt: 'prepare',
@@ -35,14 +40,18 @@ const EXPECTED: Record<string, 'prepare' | 'translate' | 'dub' | 'review'> = {
   check_voice: 'dub',
   assemble_audio: 'dub',
   revoice_synthesize: 'dub',
+  revoice_synthesize_cue: 'dub',
   revoice_mix: 'dub',
+  revoice_mix_batch: 'dub',
   revoice_commit: 'dub',
+  revoice_commit_batch: 'dub',
   revoice_failed: 'dub',
   agent__dubber: 'dub',
   layout_captions: 'review',
   persist_json: 'review',
   capture_review_source: 'review',
   build_review_project: 'review',
+  build_review_project_v2: 'review',
   review_render: 'review',
   review_before_render: 'review',
   review_dub: 'review',
@@ -90,7 +99,7 @@ describe('stepOf against the localization source', () => {
     const root = resolve(__dirname, '../../../localization/src');
     const names = new Set<string>();
     for (const file of pythonFiles(root)) {
-      for (const m of readFileSync(file, 'utf8').matchAll(/@activity\.defn\(\s*name="([a-z_]+)"/g)) names.add(m[1]);
+      for (const m of readFileSync(file, 'utf8').matchAll(/@activity\.defn\(\s*name="([a-z0-9_]+)"/g)) names.add(m[1]);
     }
     expect(names.size).toBeGreaterThan(20);
     expect([...names].filter((n) => stepOf(n) === undefined)).toEqual([]);
