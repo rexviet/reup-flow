@@ -1,0 +1,21 @@
+services/downloader/test/storage/s3.part-sizes.spec.ts
+  s_2646449ddba5cb::t_d4b6661b74386b 1-197
+services/downloader/src/storage/s3.storage.ts
+  s_2646449ddba5cb::t_f78702be545694 117,131-136,141,143-155,159
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "d07650c6020184e5a1381e45280189b07458de85",
+  "prompts": {},
+  "sessions": {
+    "s_2646449ddba5cb": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "da42d26f-799c-4b5c-a4bd-2ae662f4e3f0",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Viet Phung <vietphung@everfit.io>"
+    }
+  }
+}
