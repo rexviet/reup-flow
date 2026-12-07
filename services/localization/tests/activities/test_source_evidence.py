@@ -5,11 +5,23 @@ import pytest
 from temporalio.exceptions import ApplicationError
 from temporalio.testing import ActivityEnvironment
 
+from localization.activities import complete_transcript as complete_module
 from localization.activities import source_evidence as module
+from localization.activities.complete_transcript import CompleteTranscriptActivity
 from localization.activities.source_evidence import SourceEvidenceActivity, sample_times
 from localization.agents.localizer import LocalizerDeps
+from localization.contracts import (
+    BBox,
+    SttSegment,
+    SubtitleDocument,
+    SubtitleTrack,
+    Transcript,
+    TranscriptDocument,
+)
+from localization.contracts.review_project import SourceSnapshot
 from localization.contracts.source_evidence import SubtitleReading, SubtitleReadings
 from localization.providers.errors import PermanentProviderError, TransientProviderError
+from tests.support.inputs import make_input
 
 
 @pytest.fixture
@@ -237,3 +249,169 @@ async def test_retry_repairs_only_failed_reading_and_reuses_completed_segments(
     result = await env.run(activity.collect, deps)
     assert len(result.evidence) == 2
     assert len(reader.calls) == 3
+
+
+# --- reuse of the band read for the transcript -------------------------------------------
+
+BAND_SPEC = make_input().model_copy(
+    update={
+        "source_snapshot": SourceSnapshot(
+            source_key="source/7001.mp4",
+            etag='"etag"',
+            snapshot_key="work/7001/g1/r0/source.mp4",
+            sha256="a" * 64,
+        )
+    }
+)
+BAND_TRANSCRIPT = "work/7001/g1/r0/transcript.json"
+BAND_SUBTITLES = "work/7001/g1/r0/subtitles.json"
+BAND_LINES = ((1000, 3000, "快徒儿快放手吧"), (5000, 7000, "你以为在拍电影吗"))
+
+
+DETECTED_BAND = (1450, 200)  # the region below, padded by half its height
+
+
+class BandReader:
+    """Reads the line on screen at each frame time, unless the frame was cropped to the
+    `blank` band (the dialogue is elsewhere); counts its requests."""
+
+    model_id = "vision-model"
+    frames_per_read = 8
+
+    def __init__(self, blank=None) -> None:
+        self.calls: list[list[int]] = []
+        self._blank = repr(blank).encode()
+
+    async def read_subtitles(self, samples):
+        self.calls.append([t for t, _ in samples])
+        return SubtitleReadings(
+            readings=tuple(
+                SubtitleReading(
+                    time_ms=t,
+                    text=""
+                    if frame == self._blank
+                    else next((x for a, b, x in BAND_LINES if a <= t < b), ""),
+                )
+                for t, frame in samples
+            )
+        )
+
+
+class Locator:
+    """The host OCR reading whole frames: each heard line is found at rows 1000-1080."""
+
+    async def read(self, frames):
+        return [
+            {
+                "height": 1920,
+                "lines": [{"text": text, "score": 0.99, "box": [0, 1000, 1000, 1080]}],
+            }
+            for (_, _, text), _ in zip(BAND_LINES, frames, strict=True)
+        ]
+
+
+def band_deps(transcript_key: str = BAND_TRANSCRIPT) -> LocalizerDeps:
+    return LocalizerDeps(
+        aweme_id="7001",
+        workflow_id="video-7001-g1",
+        channel_id="chan_1",
+        transcript_key=transcript_key,
+        subtitle_key=BAND_SUBTITLES,
+        source_video_key=BAND_SPEC.source_snapshot.snapshot_key,
+        syllables_per_sec=4,
+        segment_count=2,
+        contextual=True,
+    )
+
+
+@pytest.fixture
+def band_video(review_store, monkeypatch):
+    """A 10 s source with a detected subtitle region and two heard lines; every frame taken
+    is recorded with the band it was cropped to."""
+    segments = (
+        SttSegment(id=0, start_ms=1000, end_ms=3000, text="快徒儿快放手吧"),
+        SttSegment(id=1, start_ms=5000, end_ms=7000, text="你以为在拍电影吗"),
+    )
+    doc = TranscriptDocument(language="zh", duration_ms=10_000, segments=segments, words=())
+    review_store.put_bytes(BAND_TRANSCRIPT, doc.model_dump_json().encode())
+    subs = SubtitleDocument(
+        width=1080,
+        height=1920,
+        region=BBox(x=40, y=1500, w=1000, h=100),
+        cues=(),
+        duration_ms=10_000,
+    )
+    review_store.put_bytes(BAND_SUBTITLES, subs.model_dump_json().encode())
+    review_store.put_bytes(BAND_SPEC.source_snapshot.snapshot_key, b"source video")
+    taken: list[tuple[int, tuple[int, int] | None]] = []
+
+    def frame(_video, time_ms, _output, band=None):
+        taken.append((time_ms, band))
+        return repr(band).encode()
+
+    monkeypatch.setattr(module, "source_frame", frame)
+    monkeypatch.setattr(complete_module, "source_frame", frame)
+    return taken
+
+
+async def read_band(store, reader, locator=None) -> Transcript:
+    return await ActivityEnvironment().run(
+        CompleteTranscriptActivity(store, reader, locator).complete_transcript,
+        BAND_SPEC,
+        Transcript(transcript_key=BAND_TRANSCRIPT, segment_count=2),
+        SubtitleTrack(subtitle_key=BAND_SUBTITLES, region=None),
+    )
+
+
+async def test_evidence_takes_the_band_read_for_the_transcript_without_reading_again(
+    review_store, band_video
+):
+    reader = BandReader()
+    completed = await read_band(review_store, reader)
+    band_calls = len(reader.calls)
+    assert band_calls == 3  # 20 frames, 8 to a request
+    taken = len(band_video)
+    result = await ActivityEnvironment().run(
+        SourceEvidenceActivity(review_store, reader).collect,
+        band_deps(completed.transcript_key),
+    )
+    assert len(reader.calls) == band_calls and len(band_video) == taken
+    assert [[r.text for r in e.readings] for e in result.evidence] == [
+        ["快徒儿快放手吧"],
+        ["你以为在拍电影吗"],
+    ]
+    # Each reading is dated at the band frame it was read on, within a quarter second of
+    # the moment the evidence step samples.
+    first = result.evidence[0].readings[0].time_ms
+    assert first % 500 == 250 and 1000 <= first < 3000
+
+
+async def test_evidence_reads_afresh_when_the_transcript_read_another_band(
+    review_store, band_video
+):
+    # The detected band shows no dialogue; the transcript read the rows it was found on.
+    reader = BandReader(blank=DETECTED_BAND)
+    completed = await read_band(review_store, reader, Locator())
+    assert len([t for t, band in band_video if band == (960, 160)]) == 20
+    before, taken = len(reader.calls), len(band_video)
+    result = await ActivityEnvironment().run(
+        SourceEvidenceActivity(review_store, reader).collect,
+        band_deps(completed.transcript_key),
+    )
+    # The evidence step reads its own band, as before: those frames were never kept.
+    assert len(reader.calls) == before + 2  # eight frames a segment, eight to a request
+    assert {band for _, band in band_video[taken:]} == {DETECTED_BAND}
+    assert [e.readings for e in result.evidence] == [(), ()]
+
+
+async def test_evidence_reads_afresh_when_no_band_was_kept(review_store, band_video):
+    reader = BandReader()
+    result = await ActivityEnvironment().run(
+        SourceEvidenceActivity(review_store, reader).collect, band_deps()
+    )
+    assert len(reader.calls) == 2  # eight frames a segment, eight to a request
+    assert {band for _, band in band_video} == {DETECTED_BAND}
+    assert [[r.text for r in e.readings] for e in result.evidence] == [
+        ["快徒儿快放手吧"],
+        ["你以为在拍电影吗"],
+    ]

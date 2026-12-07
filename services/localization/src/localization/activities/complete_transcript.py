@@ -17,8 +17,6 @@ the first is kept.
 
 import asyncio
 import difflib
-import hashlib
-import json
 import re
 import statistics
 import tempfile
@@ -29,6 +27,12 @@ from pathlib import Path
 
 from temporalio import activity
 
+from localization.activities.band_readings import (
+    FULL_STEP_MS,
+    band_duration,
+    band_plans,
+    readings_key,
+)
 from localization.activities.errors import provider_errors
 from localization.activities.ffmpeg import run_blocking
 from localization.activities.ingest import download_source
@@ -54,7 +58,6 @@ from localization.storage.object_store import (
     work_key_for,
 )
 
-PROMPT_VERSION = "subtitle-speech-2"
 # Kept for the sampling evaluation (`eval/subtitle_sampling_gepa.py`), which measures the
 # earlier way of reading only where nobody speaks: a stretch shorter than MIN_GAP_MS
 # between two spoken lines is the pause between them, and frames were read EDGE_MS inside.
@@ -63,12 +66,7 @@ EDGE_MS = 300
 # Spans read at once: each is a few ffmpeg seeks and one vision request.
 READ_CONCURRENCY = 4
 DOCUMENT_NAME = "transcript.subtitles.json"
-# The cues (from a frame every 4 s) cannot say where the lines are: a line shown for under
-# a second lies between two of their frames. The whole band is read instead: a frame every
-# FULL_STEP_MS, at the middle of its slot, the reader's frames_per_read frames to a request
-# (READ_BATCH when it names none).
-FULL_STEP_MS = 500
-READ_BATCH = 8
+# The whole band is read a frame every FULL_STEP_MS (see `band_readings`).
 # Two readings are one line misread when at least this alike: one wrong character in a
 # line of five. Lines that follow each other share words far more often than that
 # (0.6 for two lines of one real dialogue), so the neighbour test's ratio would merge them.
@@ -180,11 +178,6 @@ def band_of_rows(rows: Sequence[tuple[int, int]], frame_height: int) -> tuple[in
     padding = max(16, (bottom - top) // 2)
     start = max(0, top - padding)
     return (start, min(frame_height, bottom + padding) - start)
-
-
-def full_band_times(duration_ms: int) -> list[int]:
-    """The middle of every FULL_STEP_MS slot of the video."""
-    return list(range(FULL_STEP_MS // 2, max(1, duration_ms), FULL_STEP_MS))
 
 
 def lines_from_readings(
@@ -362,13 +355,8 @@ class CompleteTranscriptActivity:
             band = await self._checked_band(spec, doc, subs, band)
             if band is None:
                 return transcript
-        duration = (
-            subs.duration_ms or doc.duration_ms or max((c.end_ms for c in subs.cues), default=0)
-        )
-        times = full_band_times(duration)
-        size = getattr(self._reader, "frames_per_read", READ_BATCH)
-        batches = [times[i : i + size] for i in range(0, len(times), size)]
-        plans = [((batch[0], batch[-1]), batch) for batch in batches]
+        duration = band_duration(subs, doc)
+        plans = band_plans(duration, self._reader)
         results = await self._read(spec, transcript, band, plans)
         readings = [r for result in results for r in result.readings]
         return await self._commit(spec, transcript, doc, lines_from_readings(readings, duration))
@@ -425,13 +413,10 @@ class CompleteTranscriptActivity:
         again."""
         video_key = source_video_key(spec)
         prefix = transcript.transcript_key.rsplit("/", 1)[0] + "/"
-        keyed = []
-        for span, times in plans:
-            identity = json.dumps(
-                [PROMPT_VERSION, self._reader.model_id, video_key, span, times, band]
-            ).encode()
-            key = prefix + "subtitle-speech/" + hashlib.sha256(identity).hexdigest() + ".json"
-            keyed.append((span, times, key))
+        keyed = [
+            (span, times, readings_key(prefix, self._reader.model_id, video_key, span, times, band))
+            for span, times in plans
+        ]
         with provider_errors(), tempfile.TemporaryDirectory(prefix="subtitle-speech-") as temp:
             root = Path(temp)
             video = root / "source.mp4"

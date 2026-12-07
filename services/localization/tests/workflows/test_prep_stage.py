@@ -1311,3 +1311,20 @@ def test_a_long_video_gets_three_times_its_length_to_be_transcribed():
 
     assert transcribe_options(3 * 60_000)["start_to_close_timeout"] == timedelta(minutes=30)
     assert transcribe_options(36 * 60_000)["start_to_close_timeout"] == timedelta(minutes=108)
+
+
+def test_a_long_video_gets_three_times_its_length_to_read_its_subtitle_band():
+    from datetime import timedelta
+
+    from localization.workflows.video_localization import (
+        COMPLETE_TRANSCRIPT,
+        complete_transcript_options,
+    )
+
+    short = complete_transcript_options(3 * 60_000)
+    assert short["start_to_close_timeout"] == timedelta(minutes=30)
+    assert complete_transcript_options(0)["start_to_close_timeout"] == timedelta(minutes=30)
+    long = complete_transcript_options(36 * 60_000)
+    assert long["start_to_close_timeout"] == timedelta(minutes=108)
+    assert long["heartbeat_timeout"] == COMPLETE_TRANSCRIPT["heartbeat_timeout"]
+    assert long["task_queue"] == COMPLETE_TRANSCRIPT["task_queue"]

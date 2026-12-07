@@ -289,6 +289,16 @@ def assemble_audio_options(duration_ms: int) -> dict:
     minutes = max(20, math.ceil(6 * duration_ms / 60_000))
     return {**ASSEMBLE_AUDIO, "start_to_close_timeout": timedelta(minutes=minutes)}
 
+
+def complete_transcript_options(duration_ms: int) -> dict:
+    """`COMPLETE_TRANSCRIPT`, with room for a long video: a 36-minute one ran past 30
+    minutes. The band is read a frame every half second, 120 frames a minute of video, and
+    the subtitle reader answers one request at a time; at ~1.5 s a frame even a video whose
+    every frame needs the vision model fits in three times its length."""
+    minutes = max(30, math.ceil(3 * duration_ms / 60_000))
+    return {**COMPLETE_TRANSCRIPT, "start_to_close_timeout": timedelta(minutes=minutes)}
+
+
 LAYOUT = dict(
     task_queue=MEDIA_QUEUE,
     start_to_close_timeout=timedelta(minutes=10),
@@ -507,7 +517,7 @@ class VideoLocalizationWorkflow:
                 "complete_transcript",
                 args=[spec, prep.transcript, prep.subtitles],
                 result_type=Transcript,
-                **COMPLETE_TRANSCRIPT,
+                **complete_transcript_options(prep.ingest.duration_ms),
             )
             prep = prep.model_copy(update={"transcript": transcript})
             if transcript.segment_count == 0:
@@ -669,7 +679,7 @@ class VideoLocalizationWorkflow:
                 "complete_transcript",
                 args=[spec, prep.transcript, prep.subtitles],
                 result_type=Transcript,
-                **COMPLETE_TRANSCRIPT,
+                **complete_transcript_options(prep.ingest.duration_ms),
             )
             prep = prep.model_copy(update={"transcript": transcript})
         if workflow.patched(SINGING_PATCH):

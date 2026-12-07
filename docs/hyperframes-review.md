@@ -14,7 +14,10 @@ Review-project Localizer mới có activity `localizer_source_evidence`: đọc 
 trên nhiều frame theo timestamp từ source snapshot của đúng generation, rồi đưa
 bằng chứng vào cả prompt đầu và prompt sửa. OCR đọc nguyên văn, không dịch; Localizer
 đối chiếu với ASR và ngữ cảnh. Evidence không đủ vẫn phải `unresolved`, không bịa
-câu để lấp chỗ trống. Cache có namespace generation/model/prompt, và marker Temporal
+câu để lấp chỗ trống. Khi `complete_transcript` đã đọc cả dải phụ đề (mỗi 0,5 s) trên
+đúng dải đó, evidence lấy bản đọc của frame gần nhất (cách ≤ 250 ms) thay vì đọc lại;
+chỉ đọc mới khi `complete_transcript` chuyển sang dải khác hoặc không có bản đọc lưu
+sẵn. Cache có namespace generation/model/prompt, và marker Temporal
 giữ đường replay cũ. Cần deploy worker hiểu activity mới trước khi chạy canary;
 legacy delivery không gọi bước này. Source của behavior nằm ở
 [`source_evidence.py`](../services/localization/src/localization/activities/source_evidence.py).

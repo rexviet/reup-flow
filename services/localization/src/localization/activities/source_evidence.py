@@ -12,6 +12,12 @@ from pathlib import Path
 from temporalio import activity
 from temporalio.exceptions import ApplicationError
 
+from localization.activities.band_readings import (
+    band_duration,
+    band_plans,
+    nearest_frame,
+    readings_key,
+)
 from localization.activities.errors import provider_errors
 from localization.activities.ffmpeg import probe_video, run_blocking, run_ffmpeg
 from localization.activities.localizer_ports import read_subtitle_document, read_transcript_document
@@ -19,7 +25,12 @@ from localization.activities.synthesize import background_heartbeat
 from localization.agents.localizer import LocalizerDeps
 from localization.contracts import SubtitleDocument
 from localization.contracts.limits import ensure_payload_fits
-from localization.contracts.source_evidence import SourceEvidence, SourceEvidenceDocument
+from localization.contracts.source_evidence import (
+    SourceEvidence,
+    SourceEvidenceDocument,
+    SubtitleReading,
+    SubtitleReadings,
+)
 from localization.providers.errors import PermanentProviderError
 from localization.storage.object_store import ArtifactMissingError
 
@@ -119,10 +130,55 @@ def source_frame(video: Path, time_ms: int, output: Path, band=None) -> bytes:
         output.unlink(missing_ok=True)
 
 
+def evidence_from_band(segment, times, band_texts: dict[int, str]) -> SourceEvidence | None:
+    """A segment's evidence from the whole band's kept readings: at each of its `times`, the
+    reading of the nearest band frame (at most a quarter second away). None when a time has
+    no kept frame there (the band was read elsewhere, or not at all): it is read afresh."""
+    seen, readings = set(), []
+    for time_ms in times:
+        frame = nearest_frame(time_ms)
+        if frame not in band_texts:
+            return None
+        text = band_texts[frame]
+        if text.strip() and text not in seen:
+            seen.add(text)
+            readings.append(SubtitleReading(time_ms=frame, text=text))
+    return SourceEvidence(segment_id=segment.id, readings=tuple(readings))
+
+
 class SourceEvidenceActivity:
     def __init__(self, store, reader):
         self.store = store
         self.reader = reader
+
+    async def _band_texts(self, deps, prefix, band, subtitles, transcript) -> dict[int, str]:
+        """The text `complete_transcript` read at each frame of the subtitle band, by frame
+        time, from the batches it kept for this video, reader and band; empty when it read
+        none (no band, another band, or a run from before the band was read whole). A frame
+        a kept batch carries no reading for showed no text."""
+        if band is None:
+            return {}
+        plans = band_plans(band_duration(subtitles, transcript), self.reader)
+        model_id = self.reader.model_id
+
+        async def load(span, times) -> dict[int, str]:
+            key = readings_key(prefix, model_id, deps.source_video_key, span, times, band)
+            try:
+                data = await asyncio.to_thread(
+                    self.store.get_bytes, key, produced_by="complete_transcript"
+                )
+            except ArtifactMissingError:
+                return {}
+            texts = dict.fromkeys(times, "")
+            for reading in SubtitleReadings.model_validate_json(data).readings:
+                if reading.time_ms in texts:
+                    texts[reading.time_ms] = reading.text
+            return texts
+
+        texts: dict[int, str] = {}
+        for span, times in plans:
+            texts.update(await load(span, times))
+        return texts
 
     @activity.defn(name="localizer_source_evidence")
     async def collect(self, deps: LocalizerDeps) -> SourceEvidenceDocument:
@@ -140,11 +196,6 @@ class SourceEvidenceActivity:
         with provider_errors(), tempfile.TemporaryDirectory(prefix="source-evidence-") as temp:
             root = Path(temp)
             video = root / "source.mp4"
-            await run_blocking(
-                partial(self.store.download_file, produced_by="capture_review_source"),
-                deps.source_video_key,
-                video,
-            )
             transcript = await asyncio.to_thread(
                 read_transcript_document, self.store, deps.transcript_key
             )
@@ -152,6 +203,7 @@ class SourceEvidenceActivity:
                 read_subtitle_document, self.store, deps.subtitle_key
             )
             band = subtitle_band(subtitles)
+            band_texts = await self._band_texts(deps, prefix, band, subtitles, transcript)
             video_duration_ms = getattr(subtitles, "duration_ms", None)
             semaphore = asyncio.Semaphore(4)
             per_read = getattr(self.reader, "frames_per_read", MAX_SAMPLES)
@@ -202,8 +254,9 @@ class SourceEvidenceActivity:
                 """Reads several segments' frames in one request (a frame two segments
                 share is sent once), then files each segment's readings under it."""
                 async with semaphore:
-                    per_segment = [(segment, key, await frames(segment, times))
-                                   for segment, times, key in pack]
+                    per_segment = [
+                        (segment, key, await frames(segment, times)) for segment, times, key in pack
+                    ]
                     unique: dict[int, bytes] = {}
                     for _, _, samples in per_segment:
                         for time_ms, frame in samples:
@@ -232,12 +285,18 @@ class SourceEvidenceActivity:
             segments = [s for s in transcript.segments if s.id in deps.expected_ids()]
             found: dict[int, SourceEvidence] = {}
             packs, pack, size = [], [], 0
+            from_band = 0
             for segment in segments:
                 times = sample_times(segment.start_ms, segment.end_ms, video_duration_ms)
                 key = cache_key(segment, times)
                 hit = await cached(key)
                 if hit is not None:
                     found[segment.id] = hit
+                    continue
+                kept = evidence_from_band(segment, times, band_texts)
+                if kept is not None:
+                    found[segment.id] = kept
+                    from_band += 1
                     continue
                 if pack and size + len(times) > per_read:
                     packs.append(pack)
@@ -246,6 +305,18 @@ class SourceEvidenceActivity:
                 size += len(times)
             if pack:
                 packs.append(pack)
+            if band_texts:
+                activity.logger.info(
+                    "%d of %d segment(s) taken from the band read for the transcript",
+                    from_band,
+                    len(segments),
+                )
+            if packs:
+                await run_blocking(
+                    partial(self.store.download_file, produced_by="capture_review_source"),
+                    deps.source_video_key,
+                    video,
+                )
 
             async with background_heartbeat():
                 results = await asyncio.gather(
