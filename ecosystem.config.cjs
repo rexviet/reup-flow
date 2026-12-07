@@ -29,6 +29,10 @@ module.exports = {
       env: {
         STT_MODEL: 'whisper-1',
         STT_MULTILINGUAL: 'false',
+        // Three ZeroTTS instances (ZEROTTS_THREADS onnxruntime threads each) speak three
+        // lines at once; the `tts` queue takes as many tasks as there are instances.
+        ZEROTTS_INSTANCES: '3',
+        TTS_CONCURRENCY: '3',
       },
     },
     {

@@ -571,10 +571,10 @@ services:
       # ZeroTTS speaks only on the host speech worker (it reads these from here); the folder is a
       # path on the host, so a container worker never loads it.
       ZEROTTS_MODEL_PATH: ${ZEROTTS_MODEL_PATH:-}
-      ZEROTTS_INSTANCES: ${ZEROTTS_INSTANCES:-2}
+      ZEROTTS_INSTANCES: ${ZEROTTS_INSTANCES:-3}
       ZEROTTS_THREADS: ${ZEROTTS_THREADS:-2}
       STT_CONCURRENCY: ${STT_CONCURRENCY:-1}
-      TTS_CONCURRENCY: ${TTS_CONCURRENCY:-2}
+      TTS_CONCURRENCY: ${TTS_CONCURRENCY:-3}
       LLM_CONCURRENCY: ${LLM_CONCURRENCY:-8}
       IO_CONCURRENCY: ${IO_CONCURRENCY:-8}
       VOICE_CHECK_CONCURRENCY: ${VOICE_CHECK_CONCURRENCY:-2}

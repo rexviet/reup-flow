@@ -13,8 +13,9 @@ services:
       # The Vietnamese voice reads 25% faster than its own pace. Set here because the .env
       # holds secrets and is not edited by tools; an entry in it is overridden by this one.
       VOICE_SETTINGS_JSON: '{"speed":1.25}'
-      # At most 5 videos are localized at once, so reviews keep up with what comes out.
-      MAX_OPEN_WORKFLOWS: "5"
+      # One video is localized at a time: several at once fight for this Mac's CPU and each
+      # takes far longer. Videos started later wait their turn.
+      MAX_OPEN_WORKFLOWS: "1"
   worker-agents:
     environment:
       VOICE_QUEUES_ON_HOST: "true"
