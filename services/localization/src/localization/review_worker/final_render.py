@@ -189,12 +189,32 @@ def claim(conn, cfg: WorkerConfig, *, protocol: int = REVIEW_PROTOCOL) -> dict |
     return dict(row) if row else None
 
 
-def render_command(cfg: WorkerConfig, folder: Path, output: Path) -> list[str]:
+# Longer than this, a video renders with one worker. With more, HyperFrames stores every
+# frame as an image before encoding (about 74 GB for 30 minutes at 2520x1080), more than the
+# render machine has free; one worker streams the frames straight into the MP4 instead.
+SINGLE_WORKER_OVER_S = 10 * 60
+# A render may take this many times the video's length before it is stopped, and never less
+# than the configured limit: one worker on a long video is slower than the short ones.
+TIMEOUT_PER_VIDEO_SECOND = 6
+
+
+def render_workers(cfg: WorkerConfig, duration_s: float) -> int:
+    return 1 if duration_s > SINGLE_WORKER_OVER_S else cfg.render_workers
+
+
+def render_timeout(cfg: WorkerConfig, duration_s: float) -> float:
+    return max(cfg.render_timeout_s, duration_s * TIMEOUT_PER_VIDEO_SECOND)
+
+
+def render_command(
+    cfg: WorkerConfig, folder: Path, output: Path, workers: int | None = None
+) -> list[str]:
     if cfg.hyperframes_bin is None:
         raise RuntimeError("HYPERFRAMES_BIN is not set")
+    workers = cfg.render_workers if workers is None else workers
     command = [
         cfg.node, cfg.hyperframes_bin, "render", str(folder),
-        "-o", str(output), "-q", "delivery", "--workers", str(cfg.render_workers),
+        "-o", str(output), "-q", "delivery", "--workers", str(workers),
     ]  # fmt: skip
     if cfg.render_gpu:
         command.append("--gpu")
@@ -215,6 +235,7 @@ def kill_group(proc: subprocess.Popen, process: ProcessControl | None = None) ->
 # HyperFrames draws a bar and then e.g. "  10%  Extracting video frames", rewritten with \r.
 PROGRESS = re.compile(r"(\d{1,3})%\s+(\S.*?)\s*$")
 ANSI = re.compile(r"\x1b\[[0-9;?]*[A-Za-z]")
+FAILED = re.compile(r"\bFailed: (.+)$")
 
 
 def progress_line(path: Path, size: int = 8192) -> str | None:
@@ -278,7 +299,23 @@ def run_cli(
     finally:
         kill_group(proc, process)
     if code != 0:
-        raise RuntimeError(f"hyperframes render thoát với mã {code}: {tail(log_path)}")
+        raise RuntimeError(f"hyperframes render thoát với mã {code}: {failure(log_path)}")
+
+
+def failure(path: Path, size: int = 65536) -> str:
+    """The renderer's own "Failed: <reason>" line when it printed one, else the log's tail:
+    the reason comes before several lines of hints, which a plain tail cuts off."""
+    try:
+        with path.open("rb") as stream:
+            stream.seek(max(0, path.stat().st_size - size))
+            text = stream.read().decode("utf-8", "replace")
+    except OSError:
+        return ""
+    for line in reversed(re.split(r"[\r\n]+", ANSI.sub("", text))):
+        match = FAILED.search(line)
+        if match:
+            return " ".join(match.group(1).split())
+    return tail(path)
 
 
 def tail(path: Path, size: int = 600) -> str:
@@ -350,12 +387,13 @@ def render_claimed(
         tmp = work / "tmp"
         tmp.mkdir()
         output = work / "final.mp4"
+        duration_s = project.duration_ms / 1000
         runner(
-            render_command(cfg, folder, output),
+            render_command(cfg, folder, output, render_workers(cfg, duration_s)),
             cwd=folder,
             env=render_env(tmp),
             log_path=work / "render.log",
-            timeout_s=cfg.render_timeout_s,
+            timeout_s=render_timeout(cfg, duration_s),
             renew_every_s=cfg.renew_every_s,
             renew=lambda: (
                 conn.execute(RENEW_SQL, {**ids, "lease": cfg.lease_minutes}).rowcount == 1

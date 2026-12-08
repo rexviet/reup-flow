@@ -358,6 +358,54 @@ def test_non_zero_exit_reports_the_log_tail(tmp_path):
         cli("import sys;print('boom');sys.exit(3)", tmp_path)
 
 
+def test_a_failed_render_reports_its_reason_not_the_hints_after_it(tmp_path):
+    script = (
+        "import sys;"
+        "print('  25%  Failed: Disk capture may need ~73548.5 MB but only 32125.7 MB is free',"
+        " end='\\r');"
+        "print('\\x1b[31mRender failed\\x1b[0m');"
+        "print('hint ' * 300);sys.exit(1)"
+    )
+    with pytest.raises(RuntimeError) as error:
+        cli(script, tmp_path)
+    assert "mã 1: Disk capture may need ~73548.5 MB but only 32125.7 MB is free" in str(error.value)
+    assert "hint" not in str(error.value)
+
+
+def test_a_long_video_renders_with_one_worker_and_more_time(cfg):
+    short, long = final_render.SINGLE_WORKER_OVER_S, final_render.SINGLE_WORKER_OVER_S + 1
+    assert final_render.render_workers(cfg, short) == cfg.render_workers
+    assert final_render.render_workers(cfg, long) == 1
+    assert final_render.render_timeout(cfg, 60) == cfg.render_timeout_s
+    assert final_render.render_timeout(cfg, 1800) == 1800 * final_render.TIMEOUT_PER_VIDEO_SECOND
+
+
+@pytest.mark.parametrize("long_video", [False, True])
+def test_the_render_gets_the_workers_and_time_its_length_needs(
+    db, cfg, project, cancelled, monkeypatch, long_video
+):
+    repo, revision = project
+    if long_video:
+        monkeypatch.setattr(final_render, "SINGLE_WORKER_OVER_S", 0)
+        monkeypatch.setattr(final_render, "TIMEOUT_PER_VIDEO_SECOND", 10**6)
+    db.approve("7001", 1, revision)
+    conn = db.worker()
+    seen = {}
+
+    def runner(command, *, timeout_s, **kwargs):
+        seen.update(workers=command[command.index("--workers") + 1], timeout_s=timeout_s)
+        ok_runner()(command, **kwargs)
+
+    render_claimed(
+        claim(conn, cfg), conn=conn, store=repo.store, repo=repo, cfg=cfg, cancelled=cancelled,
+        runner=runner,
+    )  # fmt: skip
+    if long_video:
+        assert seen["workers"] == "1" and seen["timeout_s"] > cfg.render_timeout_s
+    else:
+        assert seen == {"workers": str(cfg.render_workers), "timeout_s": cfg.render_timeout_s}
+
+
 def test_disk_threshold(tmp_path):
     assert final_render.disk_ok(tmp_path, 0)[0] is True
     assert final_render.disk_ok(tmp_path, 10**9)[0] is False
