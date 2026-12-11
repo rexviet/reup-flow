@@ -262,7 +262,7 @@ function watch(requestId, label) {
       localStorage.removeItem(jobKey());
       const long = (result.overflowCues || []).map((id) => `#${id}`).join(', ');
       const kept = long
-        ? ` Câu ${long}: giọng mới dài quá 1,15× nên vẫn giữ giọng cũ.`
+        ? ` Câu ${long}: giọng mới dài quá 1,6× (kể cả khoảng trống sau câu) nên vẫn giữ giọng cũ.`
         : '';
       if (result.status === 'completed') {
         await load();
@@ -279,8 +279,8 @@ function watch(requestId, label) {
         message(
           result.status === 'conflict'
             ? 'Có bản chỉnh mới hơn. Giọng vừa tạo chưa được áp dụng. Tải bản mới và tạo lại nếu cần.'
-            : long
-              ? `Giọng mới dài quá 1,15×, chưa áp dụng.${kept} Phụ đề mới vẫn được lưu.`
+            : result.status === 'overflow' || long
+              ? `Giọng mới dài quá 1,6× (kể cả khoảng trống sau câu), chưa áp dụng.${kept} Phụ đề mới vẫn được lưu.`
               : 'Giọng mới chưa dùng được. Phụ đề mới và giọng cũ vẫn được giữ.',
         );
     } catch (error) {

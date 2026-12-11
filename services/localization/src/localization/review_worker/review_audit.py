@@ -442,6 +442,7 @@ def edited(cue, text: str, start: int, end: int):
     return cue.model_copy(
         update={
             "text_vi": text,
+            "spoken_text": "" if (not text and cue.clip is None) else cue.spoken_text,
             "start_ms": start,
             "end_ms": end,
             "status": "translated" if text else "unresolved",

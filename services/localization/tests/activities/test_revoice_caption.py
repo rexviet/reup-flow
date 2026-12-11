@@ -43,7 +43,7 @@ async def test_real_atempo_changes_only_selected_clip_and_mixed_audio(
     assert source.count("<audio ") == 1 and "muted playsinline" in source
 
 
-@pytest.mark.parametrize("duration", [1.151, 2.5])
+@pytest.mark.parametrize("duration", [2.18, 2.5])
 async def test_overflow_keeps_caption_and_active_clip(review_store, tmp_path, duration):
     service, acts, _ = audio_project(review_store, tmp_path, duration=duration)
     before = service.repo.current("7001", 1)[1]
@@ -326,3 +326,24 @@ async def test_a_revoice_measures_once_and_then_reuses_the_levels(
     candidate = await env.run(acts.mix, key, await env.run(acts.synthesize, key))
     assert (await env.run(acts.commit, key, candidate))["status"] == "completed"
     assert service.repo.current("7001", 1)[1].mix_levels == levels
+
+
+@pytest.mark.parametrize(
+    ("duration", "expected_end", "expected_ratio"),
+    [(1.3, 1300, 1.0), (1.9, 1360, 1900 / 1360)],
+)
+async def test_revoice_widens_into_free_gap_before_speeding_up_to_max_stretch(
+    review_store, tmp_path, duration, expected_end, expected_ratio
+):
+    """A 1.3 s voice in a 1.0 s slot with 400 ms free before cue 99 (at 1400 ms) widens
+    `end_ms` to 1300 ms and plays at 1.0x; a 1.9 s voice widens to 1360 ms (40 ms gap)
+    and plays at ~1.40x."""
+    service, acts, _ = audio_project(review_store, tmp_path, duration=duration)
+    env = ActivityEnvironment()
+    key = reserve(service)
+    candidate = await env.run(acts.mix, key, await env.run(acts.synthesize, key))
+    assert (await env.run(acts.commit, key, candidate))["status"] == "completed"
+    cue = service.repo.current("7001", 1)[1].cues[0]
+    assert cue.end_ms == expected_end
+    assert cue.stretch_ratio == pytest.approx(expected_ratio)
+    assert not service.project("7001", 1)["cues"][0]["mismatch"]

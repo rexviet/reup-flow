@@ -87,7 +87,7 @@ def overruns(cue) -> bool:
 
 
 def mismatch(cue) -> bool:
-    if kept_original(cue):
+    if kept_original(cue) or (cue.clip is None and not cue.text_vi.strip()):
         return False
     return (
         cue.text_vi != cue.spoken_text

@@ -126,8 +126,10 @@ Stroke width trong panel Style của Studio là viền element, không phải vi
   không âm thầm regenerate đè lên edit chưa hiểu. Native override round-trip
   vẫn phải được chứng minh bằng gate Studio.
 - **Tạo lại giọng** chỉ dùng caption đã lưu. Worker dùng `Synthesizer` và
-  `TtsByProvider`/`ConfiguredVoices` hiện có. Clip dài tối đa 1,15 lần slot được
-  phát qua `atempo` thật. Dài hơn hoặc provider lỗi thì giữ giọng cũ và caption mới.
+  `TtsByProvider`/`ConfiguredVoices` hiện có. Clip dài tới 1,15 lần slot giữ nguyên
+  timing; dài hơn thì tự nới `end_ms` vào khoảng trống trước câu kế tiếp (chừa 40 ms),
+  phần còn thiếu mới tăng tốc tối đa 1,6 lần qua `atempo` thật. Dài hơn nữa hoặc
+  provider lỗi thì giữ giọng cũ và caption mới.
   Worker dựng lại một mixed track bằng clip mới, các clip cũ và BGM; video gốc mute.
 - Revoice dùng requestId cố định, workflow ID dẫn xuất và request/result refs bất
   biến. Reload hoặc mất response attach cùng job; worker commit bằng HEAD ETag.

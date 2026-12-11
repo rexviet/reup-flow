@@ -6,6 +6,17 @@ from temporalio import workflow
 from temporalio.common import RetryPolicy
 from temporalio.exceptions import ActivityError
 
+MAX_MIX_TIMEOUT = timedelta(minutes=60)
+LEGACY_MIX_TIMEOUT = timedelta(minutes=15)
+
+
+def _mix_timeout() -> timedelta:
+    return (
+        MAX_MIX_TIMEOUT
+        if workflow.patched("revoice-mix-timeout-60m")
+        else LEGACY_MIX_TIMEOUT
+    )
+
 
 @workflow.defn
 class RevoiceCaptionWorkflow:
@@ -27,7 +38,7 @@ class RevoiceCaptionWorkflow:
                 args=[request_key, clip],
                 task_queue="media",
                 result_type=str,
-                start_to_close_timeout=timedelta(minutes=15),
+                start_to_close_timeout=_mix_timeout(),
                 retry_policy=retry,
             )
             return await workflow.execute_activity(
@@ -78,7 +89,7 @@ class RevoiceBatchWorkflow:
                 args=[request_key, list(clips)],
                 task_queue="media",
                 result_type=dict,
-                start_to_close_timeout=timedelta(minutes=15),
+                start_to_close_timeout=_mix_timeout(),
                 retry_policy=retry,
             )
             return await workflow.execute_activity(

@@ -59,6 +59,24 @@ def test_blank_caption_retains_review_row_and_old_clip(companion):
     assert companion.repo.read_asset(companion.repo.current("7001", 1)[1].srt) == b""
 
 
+def test_blank_sung_caption_without_clip_clears_spoken_text_and_is_not_mismatch(companion):
+    repo = companion.repo
+    _, base, etag = repo.current("7001", 1)
+    sung_cue = base.cues[0].model_copy(
+        update={
+            "clip": None,
+            "text_vi": "SONY",
+            "spoken_text": "SONY",
+            "audio_duration_ms": 0,
+        }
+    )
+    repo.activate(repo.prepare(base, (sung_cue, *base.cues[1:]), {}), etag)
+    repo.materialize("7001", 1)
+    result = companion.save("7001", 1, 17, command(companion, text=""))
+    cue = result["cues"][0]
+    assert cue["clip"] is None and cue["spoken_text"] == "" and not cue["mismatch"]
+
+
 def test_studio_edit_during_save_is_conflict_not_overwrite(companion, monkeypatch):
     repo = companion.repo
     original = repo.prepare

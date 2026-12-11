@@ -74,6 +74,7 @@ class Service:
                 changed[cue.id] = cue.model_copy(
                     update={
                         "text_vi": text,
+                        "spoken_text": "" if (not text and cue.clip is None) else cue.spoken_text,
                         "start_ms": edit.start_ms,
                         "end_ms": edit.end_ms,
                         "status": "translated" if text else "unresolved",

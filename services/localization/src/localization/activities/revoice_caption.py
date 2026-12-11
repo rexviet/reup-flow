@@ -24,8 +24,24 @@ from localization.storage.object_store import ArtifactMissingError, StorageConfl
 # The reference `revoice_synthesize` returns for a blank caption: the mix drops that cue's
 # clip instead of placing a new one. The workflow passes it on unchanged.
 REMOVE_SUFFIX = ".remove"
-# A new voice may run this much longer than its line's slot, sped up to fit.
-MAX_STRETCH = 1.15
+# Up to this speed-up a new voice fits its caption's own slot without widening it.
+SLOT_STRETCH = 1.15
+# Beyond `SLOT_STRETCH`, a line first widens `end_ms` into any free gap before the next
+# line (leaving `SLOT_GAP_MS`), and may then speed up to at most `MAX_STRETCH`.
+SLOT_GAP_MS = 40
+MAX_STRETCH = 1.60
+
+
+def slot_end_limit(base, cue) -> int:
+    """How far `cue.end_ms` can extend without touching the next cue (leaving
+    `SLOT_GAP_MS`) or running past the end of the video."""
+    later = [
+        other.start_ms
+        for other in base.cues
+        if other.id != cue.id and other.start_ms > cue.start_ms
+    ]
+    next_start = min(later, default=base.duration_ms)
+    return max(cue.end_ms, min(base.duration_ms, next_start - SLOT_GAP_MS))
 
 
 class RevoiceActivities:
@@ -160,7 +176,12 @@ class RevoiceActivities:
         candidate_key = self.candidate_key(request_key, base)
         if self.prepared(request_key, base):
             return candidate_key
-        changed = self.revoiced(cue, clip_ref, self.clip_refs(request_key)[1])
+        changed = self.revoiced(
+            cue,
+            clip_ref,
+            self.clip_refs(request_key)[1],
+            max_end_ms=slot_end_limit(base, cue),
+        )
         if changed is None:
             return self.derived_key(request_key, ".overflow")
         self._remix(request_key, request, base, {cue.id: changed})
@@ -180,7 +201,12 @@ class RevoiceActivities:
         for cue, ref in zip(cues, clip_refs, strict=True):
             if ref not in self.clip_refs(request_key, cue.id):
                 raise ValueError("foreign clip reference")
-            changed = self.revoiced(cue, ref, self.clip_refs(request_key, cue.id)[1])
+            changed = self.revoiced(
+                cue,
+                ref,
+                self.clip_refs(request_key, cue.id)[1],
+                max_end_ms=slot_end_limit(base, cue),
+            )
             if changed is None:
                 overflow.append(cue.id)
             else:
@@ -203,9 +229,10 @@ class RevoiceActivities:
         except ArtifactMissingError:
             return False
 
-    def revoiced(self, cue, clip_ref, remove):
-        """The line as its new voice makes it: without a voice for a removal, None when
-        the new voice is too long for its slot."""
+    def revoiced(self, cue, clip_ref, remove, *, max_end_ms: int | None = None):
+        """The line as its new voice makes it: without a voice for a removal, widened into
+        any free gap before the next line when needed, or None when the new voice is still
+        too long even at `MAX_STRETCH`."""
         if clip_ref == remove and kept_original(cue):
             # Already without a voice: remixed as it is, its span with the original singing.
             return cue
@@ -226,10 +253,18 @@ class RevoiceActivities:
         clip = ReviewAsset.model_validate(record["asset"])
         duration = record["duration_ms"]
         slot = cue.end_ms - cue.start_ms
-        if slot <= 0 or duration > slot * MAX_STRETCH:
+        if slot <= 0:
+            return None
+        end_ms = cue.end_ms
+        if duration > slot * SLOT_STRETCH:
+            limit = cue.end_ms if max_end_ms is None else max(cue.end_ms, max_end_ms)
+            end_ms = max(cue.end_ms, min(limit, cue.start_ms + duration))
+            slot = end_ms - cue.start_ms
+        if duration > slot * MAX_STRETCH:
             return None
         return cue.model_copy(
             update={
+                "end_ms": end_ms,
                 "clip": clip,
                 "spoken_text": cue.text_vi,
                 "audio_start_ms": cue.start_ms,

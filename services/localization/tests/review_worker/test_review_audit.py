@@ -44,6 +44,8 @@ def test_a_sung_line_is_not_out_of_step_but_a_line_typed_without_a_voice_is() ->
     assert not mismatch(sung)
     typed = sung.model_copy(update={"spoken_text": ""})
     assert mismatch(typed)
+    blanked = sung.model_copy(update={"text_vi": ""})
+    assert not mismatch(blanked)
 
 
 def test_a_run_of_one_line_keeps_its_first_voice_and_its_caption_on_screen() -> None:
