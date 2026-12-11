@@ -72,6 +72,7 @@ try {
 [DllImport("kernel32.dll")] public static extern IntPtr GetStdHandle(int nStdHandle);
 [DllImport("kernel32.dll")] public static extern bool GetConsoleMode(IntPtr handle, out uint mode);
 [DllImport("kernel32.dll")] public static extern bool SetConsoleMode(IntPtr handle, uint mode);
+[DllImport("kernel32.dll")] public static extern uint SetThreadExecutionState(uint esFlags);
 '@
   $ConsoleIn = [ReupRenderWorker.Console]::GetStdHandle(-10)  # STD_INPUT_HANDLE
   [uint32]$Mode = 0
@@ -79,8 +80,10 @@ try {
     # Clear ENABLE_QUICK_EDIT_MODE (64); ENABLE_EXTENDED_FLAGS (128) makes the change apply.
     $null = [ReupRenderWorker.Console]::SetConsoleMode($ConsoleIn, [uint32](($Mode - ($Mode -band 64)) -bor 128))
   }
+  # ES_CONTINUOUS (0x80000000) | ES_SYSTEM_REQUIRED (0x00000001): do not sleep while worker runs.
+  $null = [ReupRenderWorker.Console]::SetThreadExecutionState([uint32]0x80000001)
 } catch {
-  Write-Warning "render worker: could not turn QuickEdit off ($($_.Exception.Message)); do not click in this window"
+  Write-Warning "render worker: could not configure console/power state ($($_.Exception.Message)); do not click in this window"
 }
 
 # Same console, so Ctrl+C (and Ctrl+Break) reach the worker; WaitForExit keeps this script
@@ -88,5 +91,9 @@ try {
 $Worker = Start-Process -FilePath $Python -ArgumentList '-m', 'localization.review_worker.main' `
   -WorkingDirectory $Project -NoNewWindow -PassThru
 $null = $Worker.Handle  # without it ExitCode can come back empty
-$Worker.WaitForExit()
+try {
+  $Worker.WaitForExit()
+} finally {
+  try { $null = [ReupRenderWorker.Console]::SetThreadExecutionState([uint32]0x80000000) } catch {}
+}
 exit $Worker.ExitCode

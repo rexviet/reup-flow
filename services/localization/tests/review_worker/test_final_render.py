@@ -392,9 +392,13 @@ def test_the_render_gets_the_workers_and_time_its_length_needs(
     conn = db.worker()
     seen = {}
 
-    def runner(command, *, timeout_s, **kwargs):
-        seen.update(workers=command[command.index("--workers") + 1], timeout_s=timeout_s)
-        ok_runner()(command, **kwargs)
+    def runner(command, *, timeout_s, env, **kwargs):
+        seen.update(
+            workers=command[command.index("--workers") + 1],
+            timeout_s=timeout_s,
+            env=env,
+        )
+        ok_runner()(command, env=env, **kwargs)
 
     render_claimed(
         claim(conn, cfg), conn=conn, store=repo.store, repo=repo, cfg=cfg, cancelled=cancelled,
@@ -402,8 +406,15 @@ def test_the_render_gets_the_workers_and_time_its_length_needs(
     )  # fmt: skip
     if long_video:
         assert seen["workers"] == "1" and seen["timeout_s"] > cfg.render_timeout_s
+        assert seen["env"]["PRODUCER_ENABLE_STREAMING_ENCODE"] == "true"
+        assert seen["env"]["HYPERFRAMES_EXTRACT_CACHE_DIR"] == "off"
+        assert int(seen["env"]["FFMPEG_PROCESS_TIMEOUT_MS"]) >= final_render.FFMPEG_MIN_TIMEOUT_MS
+        assert int(seen["env"]["FFMPEG_STREAMING_TIMEOUT_MS"]) >= final_render.FFMPEG_MIN_TIMEOUT_MS
     else:
-        assert seen == {"workers": str(cfg.render_workers), "timeout_s": cfg.render_timeout_s}
+        assert seen["workers"] == str(cfg.render_workers)
+        assert seen["timeout_s"] == cfg.render_timeout_s
+        assert "PRODUCER_ENABLE_STREAMING_ENCODE" not in seen["env"]
+        assert "FFMPEG_PROCESS_TIMEOUT_MS" not in seen["env"]
 
 
 def test_disk_threshold(tmp_path):
@@ -498,3 +509,25 @@ def test_run_cli_reports_each_new_stage_once(tmp_path):
     seen = []
     cli(script, tmp_path, progress=seen.append, progress_every_s=0)
     assert seen == ["10% Extracting video frames", "60% Encoding"]
+
+
+def test_reaped_final_attempt_keeps_earlier_attempt_error(db, cfg):
+    db.approve()
+    conn = db.worker()
+    for attempt in (1, 2):
+        row = claim(conn, cfg)
+        assert row["attempts"] == attempt
+        conn.execute(
+            final_render.RETRY_SQL,
+            {"aweme": "7001", "gen": 1, "claim": row["claim"], "error": "RuntimeError: disk full"},
+        )
+    row3 = claim(conn, cfg)
+    assert row3["attempts"] == 3
+    db.admin.execute(
+        "UPDATE localization.final_renders SET lease_expires_at = now() - interval '1 min'"
+    )
+    assert claim(conn, cfg) is None
+    stuck = db.render_row()
+    assert stuck["state"] == "failed"
+    assert "Render quá thời gian chờ sau 3 lần thử." in stuck["error"]
+    assert "RuntimeError: disk full" in stuck["error"]

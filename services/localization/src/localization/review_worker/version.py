@@ -18,7 +18,8 @@ log = logging.getLogger("review_worker")
 
 # 1: heartbeats without a protocol (every worker before this module existed).
 # 2: manifests carry the collection's look (caption/cover colour, opacity, cover geometry).
-REVIEW_PROTOCOL = 2
+# 3: long-video renders keep streaming encode on Windows, scale FFmpeg timeouts, and inhibit sleep.
+REVIEW_PROTOCOL = 3
 
 UNKNOWN = "unknown"
 GIT_TIMEOUT_S = 5

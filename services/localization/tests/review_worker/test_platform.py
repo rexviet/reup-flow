@@ -14,6 +14,8 @@ from localization.platform import NotSupported, get_platform
 from localization.platform.posix import PosixProcessControl
 from localization.platform.windows import (
     CREATE_NEW_PROCESS_GROUP,
+    ES_CONTINUOUS,
+    ES_SYSTEM_REQUIRED,
     WindowsFileLock,
     WindowsProcessControl,
 )
@@ -122,6 +124,17 @@ def test_windows_terminate_survives_a_missing_taskkill():
     proc = FakeProc()
     WindowsProcessControl({}, run=run).terminate_tree(proc)
     assert proc.waits == [5]
+
+
+def test_windows_inhibits_sleep_during_render_and_releases_on_terminate(tmp_path, monkeypatch):
+    states = []
+    monkeypatch.setattr(subprocess, "Popen", lambda *a, **k: FakeProc())
+    ctrl = WindowsProcessControl({}, run=lambda *a, **k: None, set_execution_state=states.append)
+    with (tmp_path / "log").open("wb") as out:
+        proc = ctrl.spawn(["node", "x"], cwd=tmp_path, env={}, stdout=out)
+    assert states == [ES_CONTINUOUS | ES_SYSTEM_REQUIRED]
+    ctrl.terminate_tree(proc)
+    assert states == [ES_CONTINUOUS | ES_SYSTEM_REQUIRED, ES_CONTINUOUS]
 
 
 def test_windows_child_env_has_system_variables_and_no_credentials(tmp_path):

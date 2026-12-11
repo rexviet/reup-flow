@@ -28,7 +28,7 @@ log = logging.getLogger("review_worker.render")
 CLAIM_SQL = """
 UPDATE localization.final_renders f
    SET state = 'rendering', attempts = f.attempts + 1, claim = gen_random_uuid(),
-       lease_expires_at = now() + make_interval(mins => %(lease)s), error = NULL
+       lease_expires_at = now() + make_interval(mins => %(lease)s)
  WHERE (f.aweme_id, f.generation) = (
          SELECT c.aweme_id, c.generation
            FROM localization.final_renders c
@@ -57,7 +57,10 @@ SELECT max(CASE WHEN jsonb_typeof(info->'protocol') = 'number'
 REAP_SQL = """
 UPDATE localization.final_renders
    SET state = 'failed', claim = NULL, lease_expires_at = NULL,
-       error = %(message)s
+       error = CASE
+                 WHEN error IS NULL OR error = '' THEN %(message)s
+                 ELSE %(message)s || ' (lần thử trước: ' || error || ')'
+               END
  WHERE state = 'rendering' AND lease_expires_at < now() AND attempts >= %(max_attempts)s
 """
 
@@ -196,6 +199,11 @@ SINGLE_WORKER_OVER_S = 10 * 60
 # A render may take this many times the video's length before it is stopped, and never less
 # than the configured limit: one worker on a long video is slower than the short ones.
 TIMEOUT_PER_VIDEO_SECOND = 6
+# HyperFrames defaults `FFMPEG_PROCESS_TIMEOUT_MS` to 5 min and `FFMPEG_STREAMING_TIMEOUT_MS`
+# to 10 min, and auto-disables streaming encode on Windows when `--workers 1` runs without
+# `--gpu`. Long videos need streaming encode kept on and FFmpeg budgets scaled with length.
+FFMPEG_MIN_TIMEOUT_MS = 600_000
+FFMPEG_MS_PER_VIDEO_SECOND = 3000
 
 
 def render_workers(cfg: WorkerConfig, duration_s: float) -> int:
@@ -221,9 +229,21 @@ def render_command(
     return command
 
 
-def render_env(tmp: Path) -> dict[str, str]:
-    """Nothing but what the CLI and Chrome need: no database or storage credentials."""
-    return current_platform().process.child_env(tmp)
+def render_env(tmp: Path, duration_s: float | None = None) -> dict[str, str]:
+    """Nothing but what the CLI and Chrome need: no database or storage credentials.
+    For long single-worker renders, keeps streaming encode enabled (Windows disables it by
+    default when `--workers 1` runs without `--gpu`) and scales HyperFrames' FFmpeg timeouts."""
+    env = current_platform().process.child_env(tmp)
+    if duration_s is not None and duration_s > SINGLE_WORKER_OVER_S:
+        ffmpeg_ms = str(max(FFMPEG_MIN_TIMEOUT_MS, int(duration_s * FFMPEG_MS_PER_VIDEO_SECOND)))
+        env["PRODUCER_ENABLE_STREAMING_ENCODE"] = "true"
+        # Extract frames straight into the render's workDir (cleaned up at exit) instead of an
+        # external cache directory that has to be copied a second time on exFAT drives without
+        # symlinks.
+        env["HYPERFRAMES_EXTRACT_CACHE_DIR"] = "off"
+        env["FFMPEG_PROCESS_TIMEOUT_MS"] = ffmpeg_ms
+        env["FFMPEG_STREAMING_TIMEOUT_MS"] = ffmpeg_ms
+    return env
 
 
 def kill_group(proc: subprocess.Popen, process: ProcessControl | None = None) -> None:
@@ -391,7 +411,7 @@ def render_claimed(
         runner(
             render_command(cfg, folder, output, render_workers(cfg, duration_s)),
             cwd=folder,
-            env=render_env(tmp),
+            env=render_env(tmp, duration_s),
             log_path=work / "render.log",
             timeout_s=render_timeout(cfg, duration_s),
             renew_every_s=cfg.renew_every_s,
